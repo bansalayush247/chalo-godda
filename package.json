@@ -1,0 +1,27 @@
+{
+  "name": "chalo-godda",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Chalo Godda (चलो गोड्डा): Godda, Jharkhand as a local 3D open world built from real map data",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "start": "node tools/play.mjs",
+    "typecheck": "tsc --noEmit",
+    "check": "npm run typecheck && npm run build && node tools/check.mjs"
+  },
+  "dependencies": {
+    "three": "^0.180.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/three": "^0.180.0",
+    "playwright-core": "^1.49.0",
+    "typescript": "^5.7.0",
+    "vite": "^7.0.0"
+  }
+}

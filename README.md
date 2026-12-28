@@ -1,0 +1,56 @@
+# Chalo Godda (चलो गोड्डा)
+
+A 3D game of the real town of Godda, Jharkhand, that runs only on your computer.
+
+## Play
+
+Double-click `Play Chalo Godda.command`, or run `npm start`. It opens http://127.0.0.1:5190. After `npm install` no internet is needed.
+
+| Key | Does |
+| --- | --- |
+| W A S D | walk, drive |
+| Shift | run |
+| Mouse | look |
+| E | enter, buy, talk, sit in a vehicle, board a train |
+| B | bag: eat, wear, look at what you own |
+| N | shows the way home |
+| M | map: click to set a route, scroll to zoom |
+| C | camera distance |
+| H | horn |
+| T | one hour later |
+| X | drop the passenger |
+| V | sound off, on |
+
+## What there is to do
+
+- **Drive a toto.** Passengers call, ask for a real place and pay when you get there.
+- **Go inside.** Walk through the door of a shop, office, bank, school, clinic, temple or hotel. There is no loading screen.
+- **Shop.** The keeper fetches, weighs or unrolls what you buy. Food gives energy, clothes are worn, and a vehicle you buy waits on the street, also after a restart.
+- **Take the train.** Trains keep the real timetable. Buy a ticket in the station hall, board at the platform and ride out along the line.
+- **Live there.** You have a home near Kargil Chowk with a bed and a wardrobe, an account at the bank, and letters at the post office.
+
+Shops, banks and schools keep opening hours. Trains also run at night.
+
+## What is real
+
+| Part | Real | Typical or guessed | Invented |
+| --- | --- | --- | --- |
+| Town | building outlines, streets, rivers, ponds, ground height, names and places | building heights, wall designs, street lamps, power poles | signboards of unnamed shops |
+| Railway | track, platform shapes, level crossing, timetable of December 2026 | which train set runs which number, fares, signals, footbridge | shunting between trains |
+| Landmarks | every position. Looks after photographs: station front, Collectorate, Sadar Hospital, Hotel Tushtaya, clock tower, town gate, Vaishnavi Durga Mandir, college gate, Muller's Tank | the looks of the other temples, the mosque, church, jail, court, police station and post office | the clock faces on the tower, three small shrines at chowks |
+| Shops | the shops with a name on the map, the fuel stations | what unnamed shops sell, prices, opening hours, street stalls | names of vehicles |
+| Public rooms | names, the street map on the walls | furniture, fees, opening hours | people, letters, the film in the cinema |
+
+Place names come from open map data and can be out of date. Records whose own address lies in another town were left out.
+
+## Develop
+
+- `npm run dev`, `npm run typecheck`, `npm run build`
+- `npm run check` plays the built game in Brave and saves pictures to `shots/`. `node tools/check.mjs trains save` runs only those. Set `BROWSER_PATH` for another Chromium browser.
+- `python tools/build_world.py tools/raw public/world` rebuilds the world from the map extracts (needs duckdb, numpy, pillow, pyproj, scipy, shapely).
+
+`src/play.ts` is the contract between the game and its parts. Each part is a folder with an `Install` function, listed in `src/features.ts`: `trains`, `civic` and `heritage` (landmarks), `shops`, `indoors` (public rooms), and `poles`. A part teaches the game new rooms with `play.rooms.add`, and things to do with `play.uses`.
+
+## Data credits
+
+© OpenStreetMap contributors (ODbL). Overture Maps Foundation. Google Open Buildings (CC BY 4.0 / ODbL). Microsoft Building Footprints (ODbL). Some public places: Wikimapia contributors (CC BY-SA 3.0). Copernicus DEM GLO-30. ESA WorldCover 2021 (CC BY 4.0). Contains modified Copernicus Sentinel data 2026.
