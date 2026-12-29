@@ -1,11 +1,15 @@
-"""Fetches the photographed surfaces and scanned plants the street is made from: python tools/blender/photos.py
+"""Fetches the photographed surfaces, scanned plants and things, and the bodies and clothes the street is made from: python tools/blender/photos.py
 
-All of them are from Poly Haven and in the public domain (CC0). They are only needed to render the street again.
+All of them are in the public domain (CC0), from Poly Haven and MakeHuman. They are only needed to render the street again.
 """
 import hashlib
+import io
 import json
 import re
+import tarfile
 import urllib.request
+import zipfile
+import zlib
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -13,14 +17,34 @@ FOLDER = Path(__file__).resolve().parent / "photos"
 SURFACES = (
     "asphalt_02 asphalt_04 dirt_floor sandy_gravel gravel_road white_plaster_02 worn_mossy_plasterwall painted_plaster_wall "
     "damaged_plaster red_brick_03 painted_metal_shutter rusty_metal_shutter worn_corrugated_iron concrete_wall_008 "
-    "dirty_concrete clay_roof_tiles_02 tree_bark_03 chinese_hackberry_bark palm_tree_bark wood_peeling_paint_weathered"
+    "dirty_concrete clay_roof_tiles_02 tree_bark_03 chinese_hackberry_bark palm_tree_bark wood_peeling_paint_weathered "
+    "hessian_230 weathered_planks blue_painted_planks wood_table_worn rusty_metal_02"
 ).split()
 PLANTS = "tree_small_02 jacaranda_tree island_tree_01 pachira_aquatica_01 weed_plant_02 grass_medium_01 grass_medium_02".split()
+THINGS = "brass_pot_01 bananas food_apple_01 food_ginger_01 food_pomegranate_01 yellow_onion wicker_basket_01 plastic_crate_02 plastic_jerrycan power_box_01".split()
+HUMAN = (
+    (
+        "https://codeload.github.com/makehumancommunity/makehuman/tar.gz/a8bc2d54ff0ac92e78ff71431b1023eda42bf482",
+        "09728acde91bcb254905448f0adfc5f18ce05c7d9d1cbfc595d3e8cbac081f1a",
+        r"[^/]+/makehuman/data/((?:3dobjs|targets|rigs)/.+)",
+    ),
+    (
+        "https://files.makehumancommunity.org/asset_packs/makehuman_system_assets/makehuman_system_assets_cc0.zip",
+        "b542127a8e25547c7c29c19f2d1d2adb9a664c80396ecd694095dbc8028a0107",
+        r"((?:skins|eyes|eyebrows|eyelashes|hair/(?:short0[1-4]|braid01)|clothes/(?:shoes0[124]|male_casualsuit0[135]|male_elegantsuit01))/.+)",
+    ),
+    (
+        "https://files.makehumancommunity.org/asset_packs/shirts01/shirts01_cc0.zip",
+        "a5a723b0e84a109bb190fcfeac7f1de4138d875da3e30fe5b3340eac9f38bcd3",
+        r"(clothes/toigo_fisherman_sweater/.+)",
+    ),
+)
+SITES = ("https://api.polyhaven.com/", "https://dl.polyhaven.org/", "https://codeload.github.com/makehumancommunity/", "https://files.makehumancommunity.org/")
 AGENT = {"User-Agent": "asset-fetch/1.0"}
 
 
 def get(url):
-    if not url.startswith(("https://api.polyhaven.com/", "https://dl.polyhaven.org/")):
+    if not url.startswith(SITES):
         raise ValueError(f"unexpected address {url}")
     with urllib.request.urlopen(urllib.request.Request(url, headers=AGENT), timeout=300) as answer:
         return answer.read()
@@ -54,8 +78,42 @@ def save(job):
     path.write_bytes(data)
 
 
+def contents(data):
+    """Names and readers of the files in an archive."""
+    if data[:2] == b"PK":
+        pack = zipfile.ZipFile(io.BytesIO(data))
+        return [(i.filename, lambda i=i: pack.read(i)) for i in pack.infolist() if not i.is_dir()]
+    pack = tarfile.open(fileobj=io.BytesIO(data))
+    return [(m.name, lambda m=m: pack.extractfile(m).read()) for m in pack if m.isfile()]
+
+
+def unpack(job):
+    """Fetches one archive of bodies or clothes and keeps the files that are used."""
+    url, checksum, used = job
+    done = FOLDER / "human" / f".{checksum[:12]}"
+    if done.exists():
+        return
+    data = get(url)
+    if data[:2] == b"\x1f\x8b":
+        data = zlib.decompress(data, 31)
+    if hashlib.sha256(data).hexdigest() != checksum:
+        raise ValueError(f"{url} arrived damaged or changed")
+    for name, read in contents(data):
+        found = re.fullmatch(used, name)
+        if not found:
+            continue
+        path = found[1]
+        if not re.fullmatch(r"[\w-][\w ./()+-]*", path) or ".." in path:
+            raise ValueError(f"unexpected path {path}")
+        place = FOLDER / "human" / path
+        place.parent.mkdir(parents=True, exist_ok=True)
+        place.write_bytes(read())
+    done.touch()
+
+
 if __name__ == "__main__":
-    jobs = [job for name in SURFACES + PLANTS for job in wanted(name, name in PLANTS)]
+    jobs = [job for name in SURFACES + PLANTS + THINGS for job in wanted(name, name not in SURFACES)]
     with ThreadPoolExecutor(8) as pool:
         list(pool.map(save, jobs))
-    print(f"{len(jobs)} files in {FOLDER}")
+        list(pool.map(unpack, HUMAN))
+    print(f"{len(jobs)} files of the street and {len(HUMAN)} packs of people in {FOLDER}")

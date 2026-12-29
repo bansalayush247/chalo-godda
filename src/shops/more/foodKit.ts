@@ -45,10 +45,9 @@ export function perch(q: Shop, who: Human, x: number, z: number, far: number, dr
   const s = new Stock();
   draw(s);
   const o = q.f.add(s.mesh());
-  const hips = (who.object.children[0] as THREE.SkinnedMesh).skeleton.bones[0].position;
   let k = who === q.f.play.me.human ? 1 : 0;
   const slide = (dt: number): void => {
-    k += ((hips.y > 0.7 ? 1 : 0) - k) * Math.min(1, dt * 9);
+    k += ((who.hips > 0.7 ? 1 : 0) - k) * Math.min(1, dt * 9);
     o.position.set(x, 0, z + far * k);
   };
   slide(0);

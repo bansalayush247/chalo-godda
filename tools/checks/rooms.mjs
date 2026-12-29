@@ -23,8 +23,9 @@ export default async ({ page, expect }) => {
       const ms = performance.now() - t0;
       let [triangles, meshes] = [0, 0];
       const maps = new Set();
+      const people = new Set(room.people.flatMap((h) => { const own = []; h.object.traverse((o) => own.push(o)); return own; }));
       room.group.traverse((o) => {
-        if (!o.isMesh || o.isSkinnedMesh) return;
+        if (!o.isMesh || people.has(o)) return;
         meshes++;
         const g = o.geometry;
         triangles += ((g.index ? g.index.count : g.attributes.position.count) / 3) * (o.isInstancedMesh ? o.count : 1);

@@ -30,7 +30,7 @@ export default async ({ page, expect, shot, go, enter }) => {
       const room = game.rooms.open(b);
       ms.push(performance.now() - t);
       let tri = 0;
-      room.group.traverse((o) => { if (o.isMesh && !(o.parent.isLOD && o.parent.levels[0].object !== o)) tri += ((o.geometry.index ?? o.geometry.attributes.position).count / 3) * (o.count ?? 1); });
+      room.group.traverse((o) => { if (o.isMesh && !o.isSkinnedMesh) tri += ((o.geometry.index ?? o.geometry.attributes.position).count / 3) * (o.count ?? 1); });
       most = Math.max(most, tri);
       if (tri > 25000) bad.push(`${type} ${Math.round(tri)}`);
       const { w, d, y } = room.plan;

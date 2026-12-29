@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-type Entry = Partial<Record<'position' | 'normal' | 'uv' | 'color' | 'index', [number, number]>>;
+type Entry = Partial<Record<'position' | 'normal' | 'uv' | 'color' | 'index' | 'cloth' | 'facts' | 'bone' | 'pull', [number, number]>>;
 /** Reads a file of models made by tools/blender/pack.py. */
 export async function models(name: string): Promise<Map<string, THREE.BufferGeometry>> {
   const read = async (file: string): Promise<Response> => {
@@ -17,6 +17,8 @@ export async function models(name: string): Promise<Map<string, THREE.BufferGeom
     put('normal', part('normal', (at, n) => new THREE.BufferAttribute(new Int8Array(data, at, n), 4, true)));
     put('uv', part('uv', (at, n) => new THREE.BufferAttribute(new Float32Array(data, at, n), 2)));
     put('color', part('color', (at, n) => new THREE.BufferAttribute(new Uint8Array(data, at, n), 4, true)));
+    put('cloth', part('cloth', (at, n) => new THREE.BufferAttribute(new Float32Array(data, at, n), 2)));
+    for (const k of ['facts', 'bone', 'pull'] as const) put(k, part(k, (at, n) => new THREE.BufferAttribute(new Uint8Array(data, at, n), 4, k === 'pull')));
     g.setIndex(part('index', (at, n) => new THREE.BufferAttribute(new Uint32Array(data, at, n), 1)));
     return [key, g];
   }));

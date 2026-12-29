@@ -2,11 +2,11 @@ import * as THREE from 'three';
 import { canvas, scrap, texture } from '../city';
 import { glow, Human, SPECS, type Look } from '../models';
 import type { Play, Stage, Use, Vehicle } from '../play';
+import { Scene } from '../street/props';
 import { rng } from '../world';
 import { aside, brisk, pass, settle } from './deal';
 import { good, thing, type Good } from './goods';
-import { basket, bench, packs, rack, sack, stool, type Shop } from './parts';
-import { BRIGHT, pick, STEEL, Stock, WOOD, type R } from './stock';
+import { BRIGHT, pick, Stock, type R } from './stock';
 
 type Kind = 'mat' | 'cart' | 'fruit' | 'tea' | 'paan' | 'golgappa' | 'litti' | 'balloon' | 'peanut';
 export interface Stall { kind: Kind; x: number; z: number; h: number; seed: number; at: string }
@@ -65,106 +65,164 @@ function lay(play: Play, at: string, cx: number, cz: number, reach: number, kind
   });
 }
 
-/** Bamboo poles with a sheet over them. */
-function tarp(s: Stock, r: R, W: number, D: number, H = 2.15): void {
-  const c = pick(r, ['#2d6aa8', '#e08a2a', '#3f8f6a', '#c8b48a', '#d9c23a', '#4a8fb8']);
-  for (const x of [-1, 1]) for (const z of [-1, 1]) s.rod(0.03, H + z * 0.14, '#a5854e', (x * W) / 2, (H + z * 0.14) / 2, (z * D) / 2, 6, 1, 0, x * 0.03);
-  s.box(W + 0.35, 0.014, D + 0.45, c, 0, H - 0.02, 0, 0, -0.13).box(W + 0.35, 0.16, 0.012, c, 0, H - 0.24, -D / 2 - 0.2).box(0.08, 0.02, D + 0.45, '#e8e2d2', W * 0.3, H - 0.008, 0, 0, -0.13);
+const PAINTS = ['#2f6b8a', '#3f7f5a', '#a8432f', '#c98f2c', '#5f8fa8', '#8a3d5a'];
+const SHEETS = ['#2f6fb5', '#2f6fb5', '#d9782a', '#3a8060', '#c9b27a', '#4f7fa8'];
+const CLOTH = ['#b8402f', '#c98a24', '#2f6f8a', '#4f7f4a', '#7f3f6f', '#b8a078'];
+const PLASTIC = ['#b8352c', '#2a5fa0', '#d9a92f', '#2f7f5a', '#c7cbd0'];
+const HEAPS: [string, number][] = [['heap-potato', 0], ['heap-onion', 0], ['heap-tomato', 0], ['row-cauliflower', 1], ['bank-spinach', 1], ['row-aubergine', 1], ['heap-pea', 0], ['bank-radish', 1], ['heap-chilli', 0], ['pile-gourd', 1], ['pile-carrot', 1], ['heap-ginger', 0]];
+const mixed = <T,>(r: R, a: readonly T[]): T[] => { const b = [...a]; for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; };
+
+/** A heap of vegetables or fruit, lying loose, on jute or in a basket. */
+function heap(s: Scene, r: R, [name, flat]: [string, number], x: number, y: number, z: number, on: 'jute' | 'basket' | 'none', size = 1): void {
+  const turn = (r() - 0.5) * 0.5;
+  if (on === 'basket' && !flat) s.put(r() < 0.6 ? 'basket' : 'basket-wide', x, y, z, r() * 6, '', size).put(name, x, y + 0.05 * size, z, r() * 6, '', size * 0.9);
+  else {
+    if (on !== 'none') s.put('jute-square', x, y, z, turn, '', size * 0.95);
+    s.put(name, x, y + (on === 'none' ? 0 : 0.012), z, flat ? turn * 0.6 : r() * 6, '', size * 0.96);
+  }
 }
-function thela(s: Stock, c: string, H = 0.8, W = 1.75, D = 0.95): void {
-  s.box(W, 0.06, D, c, 0, H, 0).box(W, 0.1, 0.05, WOOD[2], 0, H + 0.05, D / 2).box(W, 0.1, 0.05, WOOD[2], 0, H + 0.05, -D / 2).box(0.05, 0.1, D, WOOD[2], -W / 2, H + 0.05, 0).box(0.05, 0.1, D, WOOD[2], W / 2, H + 0.05, 0).box(W * 0.86, 0.05, 0.05, WOOD[0], 0, H - 0.28, D * 0.36).box(W * 0.86, 0.05, 0.05, WOOD[0], 0, H - 0.28, -D * 0.36);
-  for (const x of [-1, 1]) for (const z of [-1, 1]) { s.rod(0.29, 0.03, '#23262a', x * W * 0.33, 0.29, z * D * 0.52, 14, 1, Math.PI / 2).rod(0.25, 0.035, '#8d9296', x * W * 0.33, 0.29, z * D * 0.52, 12, 1, Math.PI / 2).rod(0.21, 0.04, '#5f564a', x * W * 0.33, 0.29, z * D * 0.52, 12, 1, Math.PI / 2).box(0.05, H - 0.28, 0.05, WOOD[0], x * W * 0.33, H / 2 + 0.12, z * D * 0.44); }
-  for (const z of [-0.3, 0.3]) s.box(0.5, 0.04, 0.05, WOOD[0], W / 2 + 0.24, H + 0.02, z);
+/** A cart: its bed, its wheels, and now and then bricks that keep it from rolling. */
+function cart(b: Scene, r: R, wide = 1, bed = r() < 0.6 ? 'deck-plank' : 'deck-tin'): void {
+  b.put(bed, 0, 0, 0, 0, pick(r, PAINTS), [wide, 1, 1]);
+  const wheels = r() < 0.7 ? 'axle-spoke' : 'axle-solid';
+  for (const x of [-1, 1]) b.put(wheels, x * 0.56 * wide, 0, 0, (r() - 0.5) * 0.04, pick(r, PLASTIC));
+  if (r() < 0.6) b.put('brick', -0.56 * wide - (wheels === 'axle-spoke' ? 0.36 : 0.27), 0, 0.5, 1.4).put('brick', 0.56 * wide + (wheels === 'axle-spoke' ? 0.36 : 0.27), 0, -0.52, 1.7);
 }
-/** A pyramid of round things. */
-function heap(s: Stock, x: number, y: number, z: number, R: number, c: string, n = 3): void {
-  for (let k = 0; k < n; k++) for (let i = 0; i < Math.max(1, (n - k) * 3 - 2); i++) { const a = (i / Math.max(1, (n - k) * 3 - 2)) * 6.28 + k; const q = R * (1 - k / n) * 0.72; s.ball(R * 0.3, c, x + Math.cos(a) * q, y + R * 0.24 + k * R * 0.42, z + Math.sin(a) * q); }
+function roof(b: Scene, r: R, w = 1, d = 1): void {
+  const kind = pick(r, ['tarp', 'tarp', 'lean', 'ridge']);
+  b.put(`roof-${kind}`, 0, 0, 0, 0, pick(r, kind === 'ridge' ? CLOTH : SHEETS), [w * (r() < 0.5 ? -1 : 1), 1, d]);
+}
+/** Beam scales under a tripod of sticks. */
+function tripod(s: Scene, x: number, z: number): void {
+  for (let i = 0; i < 3; i++) { const a = i * 2.094 + 0.5; s.put('pole', x + Math.sin(a) * 0.3, 0, z + Math.cos(a) * 0.3, a, '', [0.6, 0.35, 0.6], -0.37); }
+  s.put('balance', x, 0.12, z, 0.3).put('weights', x + 0.2, 0.02, z - 0.16, 1);
+}
+/** Puts a thin line from one point to another. */
+function line(s: Scene, a: [number, number, number], b: [number, number, number], r = 0.05): void {
+  const [x, y, z] = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+  s.put('pole', ...a, Math.atan2(x, z), '', [r, Math.hypot(x, y, z) / 2.3, r], Math.atan2(Math.hypot(x, z), y));
 }
 
 /** Draws what stays all night and what is packed away in the evening. */
-const DRAW: Record<Kind, (base: Stock, ware: Stock, r: R, shine: Stock) => void> = {
+const DRAW: Record<Kind, (base: Scene, ware: Scene, r: R, shine: Stock) => void> = {
   mat(b, s, r) {
-    if (r() < 0.72) tarp(b, r, 2.5, 1.9);
-    s.box(2.3, 0.02, 1.5, pick(r, ['#8a7a5a', '#5a7a9a', '#a8543a']), 0, 0.015, -0.2);
-    const cs = ['#b08a56', '#a8485a', '#cf3a26', '#f0ead2', '#4a2350', '#5f9a3a', '#e08a2a', '#6fae4a'];
-    const first = Math.floor(r() * 8);
-    for (let i = 0; i < 6; i++) { const [x, z, c] = [((i % 3) - 1) * 0.72, -0.62 + Math.floor(i / 3) * 0.62, cs[(first + i) % 8]]; if (i % 4 === 1) basket(s, x, z, 0.26, c, r, 8, 0.02); else heap(s, x, 0.02, z, 0.27, c); }
-    for (let i = 0; i < 7; i++) s.box(0.05, 0.03, 0.3, '#3f7a34', -0.98 + i * 0.06, 0.05 + (i % 2) * 0.03, 0.3, 0.2);
-    s.box(0.44, 0.1, 0.32, '#c9a06a', 0.75, 0.05, 0.42);
-    s.box(0.02, 0.4, 0.02, '#3a3a3c', 0.32, 0.26, 0.2).box(0.4, 0.015, 0.015, '#c9973e', 0.32, 0.46, 0.2).rod(0.1, 0.02, '#c9973e', 0.13, 0.24, 0.2, 10, 1.2).rod(0.1, 0.02, '#c9973e', 0.51, 0.24, 0.2, 10, 1.2);
+    if (r() < 0.72) roof(b, r, 1.02, 1);
+    const jute = r() < 0.5;
+    s.put(jute ? 'sheet-jute' : 'sheet-poly', 0, 0.004, -0.22, r() < 0.5 ? 0 : Math.PI, pick(r, SHEETS));
+    const goods = mixed(r, HEAPS);
+    const plan = Math.floor(r() * 3);
+    if (plan === 0) for (let i = 0; i < 6; i++) heap(s, r, goods[i], ((i % 3) - 1) * 0.68, 0.02, -0.6 + Math.floor(i / 3) * 0.56, i % 4 === 1 ? 'basket' : jute ? 'none' : 'jute', 1);
+    else if (plan === 1) {
+      for (let i = 0; i < 4; i++) heap(s, r, goods[i], -0.86 + i * 0.57, 0.02, -0.62 + Math.abs(i - 1.5) * 0.08, i % 2 ? 'basket' : 'none', 0.95);
+      for (const [x, k] of [[-0.88, 'heap-potato'], [0.86, 'heap-onion']] as [number, string][]) s.put('sack-open', x, 0, 0.06, r() * 6).put(k, x, 0.36, 0.06, r() * 6, '', 0.86);
+      heap(s, r, goods[4], -0.3, 0.02, -0.08, 'jute', 0.8);
+    } else {
+      for (let i = 0; i < 5; i++) { const a = -1.2 + i * 0.6; heap(s, r, goods[i], Math.sin(a) * 0.95, 0.02, 0.3 - Math.cos(a) * 0.92, i % 2 ? 'jute' : 'basket', 0.98); }
+      s.put('crate', -0.95, 0, 0.52, 0.2, '', 0.8).put('greens', -0.95, 0.24, 0.52, 0.8);
+    }
+    if (r() < 0.6) tripod(s, 0.62, 0.42); else s.put('digital', 0.55, 0.02, 0.28, 0.1, '#cfd2d4');
+    s.put('sack-full', -0.62, 0, 0.86, r() * 6).put('cashbox', -0.36, 0.02, 0.42, 0.2, pick(r, PLASTIC), 0.8);
+    if (r() < 0.5) s.put('sack-full', -1.05, 0, 0.82, r() * 6, '', [1, 0.85, 1]);
   },
   cart(b, s, r) {
-    thela(b, pick(r, ['#5f8fa8', '#a8543a', '#8f6a42', '#4a7a5a']));
-    const cs = ['#cf3a26', '#6fae4a', '#f0ead2', '#4a2350', '#b08a56', '#e08a2a', '#a8485a', '#5f9a3a'];
-    const first = Math.floor(r() * 8);
-    for (let i = 0; i < 6; i++) heap(s, ((i % 3) - 1) * 0.55, 0.83, i < 3 ? -0.22 : 0.22, 0.24, cs[(first + i) % 8], 2 + (i % 2));
-    s.rod(0.02, 1.5, STEEL, 0.78, 1.55, 0.35, 6).box(0.4, 0.02, 0.02, STEEL, 0.6, 2.25, 0.35).rod(0.004, 0.3, '#8d9296', 0.45, 2.1, 0.35, 4).rod(0.13, 0.03, '#c9973e', 0.45, 1.9, 0.35, 10, 1.2);
+    cart(b, r);
+    const cover = Math.floor(r() * 3);
+    if (cover === 0) b.put(r() < 0.5 ? 'canopy-cloth' : 'canopy-tin', 0, 0.83, 0, 0, pick(r, CLOTH));
+    if (cover === 1) b.put('umbrella', 0.25, 0, 0.62, r(), pick(r, CLOTH));
+    const goods = mixed(r, HEAPS);
+    const three = r() < 0.6;
+    for (let i = 0; i < 6; i++) heap(s, r, goods[i], three ? ((i % 3) - 1) * 0.56 : [-0.6, -0.12, 0.3, 0.64, -0.38, 0.12][i], 0.835, three ? (i < 3 ? -0.2 : 0.22) : i < 4 ? -0.2 : 0.22, i % 3 === 1 ? 'basket' : 'none', i % 3 === 1 ? 0.84 : 0.98);
+    if (cover === 0) s.put('balance', 0.46, 1.62, 0.36, 0.2);
+    else s.put('digital', 0.66, 0.835, 0.3, 0.1, '#cfd2d4', 0.9);
+    s.put('jute-square', -0.2, 0.36, 0.05, 0.4, '', [1.2, 1, 1]).put(r() < 0.5 ? 'sack-full' : 'crate', -0.15, 0, 0.2, r(), '', 0.72).put('weights', 0.6, 0.835, 0.02, 0.4);
+    if (r() < 0.45) b.put('skirt-plain', 0, 0.42, -0.5, 0, pick(r, PAINTS));
+    if (r() < 0.5) s.put('wicker', 0.95, 0, 0.55, r() * 6, '', 0.9);
   },
   fruit(b, s, r) {
-    thela(b, '#2f6b8a');
-    const W = 1.6;
-    for (let k = 0; k < 3; k++) { s.box(W, 0.03, 0.28, '#3f8a52', 0, 0.92 + k * 0.15, -0.28 + k * 0.28); const c = [['#c0302a', '#e8851e', '#a8c060'], ['#e8851e', '#d9b83a', '#c0302a'], ['#8fae3a', '#c0302a', '#4a2350']][k]; for (let i = 0; i < 12; i++) s.ball(0.062, c[Math.floor(i / 4)], ((i + 0.5) / 12 - 0.5) * W, 0.99 + k * 0.15, -0.31 + k * 0.28).ball(0.055, c[Math.floor(i / 4)], ((i + 1) / 12.5 - 0.5) * W, 1.02 + k * 0.15, -0.21 + k * 0.28); }
-    for (const x of [-0.8, 0.8]) s.box(0.035, 1.35, 0.035, WOOD[0], x, 1.45, 0.4);
-    s.box(1.75, 0.03, 0.04, WOOD[0], 0, 2.1, 0.4).box(1.9, 0.02, 1.2, pick(r, ['#e08a2a', '#c8362c', '#d9c23a']), 0, 2.2, -0.05, 0, -0.18);
-    for (let i = 0; i < 4; i++) for (let k = 0; k < 7; k++) s.box(0.045, 0.17, 0.045, '#e6c22e', -0.55 + i * 0.37 + Math.sin(k * 1.8) * 0.06, 1.95 - k * 0.055, 0.36 + Math.cos(k * 1.8) * 0.06, 0, 0.3, Math.sin(k) * 0.35);
+    cart(b, r);
+    b.put('skirt-fruit', 0, 0.42, -0.5, 0, pick(r, PAINTS)).put(r() < 0.6 ? 'canopy-cloth' : 'canopy-tin', 0, 0.83, 0, 0, pick(r, CLOTH));
+    const goods = mixed(r, ['heap-apple', 'heap-orange', 'heap-guava', 'heap-pomegranate']);
+    for (let i = 0; i < 4; i++) s.put('basket', -0.63 + i * 0.42, 0.83, -0.24, i, '', [0.72, 0.8, 0.72]).put(goods[i], -0.63 + i * 0.42, 0.875, -0.24, r() * 6, '', 0.95);
+    for (const x of [-0.5, 0.08]) s.put('tub', x, 0.83, 0.2, Math.PI / 2 * (r() < 0.5 ? 0 : 0), pick(r, PLASTIC), [1, 0.62, 0.8]);
+    s.put('pile-papaya', -0.5, 0.9, 0.2, 0, '', 0.9).put(goods[(1 + Math.floor(r() * 3)) % 4], 0.08, 0.93, 0.2, 1, '', 1).put('bank-banana', 0.58, 0.83, 0.2, 0.2, '', 0.62);
+    const hang = 3 + Math.floor(r() * 3);
+    for (let i = 0; i < hang; i++) { const x = -0.62 + (i * 1.24) / (hang - 1); line(s, [x, 1.96, -0.4], [x, 2.09, -0.43]); s.put('bananas', x, 1.77, -0.4, 0.5 + r() * 2, '', 0.95, 0.2, 0.2); }
+    s.put('papers', 0.72, 0.83, -0.06, 0.4, '', 0.7);
+    if (r() < 0.6) s.put('balance', 0.3, 1.62, 0.36, 0.3); else s.put('digital', 0.4, 0.835, 0.36, 0, '#cfd2d4', 0.8);
   },
   tea(b, s, r, g) {
-    tarp(b, r, 2.3, 1.8, 2.2);
-    b.box(1.5, 0.05, 0.6, WOOD[1], 0, 0.82, 0.1);
-    for (const x of [-0.7, 0.7]) for (const z of [-0.15, 0.35]) b.box(0.05, 0.8, 0.05, WOOD[2], x, 0.4, z);
-    bench(b, -0.65, -0.85, 1, 0, WOOD[0]);
-    s.rod(0.17, 0.16, '#5f666a', 0.35, 0.93, 0.1, 10).rod(0.13, 0.15, '#aab0b4', 0.35, 1.08, 0.1, 12, 1.1).rod(0.012, 0.24, '#23262a', 0.57, 1.12, 0.1, 6, 1, 0, Math.PI / 2);
-    g.rod(0.05, 0.07, '#ff9a3a', 0.35, 1.0, -0.07, 6, 0.1);
-    for (let i = 0; i < 6; i++) for (let k = 0; k < 3; k++) s.rod(0.034, 0.06, '#b5643c', -0.6 + i * 0.085, 0.88 + k * 0.05, -0.05, 7, 1.35);
-    for (let i = 0; i < 3; i++) s.rod(0.085, 0.22, pick(r, BRIGHT), -0.55 + i * 0.21, 0.96, 0.27, 8).rod(0.075, 0.04, '#23262a', -0.55 + i * 0.21, 1.09, 0.27, 8);
-    s.rod(0.2, 0.42, '#2d6aa8', 0.95, 0.21, 0.4, 10);
+    roof(b, r, 0.96, 0.95);
+    const brick = r() < 0.45;
+    b.put(brick ? 'counter-brick' : 'counter-wood', 0, 0, 0.09, 0, pick(r, PAINTS)).put('bench', -0.65, 0.0, -0.85, 0);
+    b.put('skirt-tea', 0, brick ? 0.36 : 0.3, brick ? -0.335 : -0.29, 0, pick(r, ['#8c1d18', '#1f6b3f', '#234a86']), [0.86, 1, 1]);
+    if (r() < 0.6) b.put('stool', 0.85, 0, -0.88, r() * 6, pick(r, PLASTIC)); else b.put('bench', 1.02, 0, -0.62, 1.4, '', [0.75, 0.95, 1]);
+    const y = 0.848;
+    if (r() < 0.6) { s.put('stove', 0.42, y, 0.06, 0).put(r() < 0.5 ? 'kettle' : 'saucepan', 0.42, y + 0.158, 0.06, 0.4); s.put('cylinder', 0.95, 0, 0.36, 2.4); g.rod(0.05, 0.022, '#4aa8ff', 0.42, y + 0.148, 0.06, 10); }
+    else { s.put('chulha', 0.42, y, 0.08, 0).put('kettle', 0.42, y + 0.27, 0.08, 0.5); g.rod(0.12, 0.05, '#ff7a2a', 0.42, y + 0.18, 0.08, 10); }
+    s.put('kulhads', -0.42, y, -0.1, 0.05, '', 0.88);
+    for (let i = 0; i < 3; i++) s.put(i % 2 ? 'jar-toffee' : 'jar-rusk', -0.6 + i * 0.19, y, 0.2, i, pick(r, PLASTIC), 0.95);
+    for (let i = 0; i < 6; i++) s.put('tumbler', 0.02 + (i % 3) * 0.075, y, 0.12 + Math.floor(i / 3) * 0.08, i);
+    s.put('drum', -0.98, 0, 0.42, 1, pick(r, ['#2d5fa0', '#2d5fa0', '#3a7f8a'])).put('bucket', 0.66, 0, 0.56, 1, pick(r, PLASTIC));
+    if (r() < 0.6) for (let i = 0; i < 4; i++) s.put(`sachets${i}`, -0.95 + i * 0.16, 2.0, -0.72, 0.1);
+    else s.put('kulhad-tower', 0.66, y, -0.12).put('kulhad-tower', 0.66, y, -0.03, 2, '', [1, 0.7, 1]);
   },
   paan(b, s, r, g) {
-    const c = pick(r, ['#2f7a4a', '#1f6f8a', '#a8362c']);
-    for (const x of [-0.55, 0.55]) for (const z of [-0.35, 0.35]) b.box(0.08, 0.7, 0.08, WOOD[2], x, 0.35, z);
-    b.box(1.3, 0.07, 0.95, WOOD[0], 0, 0.72, 0).box(1.3, 1.3, 0.05, c, 0, 1.4, 0.45).box(0.05, 1.3, 0.92, c, -0.63, 1.4, 0).box(0.05, 1.3, 0.92, c, 0.63, 1.4, 0).box(1.5, 0.05, 1.35, '#8d9296', 0, 2.08, -0.12, 0, 0.09).box(1.3, 0.26, 0.04, '#f0d04a', 0, 1.95, -0.47).box(0.9, 0.12, 0.045, '#a8362c', 0, 1.95, -0.48).box(1.3, 0.3, 0.04, c, 0, 0.55, -0.46);
-    rack({ r } as Shop, s.at(0, 0.42, Math.PI), 1.2, 1.15, 1.85, 0.16, 3, '#f4f1ea', packs, 0.17);
-    s.at(0, 0).box(1.2, 0.03, 0.3, '#b5643c', 0, 0.78, -0.3).rod(0.09, 0.05, '#c9973e', -0.35, 0.82, -0.3, 10).rod(0.09, 0.05, '#c9973e', -0.12, 0.82, -0.3, 10);
-    for (let i = 0; i < 6; i++) s.box(0.12, 0.01, 0.1, '#3f8a3c', 0.15 + (i % 3) * 0.11, 0.8 + i * 0.006, -0.3, i);
-    for (let i = 0; i < 5; i++) for (let k = 0; k < 4; k++) s.box(0.09, 0.09, 0.02, k % 2 ? BRIGHT[i % 10] : BRIGHT[(i + 4) % 10], -0.48 + i * 0.24, 1.74 - k * 0.1, -0.44);
+    b.put(r() < 0.55 ? 'gumti-wood' : 'gumti-tin', 0, 0, 0, 0, pick(r, ['#2f7a4a', '#1f6f8a', '#a8362c', '#c9a02c', '#3f5f9a']));
+    for (let k = 0; k < 3; k++) for (let i = 0; i < 7; i++) s.put(`packet${Math.floor((r() * 8 + i) % 8)}`, -0.5 + i * 0.165, 1.129 + k * 0.32, 0.33, (r() - 0.5) * 0.3, '', [0.95, 0.95 + r() * 0.2, 1]);
+    const strips = 6 + Math.floor(r() * 3);
+    for (let i = 0; i < strips; i++) s.put(`sachets${(i + Math.floor(r() * 2)) % 4}`, -0.57 + (i * 1.14) / (strips - 1), 1.84, -0.46, (r() - 0.5) * 0.4, '', [1, 0.55 + (i === 0 || i === strips - 1 ? 0.35 : r() * 0.12), 1]);
+    s.put('paan', 0.12, 0.742, -0.3, Math.PI).put('jar-toffee', 0.52, 0.742, -0.3, 1, pick(r, PLASTIC), 0.9).put('jar-rusk', 0.53, 0.742, -0.08, 2, pick(r, PLASTIC), 0.9).put('brasspot', -0.5, 0.742, -0.02, 1, '', 0.7).put('papers', -0.5, 0.742, 0.24, 0.2, '', 0.8);
+    if (r() < 0.5) s.put('matka', 0.88, 0, -0.1, 1); else s.put('crate', 0.86, 0, 0.05, 0.1, '', 0.95).put('bucket', 0.86, 0.29, 0.05, 1, pick(r, PLASTIC), 0.8);
     g.ball(0.035, '#fff3c0', 0, 1.86, -0.1);
   },
   golgappa(b, s, r, g) {
-    thela(b, pick(r, ['#c8362c', '#d9a92f']), 0.82, 1.5, 0.85);
-    b.box(1.5, 0.35, 0.02, '#a8283a', 0, 0.64, -0.44);
-    for (let i = 0; i < 7; i++) b.box(0.12, 0.12, 0.025, '#f0d04a', -0.65 + i * 0.217, 0.5, -0.445, 0, 0, Math.PI / 4);
-    for (const x of [-0.72, -0.05]) for (const z of [-0.36, 0.3]) s.box(0.02, 0.75, 0.02, STEEL, x, 1.24, z);
-    s.box(0.7, 0.02, 0.7, STEEL, -0.385, 1.62, -0.03);
-    for (let k = 0; k < 3; k++) for (let i = 0; i < 16; i++) s.ball(0.045, '#d8a452', -0.62 + (i % 4) * 0.155, 0.93 + k * 0.1, -0.27 + Math.floor(i / 4) * 0.15 + (k % 2) * 0.05);
-    s.rod(0.2, 0.34, '#a8483a', 0.35, 1.02, 0.05, 12, 0.85).rod(0.14, 0.02, '#4a6a2a', 0.35, 1.2, 0.05, 10).rod(0.1, 0.1, STEEL, 0.62, 0.9, -0.2, 10, 1.2);
-    g.rod(0.02, 0.3, '#f4f8ff', -0.385, 1.59, -0.03, 6, 1, 0, Math.PI / 2);
+    cart(b, r, 0.88);
+    b.put('skirt-chaat', 0, 0.42, -0.5, 0, pick(r, ['#b3201a', '#c98f1c', '#8a2f5a']), [0.98, 1, 1]);
+    const side = r() < 0.5 ? 1 : -1;
+    s.put('showcase', -0.37 * side, 0.835, -0.03).put('heap-puri', -0.37 * side, 0.855, -0.03, r() * 6).put('heap-puri', -0.37 * side, 1.27, -0.03, r() * 6, '', [0.95, 0.8, 0.95]);
+    s.put('matka', 0.24 * side, 0.835, 0.1, 1, '', 0.85).put('steelpot', 0.56 * side, 0.835, -0.16, 1, '', 0.95).put('donas', 0.2 * side, 0.835, -0.26).put('donas', 0.36 * side, 0.835, -0.33, 1, '', 0.9);
+    s.put('basket', 0.58 * side, 0.835, 0.22, 0, '', 0.6).put('heap-potato', 0.58 * side, 0.86, 0.22, 0, '', 0.55);
+    if (r() < 0.6) b.put('umbrella', 0.1, 0, 0.55, r(), pick(r, CLOTH)); else b.put('canopy-cloth', 0, 0.83, 0, 0, pick(r, CLOTH), [0.86, 1.03, 1]);
+    s.put('bucket', 0.3, 0, 0.32, 1, pick(r, PLASTIC)).put('jerrycan', -0.2, 0, 0.3, 0.4);
+    g.rod(0.012, 0.3, '#f4f8ff', -0.37 * side, 1.535, -0.03, 6, 1, 0, Math.PI / 2);
   },
   litti(b, s, r, g) {
-    tarp(b, r, 2.2, 1.7, 2.2);
-    thela(b, '#4a4a4c', 0.8, 1.6, 0.85);
-    s.box(0.85, 0.1, 0.5, '#2c2c2e', -0.3, 0.9, 0);
-    g.box(0.78, 0.02, 0.44, '#e8501e', -0.3, 0.945, 0);
-    for (let i = 0; i < 15; i++) s.ball(0.055, i % 4 ? '#b8854a' : '#6a4a2a', -0.62 + (i % 5) * 0.16, 0.985, -0.14 + Math.floor(i / 5) * 0.14);
-    s.rod(0.16, 0.14, '#8a5a3a', 0.45, 0.92, -0.1, 12, 1.15).rod(0.15, 0.02, '#5a3a2a', 0.45, 1.0, -0.1, 12);
-    for (let k = 0; k < 6; k++) s.rod(0.12, 0.012, '#d3d8da', 0.45, 0.86 + k * 0.016, 0.26, 12, 1.1);
-    stool(b, 0.95, -0.85, 0.42, '#c8362c');
+    roof(b, r, 0.93, 0.92);
+    cart(b, r, 0.92, 'deck-tin');
+    b.put('skirt-litti', 0, 0.42, -0.49, 0, pick(r, ['#8c5a1c', '#a8362c', '#2f5f4a'])).put('stool', 0.95, 0, -0.85, 0, pick(r, PLASTIC));
+    s.put('sigri', -0.32, 0.83, 0).put('coals', -0.32, 0.832, 0).put('litti-grid', -0.32, 0.832, 0, r() < 0.5 ? 0 : Math.PI);
+    g.box(0.8, 0.008, 0.45, '#d9480f', -0.32, 0.862, 0);
+    s.put('chokha', 0.32, 0.835, -0.22, 0, '', 0.85).put('plates', 0.62, 0.835, 0.26).put('basket', 0.36, 0.835, 0.14, 0, '', 0.62).put('heap-litti', 0.36, 0.875, 0.14, r() * 6, '', 1).put('donas', 0.64, 0.835, -0.08).put('heap-onion', 0.63, 0.835, -0.3, 0, '', 0.34);
+    s.put('sack-full', -0.15, 0, 0.15, r(), '', 0.85).put('drum', -0.95, 0, 0.6, 0, '#2d5fa0', 0.85);
+    if (r() < 0.5) s.put('sack-open', 0.95, 0, 0.55, 0).put('coals', 0.95, 0.36, 0.55, 0, '', [0.42, 1.4, 0.72]);
   },
   balloon(_b, s, r) {
-    for (let i = 0; i < 18; i++) { const [a, q] = [i * 2.4, 0.16 + (i % 3) * 0.16]; s.ball(0.14, BRIGHT[i % 10], 0.3 + Math.cos(a) * q, 2.15 + (i % 5) * 0.17, 0.2 + Math.sin(a) * q, 1.18); }
-    s.rod(0.02, 2.2, '#a5854e', 0.3, 1.1, 0.2, 6);
-    void r;
+    const hub: [number, number, number] = [0.3, 1.72, 0.2];
+    line(s, [0.3, 0, 0.2], [0.3, 2.3, 0.2], 1);
+    const n = 15 + Math.floor(r() * 6);
+    for (let i = 0; i < n; i++) {
+      const [a, q] = [i * 2.4 + r() * 0.3, 0.12 + (i % 4) * 0.13];
+      const at: [number, number, number] = [hub[0] + Math.cos(a) * q, 2.16 + (i % 5) * 0.17 + r() * 0.05, hub[2] + Math.sin(a) * q];
+      const size = 0.85 + r() * 0.35;
+      s.put('balloon', ...at, a, BRIGHT[Math.floor(r() * 10)], [size, size * (r() < 0.2 ? 1.25 : 1), size], Math.sin(a) * q * 0.5, -Math.cos(a) * q * 0.5);
+      line(s, hub, [at[0], at[1] - 0.15 * size, at[2]], 0.04);
+    }
+    for (let i = 0; i < 6; i++) s.put('pinwheel', 0.3 + Math.sin(i * 1.05) * 0.17, 1.62 + (i % 3) * 0.13, 0.2 - Math.cos(i * 1.05) * 0.17, -i * 1.05, BRIGHT[(i * 3) % 10], 1.05, -0.35);
   },
   peanut(b, s, r, g) {
-    b.box(0.6, 0.5, 0.45, WOOD[1], 0, 0.25, 0);
-    s.rod(0.34, 0.14, '#a5814e', 0, 0.58, 0, 12, 1.25);
-    for (let i = 0; i < 26; i++) s.ball(0.035, i % 3 ? '#c9a06a' : '#a8784a', Math.cos(i * 2.4) * (0.08 + (i % 5) * 0.06), 0.68 + (i % 5 < 2 ? 0.05 : 0), Math.sin(i * 2.4) * (0.08 + (i % 5) * 0.06), 0.8);
-    s.rod(0.09, 0.12, '#6a4030', 0.1, 0.76, 0, 8);
-    g.rod(0.07, 0.02, '#ff7a2a', 0.1, 0.825, 0, 8);
-    for (let i = 0; i < 6; i++) s.rod(0.04, 0.14, '#e6dcc0', -0.42, 0.35 + i * 0.045, 0.05, 7, 1, Math.PI);
-    sack(s, 0.55, 0.15, 0.17, 0.36, '#c9a06a');
-    void r;
+    const low = r() < 0.5;
+    if (low) b.put('crate', 0, 0, 0, 0.1, '', [1.05, 1.62, 1.05]); else { cartless(b); }
+    s.put('basket-wide', 0, 0.5, 0, 0, '', [1, 1, 0.95]).put('heap-peanut', 0, 0.535, 0, r() * 6, '', [1.15, 0.8, 1.1]).put('claypot', 0.03, 0.66, 0.02, 0, '', 0.85);
+    g.rod(0.045, 0.02, '#ff7a2a', 0.03, 0.83, 0.02, 8);
+    s.put('cones', -0.46, 0, -0.08, 0, '', 1.5).put('sack-open', 0.56, 0, 0.12, 1, '', 0.85).put('heap-peanut', 0.56, 0.31, 0.12, 2, '', [0.74, 0.7, 0.74]).put('papers', -0.45, 0, 0.26, 0.4);
+    if (r() < 0.5) s.put('digital', 0.45, 0, -0.34, 0.2, '#cfd2d4', 0.8); else s.put('balance', -0.3, 0.02, 0.5, 0.4, '', 0.5);
   },
 };
+/** A folding stand of bamboo. */
+function cartless(b: Scene): void {
+  for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) line(b, [x * 0.3, 0, z * 0.24], [-x * 0.24, 0.5, z * 0.24], 0.7);
+  for (const z of [-0.24, 0.24]) line(b, [-0.3, 0.49, z], [0.3, 0.49, z], 0.7);
+}
 const SELLER: Record<Kind, Partial<Look>> = { mat: { over: 'shawl' }, cart: { over: 'sweater' }, fruit: { over: 'vest', head: 'gamcha' }, tea: { over: 'sweater', head: 'monkey' }, paan: { woman: false, over: 'shawl', head: 'cap' }, golgappa: { woman: false, over: 'apron', head: 'cap' }, litti: { over: 'vest', neck: 'gamcha' }, balloon: { woman: false, over: 'jacket', head: 'monkey' }, peanut: { over: 'shawl' } };
 
 const POOL = new THREE.CircleGeometry(2.7, 24).rotateX(-Math.PI / 2).translate(0, 0.02, -0.5);
@@ -248,14 +306,15 @@ export class Market {
     const { play } = this;
     const { world, scene } = play;
     const r = rng(s.seed);
-    const [base, ware, shine] = [new Stock(), new Stock(), new Stock()];
+    const [base, ware, shine] = [new Scene(), new Scene(), new Stock()];
     DRAW[s.kind](base, ware, r, shine);
     const group = new THREE.Group();
     group.position.set(s.x, world.ground(s.x, s.z) + 0.03, s.z);
     group.rotation.y = -s.h;
-    const goods = [ware, shine].filter((k) => k.size).map((k) => k.mesh(k === shine ? glow : undefined));
+    const goods: THREE.Object3D[] = [ware.build()];
+    if (shine.size) goods.push(shine.mesh(glow));
     group.add(...goods);
-    if (base.size) group.add(base.mesh());
+    if (base.size) group.add(base.build());
     const bulb = new THREE.Group().add(new Stock().ball(0.05, '#fff2cc', 0.15, 1.92, -0.35).rod(0.006, 0.3, '#6a6458', 0.15, 2.1, -0.35, 4).mesh(glow), new THREE.Mesh(POOL, SPILL));
     bulb.visible = false;
     group.add(bulb);
@@ -340,20 +399,20 @@ export class Market {
       await t.wait(1.1);
     } else if (g.id === 's.chai' || g.id === 's.adrak') {
       const at = new THREE.Vector3(0.1, top, -0.18);
-      const pot = new Stock().rod(0.09, 0.11, '#aab0b4', 0, 0, 0, 12, 1.15).rod(0.012, 0.24, '#23262a', 0.2, 0.03, 0, 6, 1, 0, Math.PI / 2).mesh();
+      const pot = new Scene().put('kettle', 0, -0.06, 0).build();
       const jet = new Stock().rod(0.007, 1, '#a8683a', 0, 0.5, 0, 5).mesh();
       o.position.copy(at);
       jet.position.copy(at).setY(top + 0.06);
       group.add(o, pot, jet);
       seller.act('reach', 2);
       play.noise(1500, 1.2, 0.03);
-      await t.tween(1.8, (q) => { const h = 0.2 + Math.sin(q * Math.PI) * 0.62; pot.position.set(at.x + 0.14, top + h + 0.05, at.z); pot.rotation.z = Math.min(0.9, q * 3); jet.scale.y = h; });
+      await t.tween(1.8, (q) => { const h = 0.2 + Math.sin(q * Math.PI) * 0.62; pot.position.set(at.x + 0.25, top + h + 0.05, at.z); pot.rotation.z = Math.min(0.9, q * 3); jet.scale.y = h; });
       scrap(pot);
       scrap(jet);
       o.removeFromParent();
       o.position.set(0, 0, 0);
     } else if (['mat', 'cart', 'fruit', 'peanut'].includes(s.kind)) {
-      const scale = new Stock().box(0.02, 0.36, 0.02, '#3a3a3c', 0, 0.18, 0).box(0.44, 0.016, 0.016, '#c9973e', 0, 0.36, 0).rod(0.11, 0.02, '#c9973e', -0.2, 0.1, 0, 10, 1.2).rod(0.11, 0.02, '#c9973e', 0.2, 0.1, 0, 10, 1.2).box(0.09, 0.08, 0.07, '#5f666a', 0.2, 0.15, 0).mesh();
+      const scale = new Scene().put('balance', 0, -0.05, 0).build();
       scale.position.set(0, top + 0.12, 0.12);
       group.add(scale);
       seller.act('stir', 2);

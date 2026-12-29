@@ -3,7 +3,7 @@ import json
 
 import numpy as np
 
-KINDS = {"position": ("<f4", 3), "normal": ("i1", 4), "uv": ("<f4", 2), "color": ("u1", 4)}
+KINDS = {"position": ("<f4", 3), "normal": ("i1", 4), "uv": ("<f4", 2), "color": ("u1", 4), "cloth": ("<f4", 2), "facts": ("u1", 4), "bone": ("u1", 4), "pull": ("u1", 4)}
 
 
 def write(folder, name, models):
@@ -17,7 +17,7 @@ def write(folder, name, models):
             a = np.asarray(m[part], dtype=np.float32 if part != "index" else np.uint32)
             if part == "normal":
                 a = np.concatenate([np.clip(a, -1, 1) * 127, np.zeros((len(a), 1), np.float32)], 1).round()
-            if part == "color":
+            if part in ("color", "pull"):
                 a = (np.clip(a, 0, 1) * 255).round()
                 if a.shape[1] == 3:
                     a = np.concatenate([a, np.full((len(a), 1), 255, np.float32)], 1)

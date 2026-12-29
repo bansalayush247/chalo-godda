@@ -13,12 +13,23 @@ sys.path.insert(0, str(HERE))
 sys.dont_write_bytecode = True
 
 import kit  # noqa: E402
+import people  # noqa: E402
+import poles  # noqa: E402
+import stalls  # noqa: E402
 import surfaces  # noqa: E402
 import trees  # noqa: E402
 import vehicles  # noqa: E402
 import walls  # noqa: E402
 
-PARTS = {"ground": lambda out, draft: surfaces.make(out), "walls": lambda out, draft: walls.make(out, *((2048, 16) if draft else ())), "plants": lambda out, draft: trees.make(out, *((256, 12) if draft else ())), "vehicles": lambda out, draft: vehicles.make(out, *((512, 4) if draft else ()))}
+PARTS = {
+    "ground": lambda out, draft: surfaces.make(out),
+    "walls": lambda out, draft: walls.make(out, *((2048, 16) if draft else ())),
+    "plants": lambda out, draft: trees.make(out, *((256, 12) if draft else ())),
+    "vehicles": lambda out, draft: vehicles.make(out, *((512, 4) if draft else ())),
+    "stalls": lambda out, draft: stalls.make(out, *((1024, 4) if draft else ())),
+    "poles": lambda out, draft: poles.make(out, *((512, 4) if draft else ())),
+    "people": lambda out, draft: people.make(out, 0.25 if draft else 1),
+}
 
 
 def main():

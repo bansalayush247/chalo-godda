@@ -2,6 +2,9 @@ import * as THREE from 'three';
 import { rng, type Building, type Place, type Road, type World } from './world';
 import { CLIP, Kit, paint } from './models';
 import { Trees } from './street/trees';
+import { loadPoles } from './street/lines';
+import { loadPeople } from './street/people';
+import { loadProps } from './street/props';
 import { loadVehicles } from './street/vehicles';
 import { surfaces, type Surfaces } from './street/surfaces';
 
@@ -630,7 +633,7 @@ export interface City {
 export async function buildCity(w: World, scene: THREE.Scene, step: (f: number) => Promise<void>): Promise<City> {
   const streamed: Streamed[] = [];
   bridges(w, scene);
-  const [look] = await Promise.all([surfaces(), loadVehicles()]);
+  const [look] = await Promise.all([surfaces(), loadVehicles(), loadPeople(), loadProps(), loadPoles()]);
   await terrain(w, scene, look.earth);
   await step(0.3);
   const rails = new THREE.Group();
