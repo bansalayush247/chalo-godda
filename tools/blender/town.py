@@ -22,7 +22,7 @@ def side_slab(outline, width, mat, x=0.0, bevel=0.012, holes=()):
 def _wheel(x, y, tyre, rim, r=0.25, w=0.055):
     prof = [(r - 0.075, -w * 0.8), (r - 0.05, -w), (r - 0.018, -w * 0.95), (r - 0.004, -w * 0.6), (r, 0), (r - 0.004, w * 0.6), (r - 0.018, w * 0.95), (r - 0.05, w), (r - 0.075, w * 0.8)]
     parts = [lathe(prof, tyre, steps=96), lathe([(r - 0.07, -w * 0.8), (r - 0.06, -w * 0.9), (r - 0.075, -w * 0.45), (r - 0.09, 0), (r - 0.075, w * 0.45), (r - 0.06, w * 0.9), (r - 0.07, w * 0.8)], rim, steps=96)]
-    for k in range(56):
+    for k in range(0 if kit.LEAN else 56):
         a = k * math.tau / 56
         parts.append(box((0.012, 0.011, w * 1.5), (math.cos(a) * r, math.sin(a) * r, 0), tyre, 0.003, (14 if k % 2 else -14, 0, math.degrees(a))))
     parts.append(lathe([(0, -0.07), (0.028, -0.07), (0.045, -0.04), (0.05, 0), (0.045, 0.04), (0.028, 0.07), (0, 0.07)], rim, steps=48))
@@ -140,7 +140,7 @@ def toto(fine=True):
             y = -0.865 - 0.03 - (1.6 - z) * 0.2 - 0.03 * math.sin(t * math.pi)
             head = lathe([(0, -0.02), (0.016, -0.014), (0.023, 0), (0.016, 0.014), (0, 0.02)], petal[(i // 3) % 2], (x, y, z), (rnd.uniform(0, 360), rnd.uniform(0, 360), 0), steps=18, wobble=lambda a, z: 0.16 * math.sin(a * 6))
             d = head.modifiers.new("ruffle", "SUBSURF")
-            d.levels = d.render_levels = 1
+            d.levels = d.render_levels = 0 if kit.LEAN else 1
 
 
 def toto_icon():

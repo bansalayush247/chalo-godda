@@ -5,6 +5,8 @@ import { Menu } from './menu';
 import { Human, makeVehicle, SPECS, type Look, type VehicleKind } from './models';
 import { list, num, obj, type Carrier, type Choice, type Feature, type Install, type Play, type Stage, type Stop, type Thing, type Use } from './play';
 import { daylight, Rooms, type Room } from './rooms';
+import { Sky } from './street/sky';
+import { lamps } from './street/vehicles';
 import { rng, World, type Place, type Raw, type Road } from './world';
 
 const $ = (id: string): HTMLElement => document.getElementById(id) as HTMLElement;
@@ -39,7 +41,7 @@ class Game implements Play {
   readonly camera = new THREE.PerspectiveCamera(62, 1, 0.2, 3200);
   private sun = new THREE.DirectionalLight('#fff', 3);
   private sky = new THREE.HemisphereLight('#cfe0ee', '#a08a6a', 1.6);
-  private dome = this.makeDome();
+  private heaven = new Sky(this.renderer);
   private lamp = new THREE.SpotLight('#ffe9bd', 0, 60, 0.55, 0.6, 1.2);
   private keys = new Set<string>();
   private r = rng(Date.now() & 0xffff);
@@ -89,7 +91,7 @@ class Game implements Play {
     this.sun.shadow.mapSize.set(2048, 2048);
     Object.assign(this.sun.shadow.camera, { left: -70, right: 70, top: 70, bottom: -70, far: 420 });
     this.sun.shadow.normalBias = 0.04;
-    this.scene.add(this.sun, this.sun.target, this.sky, this.lamp, this.lamp.target, this.dome, this.me.human.object, ...this.rooms.lights);
+    this.scene.add(this.sun, this.sun.target, this.sky, this.lamp, this.lamp.target, this.heaven.dome, this.me.human.object, ...this.rooms.lights);
     this.scene.fog = new THREE.Fog('#d8d3c6', 60, 2200);
     this.wake();
     const { y } = this.centre;
@@ -112,22 +114,6 @@ class Game implements Play {
     const h = ways.find((a) => space(a) > 4.5) ?? ways.reduce((a, b) => (space(b) > space(a) ? b : a));
     Object.assign(this.me, { x, z, h, y: w.level(x, z, y) });
     this.cam.yaw = h;
-  }
-
-  private makeDome(): THREE.Mesh<THREE.SphereGeometry, THREE.MeshBasicMaterial> {
-    const c = document.createElement('canvas');
-    [c.width, c.height] = [4, 256];
-    const g = c.getContext('2d') as CanvasRenderingContext2D;
-    const fade = g.createLinearGradient(0, 0, 0, 256);
-    ([[0, '#6f97c4'], [0.3, '#a9c4da'], [0.46, '#f4f3ee'], [0.5, '#ffffff'], [1, '#ffffff']] as [number, string][]).forEach(([at, color]) => fade.addColorStop(at, color));
-    g.fillStyle = fade;
-    g.fillRect(0, 0, 4, 256);
-    const map = new THREE.CanvasTexture(c);
-    map.colorSpace = THREE.SRGBColorSpace;
-    const dome = new THREE.Mesh(new THREE.SphereGeometry(3000, 32, 24), new THREE.MeshBasicMaterial({ map, side: THREE.BackSide, fog: false, depthWrite: false }));
-    dome.frustumCulled = false;
-    dome.renderOrder = -1;
-    return dome;
   }
 
   static attach(scene: THREE.Scene, g: Game): void {
@@ -184,7 +170,7 @@ class Game implements Play {
   get busy(): boolean { return this.acting || this.list.open; }
   get audio(): { ctx: AudioContext; out: GainNode } | null { return this.sound; }
 
-  /** Puts vehicles at the roadside, moved along the road to where no stall, door or other vehicle is. */
+  /** Puts vehicles at the roadside, moved along the road to where no stall, door or other vehicle is; a car beside the player would fill the first picture. */
   private park(): void {
     const put = (kind: VehicleKind, x: number, z: number): void => {
       const n = this.w.nearest(x, z, 80, (r) => r.w > 3.5);
@@ -195,6 +181,7 @@ class Game implements Play {
       for (const s of [0, 5, -5, 10, -10, 16, -16, 24, -24]) {
         const [px, pz] = [n.x + n.dz * off + n.dx * s, n.z - n.dx * off + n.dz * s];
         const y = this.w.ground(px, pz);
+        if (kind === 'car' && Math.hypot(px - this.me.x, pz - this.me.z) < 13) continue;
         if (this.vehicles.some((v) => Math.hypot(v.x - px, v.z - pz) < 7) || doors.some((p) => Math.abs((px - p.dx) * n.dx + (pz - p.dz) * n.dz) < L + 1.4 && Math.hypot(px - p.dx, pz - p.dz) < 14) || (this.w.nearest(px, pz, 12)?.dist ?? 9) > n.road.w / 2 || [-L, 0, L].some((e) => this.w.push(px + n.dx * e, pz + n.dz * e, W + 0.25, y).hit || this.claims.some((c) => Math.hypot(c.x - px - n.dx * e, c.z - pz - n.dz * e) < c.r + W + 0.3))) continue;
         this.addVehicle(kind, px, pz, Math.atan2(n.dx, -n.dz));
         return;
@@ -898,7 +885,7 @@ class Game implements Play {
     this.camera.position.set(x, Math.min(Math.max(y + up * d, w.ground(x, z) + 0.45) + lift, roof > y ? roof - 0.3 : Infinity), z);
     this.camera.lookAt(me.x + fx * 4, y - up * 4 + 0.2 - lift * 0.4, me.z + fz * 4);
     if (this.view) { this.camera.position.set(this.view[0], this.view[1], this.view[2]); this.camera.lookAt(this.view[3], this.view[4], this.view[5]); }
-    this.dome.position.copy(this.camera.position);
+    this.heaven.dome.position.copy(this.camera.position);
   }
 
   /** What the world is drawn around: the player, or the chowk behind the title. */
@@ -912,7 +899,7 @@ class Game implements Play {
     const hour = this.save.hour;
     const a = ((hour - 6.35) / 10.75) * Math.PI;
     const high = Math.sin(a) * 0.72;
-    const day = clamp(high * 4 + 0.35, 0, 1);
+    const day = clamp(high * 3 + 0.55, 0, 1);
     const gold = clamp(1 - high * 2.6, 0, 1) * day;
     this.light = day;
     const { x, y, z } = this.centre;
@@ -920,17 +907,18 @@ class Game implements Play {
     this.sun.target.position.set(x, y, z);
     this.sun.color.setRGB(1, 0.93 - gold * 0.25, 0.82 - gold * 0.42);
     if (day < 0.12) this.sun.color.set('#9db4e0');
-    this.sun.intensity = 0.55 + day * 2.5;
+    this.sun.intensity = 0.55 + day * 2.5 * clamp(high * 7 + 0.6, 0, 1);
     this.sky.intensity = 0.8 + day * 1.1;
     const haze = new THREE.Color().setRGB(0.045 + day * 0.72 + gold * 0.1, 0.055 + day * 0.73, 0.1 + day * 0.68 - gold * 0.14, THREE.SRGBColorSpace);
     this.scene.background = haze;
-    this.dome.material.color.copy(haze);
+    this.heaven.update(haze, new THREE.Vector3(Math.cos(a) * 180, high * 200, 95), day, gold, this.time, hour);
     daylight.color.copy(haze).multiplyScalar(1.12);
     const fog = this.scene.fog as THREE.Fog;
     fog.color.copy(haze);
     fog.near = hour > 5 && hour < 9 ? 25 : 90;
     fog.far = hour > 5 && hour < 9 ? 700 + (hour - 5) * 330 : 2300;
     this.city.walls.emissiveIntensity = (1 - day) * 1.1;
+    lamps.value = clamp((0.55 - day) * 3, 0, 1);
     if (this.me.ride) {
       this.lamp.intensity = (1 - day) * 90;
       this.lamp.position.set(x + Math.sin(this.me.h), y + 1.1, z - Math.cos(this.me.h));
@@ -942,6 +930,7 @@ class Game implements Play {
     const { x, z } = this.centre;
     this.refresh();
     this.city.signs.update(x, z);
+    this.city.trees.update(x, z);
     for (const f of this.features) f.slow?.();
     if (this.playing && this.time - this.kept > 20) this.store();
     for (const s of this.city.streamed) s.o.visible = Math.hypot(s.x - x, s.z - z) < s.far;
@@ -975,10 +964,14 @@ class Game implements Play {
     $('task').textContent = !j ? '' : j.stage === 'pickup' ? `सवारी: ${j.from.nameHi || j.from.name}` : `${j.to?.nameHi || j.to?.name}  ₹${j.fare}  ${j.left > 0 ? `${Math.ceil(j.left)}s` : ''}`;
     $('clear-route').hidden = !this.aim;
     if (this.frames % 20 === 1) {
-      const p = this.w.raw.places.reduce((b, q) => (Math.hypot(q.x - me.x, q.z - me.z) - q.rank * 25 < Math.hypot(b.x - me.x, b.z - me.z) - b.rank * 25 ? q : b));
+      const gap = (q: Place): number => Math.min(Math.hypot(q.x - me.x, q.z - me.z), Math.hypot(q.dx - me.x, q.dz - me.z));
+      const p = this.w.raw.places.reduce((b, q) => (gap(q) < gap(b) ? q : b));
       const road = this.w.nearest(me.x, me.z, 12)?.road;
       const inn = me.room?.plan.place;
-      $('where').textContent = inn ? inn.nameHi || inn.name : `${p.nameHi || p.name}${road?.name || road?.ref ? ` · ${(road.name || road.ref).replace(';', ' / ')}` : ''}`;
+      const name = p.nameHi || p.name;
+      const street = (road?.name || road?.ref || '').replace(';', ' / ');
+      const spot = me.room ? '' : gap(p) < 25 ? name : gap(p) < 150 ? `${name} के पास` : '';
+      $('where').textContent = inn ? inn.nameHi || inn.name : [spot, street].filter(Boolean).join(' · ') || 'गोड्डा';
     }
     if (this.frames % 3 === 0) this.drawMap($('mini') as HTMLCanvasElement, 210, 210, 0.55, this.cam.yaw);
     if (this.big && this.frames % 3 === 0) this.drawMap($('map') as HTMLCanvasElement, innerWidth, innerHeight, this.zoom, 0);

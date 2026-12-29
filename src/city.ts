@@ -1,6 +1,9 @@
 import * as THREE from 'three';
 import { rng, type Building, type Place, type Road, type World } from './world';
 import { CLIP, Kit, paint } from './models';
+import { Trees } from './street/trees';
+import { loadVehicles } from './street/vehicles';
+import { surfaces, type Surfaces } from './street/surfaces';
 
 export const FONT = '"Kohinoor Devanagari","Nirmala UI","Noto Sans Devanagari",sans-serif';
 const PLASTER = ['#e8d9b8', '#e9c9b4', '#cfe0cf', '#bfd6df', '#efe3c2', '#e6b9a6', '#d8d2c4', '#f0e9dc', '#c9b6a2', '#e4c77f', '#b9cdb0', '#d9a78c'];
@@ -20,83 +23,11 @@ export function texture(c: HTMLCanvasElement, repeat = true): THREE.CanvasTextur
   return t;
 }
 
-/** 16 bays by 8 storeys: rows 0-3 homes, 4-6 shop fronts, 7 plain wall and brick. */
-function facades(): [THREE.Texture, THREE.Texture] {
-  const S = 128;
-  const [c, g] = canvas(S * 16, S * 8);
-  const [e, l] = canvas(S * 16, S * 8);
-  l.fillStyle = '#000';
-  l.fillRect(0, 0, e.width, e.height);
-  const r = rng(814133);
-  const one = <T,>(a: T[]): T => a[Math.floor(r() * a.length)];
-  for (let row = 0; row < 8; row++)
-    for (let col = 0; col < 16; col++) {
-      const [x, y] = [col * S, row * S];
-      g.fillStyle = '#f4f1ea';
-      g.fillRect(x, y, S, S);
-      for (let i = 0; i < 26; i++) {
-        g.fillStyle = `rgba(60,50,40,${r() * 0.07})`;
-        g.fillRect(x + r() * S, y + r() * S * 0.5, 2 + r() * 12, 10 + r() * 60);
-      }
-      const frame = one(['#5b4632', '#2f5d50', '#3e5f80', '#7a3b2c', '#e9e5da']);
-      const win = (wx: number, wy: number, w: number, h: number): void => {
-        g.fillStyle = frame;
-        g.fillRect(x + wx - 5, y + wy - 5, w + 10, h + 10);
-        g.fillStyle = one(['#26323a', '#1d2529', '#3b4a52']);
-        g.fillRect(x + wx, y + wy, w, h);
-        g.strokeStyle = 'rgba(225,220,205,.75)';
-        g.lineWidth = 2;
-        for (let k = 1; k < 6; k++) {
-          g.beginPath();
-          if (col % 3) { g.moveTo(x + wx + (w * k) / 6, y + wy); g.lineTo(x + wx + (w * k) / 6, y + wy + h); }
-          else { g.moveTo(x + wx, y + wy + (h * k) / 6); g.lineTo(x + wx + w, y + wy + (h * k) / 6); }
-          g.stroke();
-        }
-        g.fillStyle = 'rgba(90,80,70,.9)';
-        g.fillRect(x + wx - 12, y + wy - 14, w + 24, 7);
-        if (r() < 0.45) { l.fillStyle = one(['#ffcf87', '#ffe0ad', '#cfe3ff']); l.fillRect(x + wx, y + wy, w, h); }
-      };
-      if (row < 4) {
-        const kind = r();
-        if (kind < 0.36) win(38, 38, 52, 52);
-        else if (kind < 0.52) win(20, 36, 88, 50);
-        else if (kind < 0.64) { win(16, 40, 32, 46); win(80, 40, 32, 46); }
-        else if (kind < 0.78) { g.fillStyle = frame; g.fillRect(x + 40, y + 32, 48, 96); g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(x + 46, y + 40, 16, 80); g.fillRect(x + 66, y + 40, 16, 80); }
-        else if (kind < 0.88) { win(42, 30, 44, 62); g.strokeStyle = '#6d6a62'; g.lineWidth = 3; for (let k = 0; k <= 10; k++) { g.beginPath(); g.moveTo(x + 8 + k * 11, y + 84); g.lineTo(x + 8 + k * 11, y + 124); g.stroke(); } g.fillStyle = '#8d877a'; g.fillRect(x + 4, y + 80, 120, 6); }
-      } else if (row < 7) {
-        const shut = one(['#3d6e8f', '#5d7a55', '#8a4a35', '#6b7075', '#b08a3c', '#457a78']);
-        g.fillStyle = '#4a4036';
-        g.fillRect(x + 8, y + 30, 112, 98);
-        if (r() < 0.55) { g.fillStyle = shut; g.fillRect(x + 12, y + 34, 104, 90); g.fillStyle = 'rgba(0,0,0,.22)'; for (let k = 0; k < 15; k++) g.fillRect(x + 12, y + 36 + k * 6, 104, 2); }
-        else { g.fillStyle = '#1c1712'; g.fillRect(x + 12, y + 34, 104, 90); for (let k = 0; k < 40; k++) { g.fillStyle = one(['#c9542f', '#e0b03a', '#4a8a5c', '#d8d2c0', '#3d6e9f', '#b23a5a']); g.fillRect(x + 14 + (k % 10) * 10, y + 42 + Math.floor(k / 10) * 20, 8, 12); } l.fillStyle = '#ffdf9e'; l.fillRect(x + 12, y + 34, 104, 90); }
-        g.fillStyle = one(['#c43d2f', '#1f5fa8', '#e2a52c', '#2d7f4e', '#f0ead8']);
-        g.fillRect(x + 4, y + 4, 120, 24);
-      } else if (col > 8) {
-        g.fillStyle = '#b4674a';
-        g.fillRect(x, y, S, S);
-        g.strokeStyle = 'rgba(225,205,185,.6)';
-        g.lineWidth = 2;
-        for (let k = 0; k < 13; k++) { g.beginPath(); g.moveTo(x, y + k * 10); g.lineTo(x + S, y + k * 10); g.stroke(); for (let q = 0; q < 7; q++) { g.beginPath(); g.moveTo(x + q * 20 + (k % 2) * 10, y + k * 10); g.lineTo(x + q * 20 + (k % 2) * 10, y + k * 10 + 10); g.stroke(); } }
-      }
-      if (row < 7) { g.fillStyle = 'rgba(40,34,28,.2)'; g.fillRect(x, y + S - 5, S, 5); }
-    }
-  return [texture(c), texture(e)];
-}
-
-function grain(base: string, dots: string[], n: number, extra?: (g: CanvasRenderingContext2D) => void): THREE.Texture {
-  const [c, g] = canvas(256, 256);
-  g.fillStyle = base;
-  g.fillRect(0, 0, 256, 256);
-  const r = rng(n);
-  for (let i = 0; i < n; i++) { g.fillStyle = dots[i % dots.length]; g.globalAlpha = 0.1 + r() * 0.3; g.fillRect(r() * 256, r() * 256, 1 + r() * 4, 1 + r() * 4); }
-  g.globalAlpha = 1;
-  extra?.(g);
-  return texture(c);
-}
-
 /** Raw triangles with colour and texture coordinates, merged into one mesh. */
 export class Buffer {
   p: number[] = []; n: number[] = []; u: number[] = []; c: number[] = []; i: number[] = [];
+  /** Metres above the foot and below the top of a wall, where they matter. */
+  rise: number[] = [];
   vert(x: number, y: number, z: number, nx: number, ny: number, nz: number, u: number, v: number, c: THREE.Color): number {
     this.p.push(x, y, z); this.n.push(nx, ny, nz); this.u.push(u, v); this.c.push(c.r, c.g, c.b);
     return this.p.length / 3 - 1;
@@ -107,6 +38,7 @@ export class Buffer {
     g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3));
     g.setAttribute('uv', new THREE.Float32BufferAttribute(this.u, 2));
     g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3));
+    if (this.rise.length) g.setAttribute('rise', new THREE.Float32BufferAttribute(this.rise, 2));
     g.setIndex(this.i);
     const mesh = new THREE.Mesh(g, m);
     mesh.receiveShadow = true;
@@ -164,7 +96,7 @@ const chunk = (map: Map<string, Buffer>, x: number, z: number, size: number): Bu
   return b;
 };
 
-async function terrain(w: World, scene: THREE.Scene): Promise<void> {
+async function terrain(w: World, scene: THREE.Scene, mat: THREE.Material): Promise<void> {
   const { x0, z0, step, nx, nz } = w.raw.grid;
   const img = new Image();
   img.src = './world/ground.png';
@@ -172,7 +104,6 @@ async function terrain(w: World, scene: THREE.Scene): Promise<void> {
   const [, g] = canvas(nx, nz);
   g.drawImage(img, 0, 0);
   const px = g.getImageData(0, 0, nx, nz).data;
-  const mat = new THREE.MeshLambertMaterial({ vertexColors: true, map: grain('#ffffff', ['#cbbfa6', '#b3aa8c', '#ffffff', '#d8c8a8'], 5200) });
   const col = new THREE.Color();
   for (let cj = 0; cj < nz - 1; cj += 48)
     for (let ci = 0; ci < nx - 1; ci += 48) {
@@ -295,7 +226,7 @@ function junction(w: World, b: Buffer, { x, z }: { x: number; z: number }, arms:
   turns.sort((p, q) => p - q);
   const wide = Math.max(...arms.map((a) => a.half)) * 0.9;
   const size = turns.map((t) => Math.max(wide, ...ways.map((q) => { const [c, s] = [Math.cos(t - q.a), Math.abs(Math.sin(t - q.a))]; return c > 0 ? Math.min(far / c, q.half / Math.max(1e-6, s)) : 0; })));
-  const put = (px: number, pz: number): number => b.vert(px, Math.max(...[[0, 0], [1.1, 0], [-1.1, 0], [0, 1.1], [0, -1.1]].map(([i, j]) => w.road(px + i, pz + j))) + 0.16, pz, 0, 1, 0, px / 9, pz / 9, new THREE.Color(1, 1, 1));
+  const put = (px: number, pz: number): number => b.vert(px, Math.max(...[[0, 0], [1.1, 0], [-1.1, 0], [0, 1.1], [0, -1.1]].map(([i, j]) => w.road(px + i, pz + j))) + 0.16, pz, 0, 1, 0, px / 9, pz / 9, new THREE.Color(0.5, 0, 1));
   const mid = put(x, z);
   const [N, rings] = [turns.length, Math.ceil(far / 2.4)];
   for (let k = 1; k <= rings; k++) turns.forEach((t, i) => {
@@ -306,14 +237,12 @@ function junction(w: World, b: Buffer, { x, z }: { x: number; z: number }, arms:
   });
 }
 
-function streets(w: World, scene: THREE.Scene, rails: THREE.Group): Paving {
+function streets(w: World, scene: THREE.Scene, rails: THREE.Group, { road, lane }: Surfaces): Paving {
   const paving = new Paving();
-  const dash = (g: CanvasRenderingContext2D): void => { g.fillStyle = 'rgba(238,230,205,.85)'; g.fillRect(125, 0, 6, 120); g.fillStyle = 'rgba(176,150,112,.55)'; g.fillRect(0, 0, 14, 256); g.fillRect(242, 0, 14, 256); };
-  const big = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, map: grain('#6d6a66', ['#4a4845', '#8d8982', '#5b5956'], 5000, dash) });
-  const lane = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, map: grain('#b3a892', ['#8d8370', '#cfc5b0', '#9c8f78'], 5000, (g) => { g.fillStyle = 'rgba(70,60,48,.5)'; g.fillRect(0, 0, 256, 3); g.fillRect(0, 0, 8, 256); g.fillRect(248, 0, 8, 256); }) });
   const [A, B] = [new Map<string, Buffer>(), new Map<string, Buffer>()];
   const white = new THREE.Color(1, 1, 1);
-  const dirt = new THREE.Color('#d9b98d');
+  /** What the street shader wants to know: width, bare earth, no rim. */
+  const facts = (wide: number, bare = 0, open = 0): THREE.Color => new THREE.Color(wide / 20, bare, open);
   const width = new Map<number, number>();
   const meets = new Map<number, Arm[]>();
   const isMain = (r: Road): boolean => ['trunk', 'secondary', 'tertiary'].includes(r.cls);
@@ -322,25 +251,26 @@ function streets(w: World, scene: THREE.Scene, rails: THREE.Group): Paving {
       if (isMain(r)) meets.set(n, [...(meets.get(n) ?? []), { pts, half: r.w / 2 }]);
       else width.set(n, Math.max(width.get(n) ?? 0, r.w / 2));
   const open = new Map([...meets].filter(([, arms]) => arms.length > 2).map(([n, arms]) => [n, reach(arms)]));
-  const [bare, C] = [new THREE.MeshLambertMaterial({ vertexColors: true, map: grain('#6d6a66', ['#4a4845', '#8d8982', '#5b5956'], 5000) }), new Map<string, Buffer>()];
+  const C = new Map<string, Buffer>();
   open.forEach((far, n) => junction(w, chunk(C, w.raw.nodes[n].x, w.raw.nodes[n].z, 500), w.raw.nodes[n], meets.get(n) as Arm[], far));
-  C.forEach((b) => scene.add(paving.add(b.mesh(bare, false))));
+  C.forEach((b) => scene.add(paving.add(b.mesh(road, false))));
   for (const r of w.raw.roads) {
     const main = isMain(r);
     const pts = main ? cut(r.pts, Math.max(0, (open.get(r.a) ?? 0) - 0.5), Math.max(0, (open.get(r.b) ?? 0) - 0.5)) : r.pts;
-    if (pts.length) ribbon(w, chunk(main ? A : B, r.pts[0], r.pts[1], 500), pts, r.w / 2, main ? 0.13 : 0.1, ['track', 'path'].includes(r.cls) ? dirt : white);
+    if (pts.length) ribbon(w, chunk(main ? A : B, r.pts[0], r.pts[1], 500), pts, r.w / 2, main ? 0.13 : 0.1, facts(r.w, ['track', 'path'].includes(r.cls) ? 1 : 0));
   }
   width.forEach((rad, n) => {
     const { x, z } = w.raw.nodes[n];
     const b = chunk(B, x, z, 500);
-    const mid = b.vert(x, w.ground(x, z) + 0.1, z, 0, 1, 0, 0.5, 0.5, white);
+    const spot = facts(rad * 2);
+    const mid = b.vert(x, w.ground(x, z) + 0.1, z, 0, 1, 0, 0.5, 0.5, spot);
     for (let i = 0; i <= 10; i++) {
       const [c, s] = [Math.cos((i / 10) * Math.PI * 2), Math.sin((i / 10) * Math.PI * 2)];
-      b.vert(x + c * rad, w.ground(x + c * rad, z + s * rad) + 0.1, z + s * rad, 0, 1, 0, 0.5 + c * 0.4, 0.5 + s * 0.4, white);
+      b.vert(x + c * rad, w.ground(x + c * rad, z + s * rad) + 0.1, z + s * rad, 0, 1, 0, 0.5 + c * 0.4, 0.5 + s * 0.4, spot);
       if (i) b.i.push(mid, mid + i + 1, mid + i);
     }
   });
-  A.forEach((b) => scene.add(paving.add(b.mesh(big, false))));
+  A.forEach((b) => scene.add(paving.add(b.mesh(road, false))));
   B.forEach((b) => scene.add(paving.add(b.mesh(lane, false))));
   const rail = new Map<string, Buffer>();
   const [stone, steel] = [new THREE.Color('#8b8378'), new THREE.Color('#4d3b30')];
@@ -392,6 +322,7 @@ function raise(b: Building, out: Buffer, hole?: Hole): void {
       const u0 = plain ? (bare && b.kind !== 'hut' && b.kind !== 'shed' ? 9.2 : 1.2) / 16 : Math.floor(r() * 16) / 16;
       const [y0, y1] = [s ? b.y + s * 3.1 : b.y - 0.8, s === b.levels - 1 ? top : b.y + (s + 1) * 3.1];
       const quad = (from: number, to: number, lo: number, hi: number, rw: number, ua: number, ub: number, c: THREE.Color): void => {
+        out.rise.push(lo - b.y, top - lo, lo - b.y, top - lo, hi - b.y, top - hi, hi - b.y, top - hi);
         const [v0, v1] = [1 - (rw + 0.99) / 8, 1 - (rw + 0.01) / 8];
         const at = (d: number): [number, number] => [p[i] + ((p[j] - p[i]) * d) / L, p[i + 1] + ((p[j + 1] - p[i + 1]) * d) / L];
         const [[ax, az], [bx, bz]] = [at(from), at(to)];
@@ -411,12 +342,48 @@ function raise(b: Building, out: Buffer, hole?: Hole): void {
   const ring: THREE.Vector2[] = [];
   for (let i = 0; i < p.length; i += 2) ring.push(new THREE.Vector2(p[i], p[i + 1]));
   const roof = b.kind === 'hut' ? TILE : b.kind === 'shed' ? TIN : SLAB;
-  const at = ring.map((v) => out.vert(v.x, top, v.y, 0, 1, 0, 0.05, 0.06, roof));
+  const at = ring.map((v) => { out.rise.push(9, 9); return out.vert(v.x, top, v.y, 0, 1, 0, 0.05, 0.06, roof); });
   for (const [f, g, h] of THREE.ShapeUtils.triangulateShape(ring, [])) {
     const up = (ring[g].y - ring[f].y) * (ring[h].x - ring[f].x) - (ring[g].x - ring[f].x) * (ring[h].y - ring[f].y) > 0;
     out.i.push(at[f], at[up ? g : h], at[up ? h : g]);
   }
+  if (!['hut', 'shed', 'temple'].includes(b.kind) && Math.hypot(b.cx, b.cz) < TRIMMED) trim(b, out);
 }
+
+/** Gives a flat-roofed house what stands out from its walls: a low wall round the roof and sunshades at every floor. */
+function trim(b: Building, out: Buffer): void {
+  const r = rng(b.seed ^ 0x3d1);
+  const c = SLAB.clone().lerp(TINT[Math.floor(rng(b.seed)() * TINT.length)], r() * 0.8);
+  const [p, top, tall, deep, crown] = [b.pts, b.y + b.h, 0.45 + r() * 0.5, 0.26 + r() * 0.3, r() < 0.6];
+  type P = [number, number, number];
+  for (let i = 0; i < p.length; i += 2) {
+    const j = (i + 2) % p.length;
+    const L = Math.hypot(p[j] - p[i], p[j + 1] - p[i + 1]);
+    if (L < 0.05) continue;
+    const [ux, uz] = [(p[j] - p[i]) / L, (p[j + 1] - p[i + 1]) / L];
+    const at = (d: number, off: number, y: number): P => [p[i] + ux * d - uz * off, y, p[i + 1] + uz * d + ux * off];
+    const quad = (n: P, corners: P[]): void => {
+      const [a] = corners.map(([x, y, z]) => { out.rise.push(y - b.y, y > top ? top + tall - y : 3); return out.vert(x, y, z, ...n, 1.2 / 16 + ((x + z) % 1) / 90, 0.06, c); });
+      out.i.push(a, a + 1, a + 2, a, a + 2, a + 3);
+    };
+    const [face, behind, hi]: [P, P, number] = [[-uz, 0, ux], [uz, 0, -ux], top + tall];
+    quad(face, [at(0, 0, top), at(L, 0, top), at(L, 0, hi), at(0, 0, hi)]);
+    quad(behind, [at(L, -0.13, top), at(0, -0.13, top), at(0, -0.13, hi), at(L, -0.13, hi)]);
+    quad([0, 1, 0], [at(0, 0, hi), at(L, 0, hi), at(L, -0.13, hi), at(0, -0.13, hi)]);
+    if (L < 1.6 || (i / 2 !== b.front && r() < 0.5)) continue;
+    for (let s = 1; s <= b.levels; s++) {
+      if (s === b.levels && !crown) continue;
+      const y = s === b.levels ? top : b.y + s * 3.1;
+      const [lo, up] = [y - 0.06, y + 0.05];
+      quad(face, [at(0, deep, lo), at(L, deep, lo), at(L, deep, up), at(0, deep, up)]);
+      quad([0, 1, 0], [at(0, deep, up), at(L, deep, up), at(L, 0, up), at(0, 0, up)]);
+      quad([0, -1, 0], [at(0, 0, lo), at(L, 0, lo), at(L, deep, lo), at(0, deep, lo)]);
+      quad([-ux, 0, -uz], [at(0, 0, lo), at(0, deep, lo), at(0, deep, up), at(0, 0, up)]);
+      quad([ux, 0, uz], [at(L, deep, lo), at(L, 0, lo), at(L, 0, up), at(L, deep, up)]);
+    }
+  }
+}
+const TRIMMED = 800;
 
 /** All generic buildings, merged by district but able to give up one building at a time. */
 export class Homes {
@@ -425,7 +392,7 @@ export class Homes {
   private count: Int32Array;
   private mesh: THREE.Mesh[] = [];
   private kept = new Map<number, number[]>();
-  constructor(private w: World, scene: THREE.Scene, readonly walls: THREE.MeshLambertMaterial) {
+  constructor(private w: World, scene: THREE.Scene, readonly walls: THREE.MeshStandardMaterial) {
     const parts = new Map<string, Buffer>();
     this.first = new Int32Array(w.buildings.length);
     this.count = new Int32Array(w.buildings.length);
@@ -509,41 +476,6 @@ function shikhara(x: number, y: number, z: number): THREE.Mesh {
 }
 
 export interface Streamed { x: number; z: number; far: number; o: THREE.Object3D }
-
-function trees(w: World, scene: THREE.Scene, out: Streamed[]): void {
-  const leafy = (greens: string[], tall: boolean): THREE.BufferGeometry => {
-    const k = new Kit().cyl(0.035, 0.06, 0.5, '#6d5138', 0, 0.25, 0, 5);
-    (tall ? [[0, 0.62, 0, 0.17], [0.03, 0.82, 0.02, 0.14], [-0.04, 0.45, 0, 0.13]] : [[0, 0.68, 0, 0.3], [0.2, 0.55, 0.08, 0.22], [-0.18, 0.58, -0.1, 0.23], [0.02, 0.52, 0.2, 0.2]]).forEach(([x, y, z, r], i) => k.ball(r, greens[i % greens.length], x, y, z));
-    return k.geometry();
-  };
-  const palm = new Kit().cyl(0.02, 0.032, 0.86, '#7b6247', 0, 0.43, 0, 5);
-  for (let i = 0; i < 11; i++) palm.box(0.035, 0.012, 0.32, i % 2 ? '#5f7a3a' : '#75893f', 0, 0, -0.16, [i % 3 ? -0.35 : 0.3, (i / 11) * Math.PI * 2, 0], [0, 0.87, 0]);
-  const shapes = [leafy(['#4d6b35', '#5d7a3c', '#43602f'], false), leafy(['#6a7f45', '#597040'], true), palm.geometry()];
-  const cells = new Map<string, number[]>();
-  for (let i = 0; i < w.trees.length; i += 4) {
-    const k = `${Math.floor(w.trees[i] / 250)},${Math.floor(w.trees[i + 1] / 250)},${[0, 0, 0, 2, 2, 1, 1, 1][w.trees[i + 3]]}`;
-    const list = cells.get(k);
-    if (list) list.push(i);
-    else cells.set(k, [i]);
-  }
-  const m = new THREE.Matrix4();
-  const q = new THREE.Quaternion();
-  const up = new THREE.Vector3(0, 1, 0);
-  cells.forEach((ids, k) => {
-    const [cx, cz, s] = k.split(',').map(Number);
-    const mesh = new THREE.InstancedMesh(shapes[s], paint, ids.length);
-    ids.forEach((i, n) => {
-      const h = w.trees[i + 2];
-      m.compose(new THREE.Vector3(w.trees[i], w.ground(w.trees[i], w.trees[i + 1]) - 0.1, w.trees[i + 1]), q.setFromAxisAngle(up, w.trees[i] * 1.7), new THREE.Vector3(h, h, h));
-      mesh.setMatrixAt(n, m);
-    });
-    mesh.castShadow = true;
-    mesh.visible = false;
-    mesh.computeBoundingSphere();
-    scene.add(mesh);
-    out.push({ x: (cx + 0.5) * 250, z: (cz + 0.5) * 250, far: 950, o: mesh });
-  });
-}
 
 function tanks(w: World, scene: THREE.Scene, out: Streamed[]): void {
   const shapes = [new Kit().cyl(0.55, 0.6, 1.1, '#23262a', 0, 1, 0, 12).cyl(0.25, 0.5, 0.2, '#23262a', 0, 1.65, 0, 12).box(1.3, 0.4, 1.3, '#a9a197', 0, 0.2, 0).geometry(), new Kit().box(2.2, 2.3, 2.6, '#d8cdb9', 0, 1.15, 0).box(2.6, 0.12, 3, '#a9a197', 0, 2.36, 0).box(0.8, 1.8, 0.05, '#4c6b62', 0, 0.9, -1.32).geometry()];
@@ -641,7 +573,7 @@ export function scrap(o: THREE.Object3D): void {
   o.removeFromParent();
   o.traverse((n) => {
     if (!(n instanceof THREE.Mesh)) return;
-    n.geometry.dispose();
+    if (!n.geometry.userData.shared) n.geometry.dispose();
     for (const m of [n.material].flat() as THREE.MeshLambertMaterial[]) if (m.userData.own) { m.map?.dispose(); m.dispose(); }
   });
 }
@@ -683,7 +615,8 @@ class Roofs {
 }
 
 export interface City {
-  homes: Homes; walls: THREE.MeshLambertMaterial; signs: Signs; streamed: Streamed[]; paving: Paving;
+  trees: Trees;
+  homes: Homes; walls: THREE.MeshStandardMaterial; signs: Signs; streamed: Streamed[]; paving: Paving;
   roofs: Roofs;
   /** Plain ballast and rails, for the railway to replace. */
   rails: THREE.Group;
@@ -697,16 +630,16 @@ export interface City {
 export async function buildCity(w: World, scene: THREE.Scene, step: (f: number) => Promise<void>): Promise<City> {
   const streamed: Streamed[] = [];
   bridges(w, scene);
-  await terrain(w, scene);
+  const [look] = await Promise.all([surfaces(), loadVehicles()]);
+  await terrain(w, scene, look.earth);
   await step(0.3);
   const rails = new THREE.Group();
-  const paving = streets(w, scene, rails);
+  const paving = streets(w, scene, rails, look);
   await step(0.45);
-  const [map, glow] = facades();
-  const walls = new THREE.MeshLambertMaterial({ vertexColors: true, map, emissiveMap: glow, emissive: '#ffffff', emissiveIntensity: 0, clippingPlanes: CLIP });
+  const { walls } = look;
   const homes = new Homes(w, scene, walls);
   await step(0.8);
-  trees(w, scene, streamed);
+  const trees = await Trees.grow(w, scene, streamed);
   tanks(w, scene, streamed);
   let spot = [9, 9];
   search: for (let r = 6; r < 26; r += 1.5)
@@ -725,7 +658,7 @@ export async function buildCity(w: World, scene: THREE.Scene, step: (f: number) 
   const roofs = new Roofs(w);
   scene.add(models);
   const city: City = {
-    homes, walls, signs: new Signs(w, scene), streamed, paving, roofs, rails, tower: t, custom,
+    homes, walls, trees, signs: new Signs(w, scene), streamed, paving, roofs, rails, tower: t, custom,
     replace(index, model, far = 1400) {
       const b = w.buildings[index];
       homes.hide(index, true);

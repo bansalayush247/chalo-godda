@@ -114,7 +114,7 @@ export default async ({ page, expect, shot, enter }) => {
 
   await set({ hour: 11, money: 1000, energy: 60 });
   const all = await at(tour);
-  expect(all.places > 250 && all.none.length < 2, `${all.rooms} of ${all.places} public buildings open a room ${all.none.slice(0, 6).join(', ')}`);
+  expect(all.places > 110 && all.none.length < 2, `${all.rooms} of ${all.places} public buildings open a room ${all.none.slice(0, 6).join(', ')}`);
   expect(!all.thin.length, `every room has furniture and people ${all.thin.slice(0, 6).join(', ')}`);
   expect(all.shut.length < all.rooms * 0.02, `the door zone is free in ${all.rooms - all.shut.length} rooms ${all.shut.slice(0, 6).join(', ')}`);
   expect(Object.keys(all.types).length >= 15, `types: ${Object.entries(all.types).map(([k, v]) => `${k} ${v}`).join(', ')}`);

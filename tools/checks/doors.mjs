@@ -2,7 +2,7 @@ export default async ({ page, expect }) => {
   const result = await page.evaluate(() => {
     const { game, world } = window.godda;
     const named = world.raw.places.filter((p) => p.building >= 0).map((p) => world.buildings[p.building]);
-    const plain = world.buildings.filter((b) => b.kind === 'shop' && b.place < 0 && b.index % 13 === 0).slice(0, 250);
+    const plain = world.buildings.filter((b) => b.kind === 'shop' && b.place < 0 && b.index % 5 === 0).slice(0, 500);
     const out = { tried: 0, blockedDoor: [], leaked: [], outsideBlocked: 0, ms: 0, worst: [0, ''] };
     for (const b of [...named, ...plain]) {
       const plan = game.rooms.plan(b);

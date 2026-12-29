@@ -3,3 +3,5 @@ dist
 shots
 .wip
 .DS_Store
+__pycache__
+tools/blender/photos

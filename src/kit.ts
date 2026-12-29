@@ -2,7 +2,21 @@ import * as THREE from 'three';
 
 /** Three planes that cut away whatever stands between the camera and an opened room. */
 export const CLIP = [0, 1, 2].map(() => new THREE.Plane(new THREE.Vector3(0, 1, 0), 1e6));
-export const paint = new THREE.MeshLambertMaterial({ vertexColors: true, clippingPlanes: CLIP });
+/** Photographed stains, shared by everything outdoors: plaster in red, concrete in green, soft clouds in blue. */
+export const grain = { value: null as THREE.Texture | null };
+/** Gives plain painted things the small stains and scratches of use, laid on along their own shape. */
+const used = <M extends THREE.Material>(m: M): M => {
+  m.onBeforeCompile = (s) => {
+    s.uniforms.grainMap = grain;
+    s.vertexShader = `varying vec3 vOwn;\nvarying vec3 vSide;\n${s.vertexShader}`.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vOwn = position;\n  vSide = abs(normal);');
+    s.fragmentShader = `varying vec3 vOwn;\nvarying vec3 vSide;\nuniform sampler2D grainMap;\n${s.fragmentShader}`.replace('#include <color_fragment>', `#include <color_fragment>
+  vec2 spot = vSide.y > 0.6 ? vOwn.xz : vSide.x > vSide.z ? vOwn.zy : vOwn.xy;
+  vec3 worn = texture2D(grainMap, spot * 0.71).rgb;
+  diffuseColor.rgb *= 0.58 + worn.r * 0.42 + worn.g * 0.42;`);
+  };
+  return m;
+};
+export const paint = used(new THREE.MeshLambertMaterial({ vertexColors: true, clippingPlanes: CLIP }));
 /** Makes the cut hide a thing as a whole, by the middle given in mid, and never slice it open. */
 const uncut = <M extends THREE.Material>(m: M): M => {
   m.onBeforeCompile = (s) => {

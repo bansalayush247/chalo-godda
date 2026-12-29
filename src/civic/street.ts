@@ -3,7 +3,7 @@ import { FONT } from '../city';
 import { Kit } from '../models';
 import { Frame, letters, pierced, plain, pools, Rods, type P2, type Town } from './parts';
 
-const [GREEN, WHITE, SAFFRON, NAVY] = ['#1d7a50', '#f1efe9', '#dd5a36', '#262c4d'];
+const [GREEN, WHITE, SAFFRON, NAVY] = ['#256b4a', '#e6e2d8', '#c9552f', '#262c4d'];
 
 function arch(half: number, y0: number, y1: number): P2[] {
   const pts: P2[] = [[half, y0]];
@@ -31,8 +31,8 @@ export function chowkTower(t: Town): void {
     k.cyl(0.22, 0.22, 2.5, GREEN, x * 0.95, 5.05, z * 0.95, 14).cyl(0.2, 0.2, 2.1, WHITE, x * 0.88, 7.85, z * 0.88, 14).cyl(0.17, 0.19, 1.4, SAFFRON, x * 0.76, 10.02, z * 0.76, 12);
   }
   k.box(2.75, 0.42, 2.75, NAVY, 0, 3.64, 0).box(2.85, 0.07, 2.85, '#3a4166', 0, 3.87, 0).box(2.2, 0.1, 2.2, '#4a4f66', 0, 3.4, 0);
-  k.cyl(1.78, 1.74, 0.5, GREEN, 0, 6.52, 0, 36).cyl(1.8, 1.8, 0.05, '#2c8f61', 0, 6.79, 0, 36).cyl(1.8, 1.76, 0.42, WHITE, 0, 9.12, 0, 36).cyl(1.82, 1.82, 0.05, '#ffffff', 0, 9.35, 0, 36);
-  k.cyl(1.36, 1.24, 0.6, SAFFRON, 0, 11, 0, 32).cyl(1.4, 1.4, 0.1, '#e4694a', 0, 11.33, 0, 32).cyl(1.24, 1.24, 0.02, '#b8452a', 0, 11.39, 0, 32);
+  k.cyl(1.78, 1.74, 0.5, GREEN, 0, 6.52, 0, 36).cyl(1.8, 1.8, 0.05, '#2f7d58', 0, 6.79, 0, 36).cyl(1.8, 1.76, 0.42, WHITE, 0, 9.12, 0, 36).cyl(1.82, 1.82, 0.05, '#ffffff', 0, 9.35, 0, 36);
+  k.cyl(1.36, 1.24, 0.6, SAFFRON, 0, 11, 0, 32).cyl(1.4, 1.4, 0.1, '#d0633d', 0, 11.33, 0, 32).cyl(1.24, 1.24, 0.02, '#b8452a', 0, 11.39, 0, 32);
   const dial = letters(0.94, 0.94, [], {
     back: '#fbfaf3', glow: true, px: 256, draw: (g, W) => {
       const m = W / 2;
@@ -57,7 +57,7 @@ export function chowkTower(t: Town): void {
     const ry = (i * Math.PI) / 2;
     const side = new Kit();
     pierced(side, [[-0.95, 3.9], [0.95, 3.9], [0.95, 6.3], [-0.95, 6.3]], [arch(0.62, 3.95, 5.95)], GREEN, 1.08, 0.2);
-    pierced(side, [[-0.72, 5.7], [-0.62, 5.7], ...arch(0.62, 5.7, 5.95).slice(1, -1).reverse(), [0.62, 5.7], [0.72, 5.7], ...arch(0.72, 5.7, 6.05).slice(1, -1)], [], '#2a9463', 1.13, 0.08);
+    pierced(side, [[-0.72, 5.7], [-0.62, 5.7], ...arch(0.62, 5.7, 5.95).slice(1, -1).reverse(), [0.62, 5.7], [0.72, 5.7], ...arch(0.72, 5.7, 6.05).slice(1, -1)], [], '#2f7d58', 1.13, 0.08);
     pierced(side, [[-0.88, 6.8], [0.88, 6.8], [0.88, 8.92], [-0.88, 8.92]], [arch(0.5, 6.84, 7.36), [[-0.47, 7.73], [0.47, 7.73], [0.47, 8.67], [-0.47, 8.67]]], WHITE, 1, 0.16);
     side.box(1.1, 0.08, 0.1, '#ffffff', 0, 8.72, 1.02).box(1.1, 0.08, 0.1, '#ffffff', 0, 7.68, 1.02).box(0.08, 1, 0.1, '#ffffff', -0.51, 8.2, 1.02).box(0.08, 1, 0.1, '#ffffff', 0.51, 8.2, 1.02);
     pierced(side, [[-0.76, 9.36], [0.76, 9.36], [0.76, 10.75], [-0.76, 10.75]], [arch(0.55, 9.4, 10.6)], SAFFRON, 0.88, 0.15);

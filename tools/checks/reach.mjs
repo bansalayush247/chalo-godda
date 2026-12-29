@@ -33,7 +33,7 @@ export default async ({ page, expect }) => {
       return { spots, found: false };
     };
     const named = world.raw.places.filter((p) => p.building >= 0).map((p) => world.buildings[p.building]);
-    const plain = world.buildings.filter((b) => b.place < 0 && b.index % 11 === 0 && game.rooms.typeOf(b)).slice(0, 160);
+    const plain = world.buildings.filter((b) => b.place < 0 && b.index % 5 === 0 && game.rooms.typeOf(b)).slice(0, 330);
     const out = { rooms: 0, uses: 0, cut: [], far: [] };
     for (const b of new Set([...named, ...plain])) {
       const plan = game.rooms.plan(b);

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { CLIP, Kit, paint, type V3 } from './kit';
+import { vehicle } from './street/vehicles';
 import { HEAD_I, HEAD_V, meshFrom, TORSO_I, TORSO_V } from './sculpt';
 import { rng } from './world';
 
@@ -510,46 +511,12 @@ export class Human {
 export type VehicleKind = 'toto' | 'auto' | 'bike' | 'car' | 'bus' | 'truck';
 export interface Spec { name: string; hi: string; L: number; W: number; max: number; acc: number; seat: V3; back: V3; tone: number }
 export const SPECS: Record<VehicleKind, Spec> = {
-  toto: { name: 'Toto', hi: 'टोटो', L: 1.45, W: 0.55, max: 9, acc: 2, seat: [0, 0.82, -0.45], back: [0, 0.84, 0.75], tone: 0 },
-  auto: { name: 'Auto', hi: 'ऑटो', L: 1.4, W: 0.65, max: 14, acc: 2.4, seat: [0, 0.8, -0.35], back: [0, 0.82, 0.7], tone: 58 },
+  toto: { name: 'Toto', hi: 'टोटो', L: 1.45, W: 0.55, max: 9, acc: 2, seat: [0, 0.8, -0.28], back: [0, 0.82, 0.98], tone: 0 },
+  auto: { name: 'Auto', hi: 'ऑटो', L: 1.4, W: 0.65, max: 14, acc: 2.4, seat: [0, 0.8, -0.2], back: [0, 0.84, 0.86], tone: 58 },
   bike: { name: 'Motorcycle', hi: 'मोटरसाइकिल', L: 1, W: 0.36, max: 25, acc: 5.5, seat: [0, 0.86, 0.12], back: [0, 0.9, 0.55], tone: 72 },
   car: { name: 'Car', hi: 'कार', L: 1.95, W: 0.82, max: 30, acc: 4.4, seat: [0.36, 0.62, 0], back: [-0.36, 0.62, 0.8], tone: 48 },
   bus: { name: 'Bus', hi: 'बस', L: 4.6, W: 1.2, max: 19, acc: 1.5, seat: [0.7, 1.5, -3.6], back: [-0.6, 1.5, 0], tone: 34 },
   truck: { name: 'Truck', hi: 'ट्रक', L: 3.9, W: 1.2, max: 18, acc: 1.6, seat: [0.5, 1.6, -2.8], back: [-0.5, 1.6, -2.8], tone: 31 },
 };
 
-export function makeVehicle(kind: VehicleKind, seed: number): THREE.Mesh {
-  const k = new Kit();
-  const r = rng(seed + 5);
-  const one = (a: string[]): string => a[Math.floor(r() * a.length)];
-  if (kind === 'toto') {
-    const c = one(['#2f63ad', '#c2352e', '#2c8a5b', '#d9912a', '#6b3f8f']);
-    k.box(1, 0.16, 2.6, c, 0, 0.42, 0.1).box(0.94, 0.5, 0.12, c, 0, 0.72, -1.15).box(1.08, 0.07, 2.5, r() < 0.5 ? '#e9e4d6' : c, 0, 1.78, 0.05).box(0.9, 0.55, 0.03, '#9fb8c4', 0, 1.3, -1.12);
-    for (const [x, z] of [[-0.48, -1.1], [0.48, -1.1], [-0.48, 1.2], [0.48, 1.2], [-0.48, 0.1], [0.48, 0.1]]) k.box(0.04, 1.35, 0.04, '#c9ccd0', x, 1.12, z);
-    k.box(0.92, 0.3, 0.4, '#3a2a24', 0, 0.62, -0.42).box(0.92, 0.32, 0.42, '#8f2f2a', 0, 0.62, 0.85).box(0.92, 0.45, 0.07, '#8f2f2a', 0, 1, 1.1).box(0.7, 0.05, 0.05, '#222', 0, 1.05, -0.95).ball(0.09, '#fff3c4', 0, 0.95, -1.25);
-    k.wheel(0.26, 0.09, 0, -1.1).wheel(0.26, 0.09, -0.46, 0.95).wheel(0.26, 0.09, 0.46, 0.95);
-  } else if (kind === 'auto') {
-    k.box(1.2, 0.62, 2.3, '#1f7a4a', 0, 0.62, 0.1).box(1.25, 0.1, 2, '#e8c22c', 0, 1.72, 0.2).box(1.2, 0.8, 0.06, '#e8c22c', 0, 1.3, 1.2).box(0.95, 0.6, 0.04, '#9fb8c4', 0, 1.32, -0.9, [0.2, 0, 0]).box(0.5, 0.5, 0.5, '#1f7a4a', 0, 0.62, -1.15);
-    for (const x of [-0.58, 0.58]) k.box(0.05, 0.9, 0.05, '#222', x, 1.3, -0.72).box(0.05, 0.9, 0.05, '#222', x, 1.3, 0.35);
-    k.box(1, 0.3, 0.45, '#2a2522', 0, 0.98, 0.8).wheel(0.24, 0.1, 0, -1.15).wheel(0.24, 0.1, -0.55, 0.85).wheel(0.24, 0.1, 0.55, 0.85);
-  } else if (kind === 'bike') {
-    const c = one(['#1d1d20', '#a32b25', '#23457f', '#3c3f42', '#7a2f5d']);
-    k.wheel(0.3, 0.09, 0, -0.68).wheel(0.3, 0.1, 0, 0.64).box(0.22, 0.24, 0.5, c, 0, 0.82, -0.18).box(0.24, 0.1, 0.72, '#17171a', 0, 0.84, 0.36).box(0.2, 0.3, 0.42, '#6d7073', 0, 0.46, -0.05).box(0.06, 0.65, 0.07, '#b9bcc0', 0, 0.66, -0.62, [0, 0, 0]);
-    k.box(0.68, 0.04, 0.04, '#222', 0, 1.05, -0.5).ball(0.09, '#fff3c4', 0, 0.92, -0.7).box(0.06, 0.06, 0.7, '#b9bcc0', 0.14, 0.32, 0.42).box(0.12, 0.08, 0.05, '#c22', 0, 0.86, 0.76);
-  } else if (kind === 'car') {
-    const c = one(['#e9e8e4', '#b9bec2', '#9c2b27', '#2b4a78', '#4b4f52', '#8a7a5a']);
-    const suv = r() < 0.4;
-    const h = suv ? 0.72 : 0.6;
-    k.box(1.62, h, 3.8, c, 0, 0.3 + h / 2, 0).box(1.46, suv ? 0.66 : 0.52, suv ? 2.7 : 2, '#1f282d', 0, 0.3 + h + 0.26, suv ? 0.45 : 0.25).box(1.4, 0.07, suv ? 2.6 : 1.7, c, 0, 0.3 + h + (suv ? 0.62 : 0.55), suv ? 0.45 : 0.3);
-    k.box(1.66, 0.16, 0.14, '#2c2c2e', 0, 0.42, -1.92).box(1.66, 0.16, 0.14, '#2c2c2e', 0, 0.42, 1.92).box(0.34, 0.14, 0.06, '#fff3c4', -0.58, 0.72, -1.9).box(0.34, 0.14, 0.06, '#fff3c4', 0.58, 0.72, -1.9).box(0.24, 0.2, 0.05, '#c22', -0.64, 0.74, 1.9).box(0.24, 0.2, 0.05, '#c22', 0.64, 0.74, 1.9);
-    for (const x of [-0.76, 0.76]) k.wheel(suv ? 0.35 : 0.3, 0.2, x, -1.2).wheel(suv ? 0.35 : 0.3, 0.2, x, 1.2);
-  } else if (kind === 'bus') {
-    const c = one(['#2f6fb0', '#c94f2e', '#3a8a63']);
-    k.box(2.35, 2.2, 9, '#efece2', 0, 1.75, 0).box(2.4, 0.5, 9.02, c, 0, 1.05, 0).box(2.4, 0.75, 8.2, '#26323a', 0, 2.15, 0.2).box(2.1, 0.9, 0.05, '#6f8893', 0, 2.1, -4.52).box(1.8, 0.35, 5, '#8a7a5a', 0, 3.05, 1);
-    for (const x of [-1.05, 1.05]) k.wheel(0.48, 0.28, x, -2.9).wheel(0.48, 0.28, x, 2.7);
-  } else {
-    k.box(2.3, 1.7, 1.7, '#d97b1f', 0, 1.75, -2.85).box(2.1, 0.7, 0.05, '#26323a', 0, 2.05, -3.72).box(2.36, 0.3, 1.75, '#1f5f8f', 0, 2.7, -2.85).box(2.4, 1.5, 5.4, one(['#8f3a2a', '#2f6b52', '#8a6a2f']), 0, 1.9, 0.95).box(2.42, 0.16, 5.42, '#f0c33a', 0, 2.55, 0.95).box(2.1, 0.5, 5, '#3a352f', 0, 2.75, 0.95).box(2, 0.25, 7, '#2a2a2c', 0, 0.85, 0);
-    for (const x of [-1, 1]) k.wheel(0.5, 0.3, x, -2.7).wheel(0.5, 0.3, x, 1.6).wheel(0.5, 0.3, x, 2.75);
-  }
-  return k.mesh();
-}
+export const makeVehicle = (kind: VehicleKind, seed: number): THREE.Object3D => vehicle(kind, seed);

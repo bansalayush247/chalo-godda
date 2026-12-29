@@ -369,18 +369,15 @@ export function pools(w: World, t: Town, spots: [number, number, number, string]
   return m;
 }
 
-/** Vehicles that only stand there, merged into one mesh and solid: kind, seed, x, z, heading in world terms. */
-export function parked(w: World, list: [VehicleKind, number, number, number, number][]): THREE.Mesh {
-  const parts = list.map(([kind, seed, x, z, h]) => {
+/** Vehicles that only stand there, and are solid: kind, seed, x, z, heading in world terms. */
+export function parked(w: World, list: [VehicleKind, number, number, number, number][]): THREE.Group {
+  const all = new THREE.Group();
+  for (const [kind, seed, x, z, h] of list) {
     const m = makeVehicle(kind, seed);
     m.position.set(x, w.ground(x, z) + 0.05, z);
     m.rotation.y = -h;
-    m.updateMatrix();
-    return m.geometry.applyMatrix4(m.matrix);
-  });
+    all.add(m);
+  }
   w.block(list.map(([kind, , x, z, h]) => { const { L, W } = SPECS[kind]; const [dx, dz, e] = [Math.sin(h), -Math.cos(h), Math.max(0, L - W)]; return { x0: x - dx * e, z0: z - dz * e, x1: x + dx * e, z1: z + dz * e, r: W }; }));
-  const m = new THREE.Mesh(mergeGeometries(parts), paint);
-  parts.forEach((g) => g.dispose());
-  m.castShadow = m.receiveShadow = true;
-  return m;
+  return all;
 }

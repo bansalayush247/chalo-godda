@@ -8,6 +8,10 @@ import numpy as np
 from mathutils import Matrix, Vector
 
 TEXTURES = Path(__file__).resolve().parent / "textures"
+# Models for the game are drawn many times a second and get far fewer faces than those for pictures.
+LEAN = False
+# The processor is slower but does not run out of memory when other programs draw too.
+PROCESSOR = False
 
 
 def rgb(code, k=1.0):
@@ -25,7 +29,7 @@ def reset():
         prefs.get_devices()
         for d in prefs.devices:
             d.use = d.type == "METAL"
-        scene.cycles.device = "GPU"
+        scene.cycles.device = "CPU" if PROCESSOR else "GPU"
     except TypeError:
         scene.cycles.device = "CPU"
     scene.render.film_transparent = True
@@ -216,7 +220,7 @@ def own(me, name, mat, bevel=0.0, smooth=True, segments=3):
         me.materials.append(mat)
     if bevel:
         m = ob.modifiers.new("bevel", "BEVEL")
-        m.width, m.segments, m.limit_method, m.angle_limit, m.harden_normals = bevel, segments, "ANGLE", math.radians(35), smooth
+        m.width, m.segments, m.limit_method, m.angle_limit, m.harden_normals = bevel, 1 if LEAN else segments, "ANGLE", math.radians(35), smooth
     if smooth and isinstance(me, bpy.types.Mesh):
         me.polygons.foreach_set("use_smooth", [True] * len(me.polygons))
         me.set_sharp_from_angle(angle=math.radians(40))
@@ -243,6 +247,8 @@ def box(size, at, mat, bevel=0.01, turn=(0, 0, 0), cuts=0, name="box"):
 
 def lathe(profile, mat, at=(0, 0, 0), turn=(0, 0, 0), steps=64, bevel=0.0, wobble=None, name="lathe"):
     """Spins [radius, height] points around z."""
+    if LEAN:
+        steps = max(6, min(26, round(steps * 0.34)))
     verts, faces, uvs = [], [], []
     n = len(profile)
     for i in range(steps):
@@ -281,7 +287,7 @@ def rod(r, a, b, mat, steps=24, name="rod"):
 def tube(points, r, mat, closed=False, smooth=True, name="tube", flat=None, tilt=0):
     """A bent pipe, rope or strap. flat=(half width, half thickness) makes a strap."""
     cu = bpy.data.curves.new(name, "CURVE")
-    cu.dimensions, cu.resolution_u, cu.use_fill_caps = "3D", 10, True
+    cu.dimensions, cu.resolution_u, cu.use_fill_caps = "3D", 3 if LEAN else 10, True
     if flat:
         section = bpy.data.curves.new(name + " section", "CURVE")
         s = section.splines.new("POLY")
@@ -292,7 +298,7 @@ def tube(points, r, mat, closed=False, smooth=True, name="tube", flat=None, tilt
         so = bpy.data.objects.new(name + " section", section)
         cu.bevel_mode, cu.bevel_object = "OBJECT", so
     else:
-        cu.bevel_depth, cu.bevel_resolution = r, 6
+        cu.bevel_depth, cu.bevel_resolution = r, 1 if LEAN else 6
     s = cu.splines.new("BEZIER" if smooth else "POLY")
     pts = s.bezier_points if smooth else s.points
     pts.add(len(points) - 1)
@@ -311,7 +317,7 @@ def tube(points, r, mat, closed=False, smooth=True, name="tube", flat=None, tilt
 def slab(outline, holes, depth, mat, at=(0, 0, 0), turn=(0, 0, 0), bevel=0.0, name="slab"):
     """A flat shape in x and y with holes, extruded along z."""
     cu = bpy.data.curves.new(name, "CURVE")
-    cu.dimensions, cu.fill_mode, cu.extrude, cu.bevel_depth, cu.bevel_resolution, cu.offset = "2D", "BOTH", depth / 2 - bevel, bevel, 3, -bevel
+    cu.dimensions, cu.fill_mode, cu.extrude, cu.bevel_depth, cu.bevel_resolution, cu.offset = "2D", "BOTH", depth / 2 - bevel, bevel, 0 if LEAN else 3, -bevel
     for ring in [outline, *holes]:
         s = cu.splines.new("POLY")
         s.points.add(len(ring) - 1)
@@ -326,6 +332,8 @@ def slab(outline, holes, depth, mat, at=(0, 0, 0), turn=(0, 0, 0), bevel=0.0, na
 
 def card(w, h, at, mat, turn=(0, 0, 0), cuts=1, shape=None, name="card"):
     """A sheet in x and z that faces -y. shape(u, v) gives an offset for every point."""
+    if LEAN:
+        cuts = min(cuts, 12)
     verts, faces, uvs = [], [], []
     for j in range(cuts + 1):
         for i in range(cuts + 1):

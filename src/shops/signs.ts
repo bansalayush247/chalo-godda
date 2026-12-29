@@ -10,7 +10,7 @@ const KEYS = Object.entries(NAMES).flatMap(([type, rows]) => rows.map((n, i) => 
 const CELL = new Map(KEYS.map((k, i) => [k.key, i]));
 const STYLES: [string, string, string][] = [['#f3e3b4', '#8c1d18', '#1f3f7a'], ['#c22f27', '#fff4d6', '#f7d23a'], ['#17488c', '#ffffff', '#f7d23a'], ['#f2c230', '#1a1a1a', '#b3201c'], ['#1f6b3f', '#fdf6dc', '#f2c230'], ['#fbfaf4', '#12407a', '#c22f27'], ['#2a2320', '#f3b63f', '#f4ecd6'], ['#7a1f5a', '#ffe9a8', '#ffffff'], ['#e87722', '#ffffff', '#2a1a10'], ['#0f7f86', '#ffffff', '#f7e27a']];
 
-/** Every invented name painted once on one sheet: some by brush, some printed. */
+/** Every trade sign painted once on one sheet: some by brush, some printed. */
 function sheet(): THREE.MeshLambertMaterial {
   const [c, g] = canvas(COLS * W, ROWS * H);
   g.textBaseline = 'middle';
@@ -42,7 +42,7 @@ export class Boards {
   private paint: THREE.MeshLambertMaterial | null = null;
   private areas = new Map<string, Building[]>();
   private live = new Map<string, THREE.Mesh>();
-  /** Name on the board of a building. */
+  /** The trade on the board of a building. */
   readonly names = new Map<number, [string, string]>();
   constructor(private play: Play, mix: Map<number, string>) {
     const last = new Map<string, number>();

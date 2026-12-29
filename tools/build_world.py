@@ -1,5 +1,5 @@
 """Turns open map data for Godda into public/world. Usage: build_world.py <raw_dir> <out_dir>"""
-import collections, json, math, os, sys
+import collections, json, math, os, sys, re
 import duckdb, numpy as np, shapely
 from PIL import Image
 from pyproj import Transformer
@@ -270,7 +270,7 @@ def hindi(n):
 CAT = [('hotel', 'hotel'), ('lodging', 'hotel'), ('resort', 'hotel'), ('bank', 'bank'), ('atm', 'bank'), ('dental', 'clinic'), ('pharmacy', 'clinic'), ('diagnostics', 'clinic'), ('health_care', 'clinic'), ('hospital', 'hospital'), ('restaurant', 'food'), ('eatery', 'food'), ('cafe', 'food'), ('food', 'food'), ('farm', 'food'), ('hindu', 'temple'), ('muslim', 'mosque'), ('christian', 'church'), ('police', 'police'), ('gas_station', 'fuel'), ('fueling', 'fuel'), ('college', 'college'), ('school', 'school'), ('education', 'school'), ('learning', 'school'), ('park', 'park'), ('historic', 'landmark'), ('monument', 'chowk'), ('government', 'office'), ('shipping', 'office'), ('store', 'shop'), ('dealer', 'shop'), ('automotive', 'shop'), ('beauty', 'shop'), ('printing', 'shop'), ('financial', 'office')]
 KIND = dict(shop='shop', food='shop', hotel='hotel', bank='bank', school='school', college='school', hospital='hospital', clinic='shop', temple='temple', mosque='mosque', church='church', station='office', office='office', police='police', fuel='fuel', court='office', post='office', library='office')
 BAD = ('jharkhandi', 'mahato', 'meri jan', 'यादव', 'दादा', 'मैं हूँ', 'mausam', 'godda city', 'radio', 'vidhan', 'c cid')
-cand = [(*e, 0.99) for e in EXTRA]
+cand = [(*e, 0.99, None) for e in EXTRA]
 for e in d:
     tg = e.get('tags', {})
     n = tg.get('name', '')
@@ -281,21 +281,21 @@ for e in d:
     c = 'chowk' if 'junction' in tg else 'locality' if tg.get('place') else 'park' if tg.get('landuse') else {'hospital': 'hospital', 'clinic': 'clinic', 'doctors': 'clinic', 'dentist': 'clinic', 'place_of_worship': 'temple'}.get(a, 'shop' if 'shop' in tg else 'landmark' if 'man_made' in tg else 'office' if 'office' in tg else 'other')
     if tg.get('building') == 'train_station':
         c, n = 'station', 'Godda Railway Station'
-    cand.append((n, c, float(x), float(z), 1.0))
-rows = con.execute(f"select names.primary, basic_category, confidence, wkt from '{RAW}/places.parquet' where names.primary is not null").fetchall()
+    cand.append((n, c, float(x), float(z), 1.0, None))
+rows = con.execute(f"select names.primary, basic_category, confidence, wkt, coalesce(addresses[1].freeform, '') from '{RAW}/places.parquet' where names.primary is not null").fetchall()
 xy = lambda g: [float(v) for v in g[g.index('(') + 1:-1].split()]
 dup = collections.Counter(tuple(np.round(xy(r[3]), 4)) for r in rows)
-for n, b, cf, g in rows:
+for n, b, cf, g, said in rows:
     n = n.split(' Director ')[0]
     if b == 'financial_service':
         n = n.split(' - ')[0].split(' | ')[0]
     if b == 'media_service' or 'railway station' in n.lower():
         continue
     if dup[tuple(np.round(xy(g), 4))] < 4 and cf >= 0.42 and not any(q in n.lower() for q in BAD) and all(ord(c) < 0x2000 for c in n):
-        cand.append((n[:44].strip(), next((v for k, v in CAT if k in (b or '')), 'other'), *loc(*xy(g)), cf))
+        cand.append((n[:44].strip(), next((v for k, v in CAT if k in (b or '')), 'other'), *loc(*xy(g)), cf, said))
 TOP = ('New Collectorate, Godda', 'Kargil Chowk', 'Mela Maidan', 'Godda Railway Station', 'Sadar Hospital Godda', 'Godda College', 'Pani Tanki, Godda', 'Gandhi Maidan', 'Nahar Chowk')
 places, names, sign, forced = [], [], {}, {}
-for n, c, x, z, cf in sorted(cand, key=lambda v: (v[0] not in TOP, -v[4])):
+for n, c, x, z, cf, said in sorted(cand, key=lambda v: (v[0] not in TOP, -v[4])):
     if n.startswith('Dr') or ' Dr' in n:
         n, c = 'Clinic', 'clinic'
     if not inb(x, z) or any(m == n and abs(x - a) + abs(z - b) < (30 if n == 'Clinic' else 260) for m, a, b in names):
@@ -310,7 +310,7 @@ for n, c, x, z, cf in sorted(cand, key=lambda v: (v[0] not in TOP, -v[4])):
             if c in KIND:
                 forced[bi] = KIND[c]
     rank = 3 if n in TOP else 2 if n in FIX or cf >= 0.95 and c != 'clinic' else 1 if cf >= 0.7 else 0
-    places.append({'id': len(places), 'name': n, 'nameHi': hindi(n), 'cat': c, 'x': round(x, 1), 'z': round(z, 1), 'building': bi, 'rank': rank})
+    places.append({'id': len(places), 'name': n, 'nameHi': hindi(n), 'cat': c, 'x': round(x, 1), 'z': round(z, 1), 'building': bi, 'rank': rank, 'cf': cf, 'said': None if n in FIX else said})
 
 
 # Saved games remember found places by id, so places known to the first build keep their number.
@@ -357,15 +357,57 @@ MOVED = {'Kendriya Vidyalaya Godda Jharkhand': (-428, 1005), 'Dell Exclusive Sto
 RENAMED = {'Krist Raja High School': ('Krist Raja High School Church', 'क्रिस्त राजा गिरजाघर'), 'Durga Mandir': ('Godhi Durga Mandir', 'गोढ़ी दुर्गा मंदिर'), 'Sani Mandir': ('Shani Mandir', 'शनि मंदिर'), 'hotel_rigel_residency': ('Hotel Rigel Residency', ''), 'Kendriya Vidyalaya Godda Jharkhand': ('Kendriya Vidyalaya Godda', 'केन्द्रीय विद्यालय, गोड्डा'),
            'Kishan Dairy Milk Shop  किशन डेयरी मिल्क शॉप': ('Kishan Dairy Milk Shop', 'किशन डेयरी मिल्क शॉप'), 'Subhash Nagar, Godda': ('Subhash Nagar', 'सुभाष नगर'), 'Guljarbag, Godda': ('Guljarbag', 'गुलज़ारबाग'), 'Rangmatia Chowk Malini Mor Bus Stop': ('Rangmatia Chowk', 'रंगमटिया चौक')}
 SORT = {'Subhash Nagar, Godda': 'locality', 'Guljarbag, Godda': 'locality', 'Rangmatia Chowk Malini Mor Bus Stop': 'chowk'}
+# Named as a neighbour in the addresses of other listings around the same spot.
+CONFIRMED = ('Mahila College Godda', 'Agrasen Bhawan')
 for p in places:
     p['cat'] = SORT.get(p['name'], p['cat'])
     if p['name'] in MOVED:
         settle(p, *MOVED[p['name']])
+    if p['name'] in (*MOVED, *RENAMED, *SORT, *CONFIRMED):
+        p['said'] = None
     if p['cat'] in ('locality', 'chowk') and p['building'] >= 0:
         forced.pop(p['building'], None)
         p['building'] = -1
     p['name'], p['nameHi'] = RENAMED.get(p['name'], (p['name'], p['nameHi']))
 unused += [n for n in (*MOVED, *RENAMED, *SORT) if n in {p['name'] for p in places} - {v[0] for v in RENAMED.values()} - {*MOVED, *SORT}]
+
+# Spots that addresses in the listings name, and how far from one a place may lie before its point and its address contradict each other.
+SPOTS = [(r'kargil', 0, 0, 600), (r'hat(i|iy)a ch', 89, -562, 600), (r'nahar ch', -174, 1320, 600), (r'mission ch', -746, -279, 600), (r'sarkanda', -135, 2343, 900), (r'r(o|a)utara ch', -158, -1298, 600), (r'asanbani', -211, 729, 900), (r'(shankar|sanker) (talk|cin)|cinema hall ch', -51, -935, 600),
+         (r'pani tanki|children park', -75, 0, 600), (r'post office r', 97, 70, 600), (r'gul(j|z)ar', 154, -405, 600), (r'gangta', -835, 434, 1000), (r'shivpur', 15, -849, 900), (r'(e|i)dgah|fasi', -361, 809, 1000), (r'murlidih', -399, 3936, 1000), (r'ramnagar ch', -1673, -487, 600), (r'mela maidan|gandhi maidan', 25, 215, 600),
+         (r'bhatdiha', 0, 1500, 900), (r'sadar hosp', -40, 620, 700), (r'patel nagar|mahila col', -170, -60, 700)]
+
+
+def proof(p):
+    """Whether a listing may be shown as real: 'yes', or why not."""
+    if p['said'] is None:
+        return 'yes'
+    gaps = [(math.hypot(p['x'] - x, p['z'] - z), far) for like, x, z, far in SPOTS if re.search(like, p['said'], re.I)]
+    if gaps and all(g > far for g, far in gaps):
+        return 'its address is elsewhere'
+    if any(g < 250 for g, _ in gaps):
+        return 'yes'
+    return 'yes' if p['cf'] >= 0.7 else 'uncertain'
+
+
+shown = [(p, proof(p)) for p in places]
+for p, why in shown:
+    if p['building'] >= 0 and (why != 'yes' or p['said'] is not None and polys[p['building']].distance(Point(p['x'], p['z'])) > 8):
+        forced.pop(p['building'], None)
+        p['building'] = -1
+hidden = [(why, p['name'], round(p['cf'], 2)) for p, why in shown if why != 'yes']
+places = [p for p, why in shown if why == 'yes']
+# Names as a signboard would carry them: listings add slogans, dealers' notes and cut-off ends.
+TIDY = {'mela store': 'Mela Store', 'Tata Motors Cars Showroom - Tiwari Automobil': 'Tata Motors Cars Showroom, Tiwari Automobiles', 'Tata Motors Cars Service Centre - Tiwari Aut': 'Tata Motors Cars Service Centre', 'TVS - Bhagalpur Automobiles Private Limited': 'TVS, Bhagalpur Automobiles',
+        'Mahindra Tractors - Tekriwal Tractors Privat': 'Mahindra Tractors, Tekriwal Tractors', 'EPSON CERTIFIED CHANNEL PARTNER - Computer S': 'Epson Computer Service', 'Asian Paints Beautiful Homes Painting Servic': 'Asian Paints, Hindustan Paints', 'Castrol Bike Point -Godda Auto Parts': 'Godda Auto Parts, Castrol',
+        'Mahindra First Choice Wheels - Saachi Automo': 'Mahindra First Choice Wheels', 'Swaraj Tractors - M/S Pinki Engineering Corp': 'Swaraj Tractors, Pinki Engineering', 'Tata Motors Commercial Vehicle Dealer - Hima': 'Tata Motors Commercial Vehicle Dealer', 'Tata Motors Commercial Vehicle Dealer - Asha': 'Tata Motors Commercial Vehicle Dealer',
+        'Apollo Diagnostics Centre for Blood Test & F': 'Apollo Diagnostics Centre', 'Greenply Plywood (Aftab Ply) - Best Plywood': 'Greenply Plywood, Aftab Ply', 'Van Heusen & Tunnu Tekriwal Furniture (SLEEP': 'Van Heusen & Tunnu Tekriwal Furniture', "St. Xavier's Education Center, GoddaJharkhan": "St. Xavier's Education Center",
+        'divine happy public school - godda': 'Divine Happy Public School', 'Moti Mahal Delux Tandoori Trail Godda': 'Moti Mahal Delux Tandoori Trail', 'Sakuntala manpatrika swast seva sadan': 'Sakuntala Manpatrika Swast Seva Sadan', 'Primary school kadwa tola': 'Primary School, Kadwa Tola', 'anjanahotel77': 'Hotel Anjana', 'ABJ Bajaj. Hatiya Chowk, Godda.': 'ABJ Bajaj',
+        'Aqsa Masjid ( اقصیٰ مسجد ) Godda': 'Aqsa Masjid', 'ST. Teresa public school.': 'St. Teresa Public School', 'Digi Wave GST Consultancy and Digital Servic': 'Digi Wave GST Consultancy', 'Shivaji hotel and fast food': 'Shivaji Hotel and Fast Food', 'श्री श्री १०८ माँ दुर्गा पूजा समिति, गाँधीनग': 'श्री श्री १०८ माँ दुर्गा पूजा समिति, गाँधीनगर',
+        'Livguard - Rocky Auto Center': 'Rocky Auto Center, Livguard', 'Eastman Batteries - Master Electronics': 'Master Electronics, Eastman Batteries', 'Godda (community development block)': 'Godda Block Office', 'Balagee entetprises': 'Balagee Enterprises', 'Guriya jewellery': 'Guriya Jewellery'}
+for p in places:
+    if p['name'] in TIDY:
+        p['name'], p['nameHi'] = TIDY[p['name']], TIDY[p['name']] if p['nameHi'] == p['name'] else p['nameHi']
+    del p['cf'], p['said']
 sign = {p['building']: i for i, p in enumerate(places) if p['building'] >= 0}
 
 
@@ -506,6 +548,7 @@ json.dump({'marks': marks, 'bounds': dict(minX=X0, maxX=X1, minZ=Z0, maxZ=Z1), '
            'water': water, 'rivers': rivers, 'crossings': crossings, 'decks': decks, 'rails': [{'id': i, 'bridge': r['bridge'], 'pts': flat(r['p'], 2), 'ys': [round(float(prof[kt.query(q)[1]]) + 0.6, 2) for q in r['p']]} for i, r in enumerate(rails)], 'areas': areas}, open(f'{OUT}/world.json', 'w'), separators=(',', ':'), ensure_ascii=False)
 print('buildings', len(rows), collections.Counter(r[1] for r in rows).most_common(), 'levels', sorted(collections.Counter(r[3] for r in rows).items()))
 print('roads', len(roads), 'nodes', len(nodes), 'main', sum(r['main'] for r in roads), 'marks', collections.Counter(m['kind'] for m in marks).most_common(), 'places', len(places), collections.Counter(p['cat'] for p in places).most_common())
+print('hidden', len(hidden), sorted(hidden))
 print('pockets', len(pockets), 'sealed fronts', sum((r[0], r[4]) in sealed for r in rows), [places[r[8]]['name'] for r in rows if r[8] >= 0 and (r[0], r[4]) in sealed])
 print('buildings in a cutting', sum(CUT.intersects(p) for p in polys), 'ids kept', sum(p['id'] < len(first) for p in places), 'of', len(first), 'left out', len(gone), 'not found', unused, 'moved', [(p['name'], p['x'], p['z'], p['building'], round(polys[p['building']].area)) for p in places if (p['x'], p['z']) in MOVED.values()])
 print('water', len(water), 'rivers', len(rivers), 'rails', len(rails), 'trees', len(T), 'height', float(H.min()), float(H.max()))
