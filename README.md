@@ -50,6 +50,7 @@ Place names come from open map data and can be out of date. Records whose own ad
 - `npm run dev`, `npm run typecheck`, `npm run build`
 - `npm run check` plays the built game in Brave and saves pictures to `shots/`. `node tools/check.mjs trains save` runs only those. Set `BROWSER_PATH` for another Chromium browser.
 - `python tools/build_world.py tools/raw public/world` rebuilds the world from the map extracts (needs duckdb, numpy, pillow, pyproj, scipy, shapely).
+- The pictures of the interface in `public/ui` are models made in Blender by `tools/blender`: `blender --background --factory-startup --python tools/blender/render.py -- [name ...]`. The tower and the toto follow photographs of Kargil Chowk. `node tools/blender/labels.mjs` draws their lettering and the paper map.
 
 `src/play.ts` is the contract between the game and its parts. Each part is a folder with an `Install` function, listed in `src/features.ts`: `trains`, `civic` and `heritage` (landmarks), `shops`, `indoors` (public rooms), and `poles`. A part teaches the game new rooms with `play.rooms.add`, and things to do with `play.uses`.
 

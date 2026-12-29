@@ -206,23 +206,28 @@ class Game implements Play {
     this.w.raw.places.filter((p) => p.rank >= 2).forEach((p, i) => put((['toto', 'bike', 'car'] as VehicleKind[])[i % 3], p.dx, p.dz));
   }
 
+  private trigger(code: string): void {
+    this.keyed.get(code)?.();
+    if (code === 'KeyE' || code === 'KeyF') this.useKey();
+    if (code === 'KeyM') this.toggleMap();
+    if (code === 'KeyH') this.horn();
+    if (code === 'KeyV') this.mute();
+    if (code === 'KeyT') this.skip(1);
+    if (code === 'KeyC') this.cam.dist = this.cam.dist > 9 ? 3.6 : this.cam.dist + 2.6;
+    if (code === 'KeyX' && this.job) this.endJob('Ride cancelled', 'सवारी छोड़ी');
+  }
+
   private bind(): void {
     addEventListener('resize', () => this.resize());
     addEventListener('keydown', (e) => {
       if (!this.playing) return;
       if (this.list.open) { this.list.key(e.code); e.preventDefault(); return; }
+      if (e.code === 'Escape' && this.big) { this.toggleMap(); e.preventDefault(); return; }
       if (e.repeat) return;
       if (this.acting) { this.hurry = true; return; }
       this.keys.add(e.code);
-      this.keyed.get(e.code)?.();
       if (['Space', 'ArrowUp', 'ArrowDown', 'Tab'].includes(e.code)) e.preventDefault();
-      if (e.code === 'KeyE' || e.code === 'KeyF') this.useKey();
-      if (e.code === 'KeyM') this.toggleMap();
-      if (e.code === 'KeyH') this.horn();
-      if (e.code === 'KeyV') this.mute();
-      if (e.code === 'KeyT') this.skip(1);
-      if (e.code === 'KeyC') this.cam.dist = this.cam.dist > 9 ? 3.6 : this.cam.dist + 2.6;
-      if (e.code === 'KeyX' && this.job) this.endJob('Ride cancelled', 'सवारी छोड़ी');
+      this.trigger(e.code);
     });
     addEventListener('keyup', (e) => this.keys.delete(e.code));
     addEventListener('blur', () => this.keys.clear());
@@ -245,6 +250,14 @@ class Game implements Play {
     map.addEventListener('click', (e) => {
       this.guide({ x: this.me.x + (e.clientX - innerWidth / 2) / this.zoom, z: this.me.z + (e.clientY - innerHeight / 2) / this.zoom });
     });
+    document.querySelectorAll('#quick button[data-key]').forEach((b) => b.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (!this.playing || this.list.open || this.acting) return;
+      const code = (b as HTMLElement).dataset.key;
+      if (code) this.trigger(code);
+    }));
+    $('clear-route').addEventListener('click', (e) => { e.stopPropagation(); this.guide(null); });
+    $('close-map').addEventListener('click', (e) => { e.stopPropagation(); if (this.big) this.toggleMap(); });
     addEventListener('pagehide', () => this.store());
   }
 
@@ -948,14 +961,19 @@ class Game implements Play {
     const { me, save } = this;
     const h = Math.floor(save.hour);
     $('money').textContent = `₹${save.money.toLocaleString('en-IN')}`;
-    $('energy').style.width = `${save.energy}%`;
+    const bar = $('energy');
+    bar.style.width = `${save.energy}%`;
+    bar.style.background = save.energy < 18 ? '#c83724' : save.energy < 40 ? '#e39a1e' : '#3d8f44';
     $('clock').textContent = `${h % 12 || 12}:${String(Math.floor((save.hour - h) * 60)).padStart(2, '0')} ${h < 12 ? 'am' : 'pm'}`;
+    $('places').textContent = `${save.found.length}/${this.w.raw.places.length} places`;
     $('speed').textContent = me.ride ? `${Math.round(Math.abs(me.v) * 3.6)} km/h` : '';
     const u = this.busy ? null : me.carrier ?? this.pick();
     const v = me.ride || u ? null : this.parked();
-    $('hint').textContent = this.busy ? '' : u ? `E: ${u.hi} (${u.en})` : v ? `E: ${v.hi ?? SPECS[v.kind].hi} में बैठिए (${v.en ?? SPECS[v.kind].name})` : me.room ? 'E: बाहर जाइए (go outside)' : '';
+    const hint = this.busy ? '' : u ? `E: ${u.hi} (${u.en})` : v ? `E: ${v.hi ?? SPECS[v.kind].hi} में बैठिए (${v.en ?? SPECS[v.kind].name})` : me.room ? 'E: बाहर जाइए (go outside)' : '';
+    $('hint').textContent = hint.slice(3);
     const j = this.job;
     $('task').textContent = !j ? '' : j.stage === 'pickup' ? `सवारी: ${j.from.nameHi || j.from.name}` : `${j.to?.nameHi || j.to?.name}  ₹${j.fare}  ${j.left > 0 ? `${Math.ceil(j.left)}s` : ''}`;
+    $('clear-route').hidden = !this.aim;
     if (this.frames % 20 === 1) {
       const p = this.w.raw.places.reduce((b, q) => (Math.hypot(q.x - me.x, q.z - me.z) - q.rank * 25 < Math.hypot(b.x - me.x, b.z - me.z) - b.rank * 25 ? q : b));
       const road = this.w.nearest(me.x, me.z, 12)?.road;
@@ -977,18 +995,18 @@ class Game implements Play {
     const { minX, maxX, minZ, maxZ } = this.w.raw.bounds;
     [this.map.width, this.map.height] = [(maxX - minX) * K, (maxZ - minZ) * K];
     const g = this.map.getContext('2d') as CanvasRenderingContext2D;
-    g.fillStyle = '#dcd3b6';
+    g.fillStyle = '#e2d8bc';
     g.fillRect(0, 0, this.map.width, this.map.height);
     g.setTransform(K, 0, 0, K, -minX * K, -minZ * K);
     const line = (p: number[]): void => { g.beginPath(); for (let i = 0; i < p.length; i += 2) g.lineTo(p[i], p[i + 1]); };
     const { raw } = this.w;
     g.lineCap = g.lineJoin = 'round';
-    g.fillStyle = g.strokeStyle = '#7fa8b5';
+    g.fillStyle = g.strokeStyle = '#73a2b2';
     for (const r of raw.rivers) { g.lineWidth = r.w + 4; line(r.pts); g.stroke(); }
     for (const q of raw.water) { line(q.pts); g.fill(); }
-    for (const [pad, main, other] of [[3, '#9a7b3f', '#b9ad8d'], [0, '#f3c75b', '#fbf7ea']] as [number, string, string][])
+    for (const [pad, main, other] of [[3, '#8f6e33', '#bfb292'], [0, '#f4c85b', '#fcf8ec']] as [number, string, string][])
       for (const r of raw.roads) { const big = r.w >= 7; g.strokeStyle = big ? main : other; g.lineWidth = r.w * (big ? 1.5 : 1.15) + pad; line(r.pts); g.stroke(); }
-    g.fillStyle = '#b08f74';
+    g.fillStyle = '#b58c6c';
     for (const b of this.w.buildings) { line(b.pts); g.fill(); }
     g.strokeStyle = '#4a4038';
     g.lineWidth = 3;
@@ -1001,7 +1019,7 @@ class Game implements Play {
     const g = c.getContext('2d') as CanvasRenderingContext2D;
     const s = scale * ratio;
     g.setTransform(1, 0, 0, 1, 0, 0);
-    g.fillStyle = '#cfc5a6';
+    g.fillStyle = '#d4cab0';
     g.fillRect(0, 0, c.width, c.height);
     const [sin, cos] = [Math.sin(-yaw) * s, Math.cos(-yaw) * s];
     g.setTransform(cos, sin, -sin, cos, c.width / 2 - (cos * this.me.x - sin * this.me.z), c.height / 2 - (sin * this.me.x + cos * this.me.z));
@@ -1019,7 +1037,7 @@ class Game implements Play {
     const dot = (x: number, z: number, r: number, color: string): void => { const [px, py] = at(x, z); g.fillStyle = color; g.beginPath(); g.arc(px, py, r * ratio, 0, 7); g.fill(); };
     g.save();
     g.setTransform(1, 0, 0, 1, 0, 0);
-    for (const v of this.vehicles) if (!v.ai) dot(v.x, v.z, 3, '#2d7f4e');
+    for (const v of this.vehicles) if (!v.ai) dot(v.x, v.z, 3.2, '#2d7f4e');
     if (yaw === 0 && c.id === 'map') {
       const used: [number, number, number][] = [];
       g.textAlign = 'center';
@@ -1038,12 +1056,33 @@ class Game implements Play {
         g.fillText(p.nameHi || p.name, px, py - 7 * ratio);
       }
     }
-    if (this.aim) dot(this.aim.x, this.aim.z, 7, '#d6331f');
+    if (this.aim) {
+      const [ax, ay] = at(this.aim.x, this.aim.z);
+      g.fillStyle = 'rgba(214, 51, 31, 0.24)';
+      g.beginPath(); g.arc(ax, ay, 13 * ratio, 0, 7); g.fill();
+      g.fillStyle = '#d6331f';
+      g.strokeStyle = '#fbf3df';
+      g.lineWidth = 2 * ratio;
+      g.beginPath(); g.arc(ax, ay, 6.5 * ratio, 0, 7); g.fill(); g.stroke();
+    }
+    if (c.id === 'mini') {
+      const [nx, ny] = [c.width / 2 + Math.sin(-yaw) * (c.width * 0.41), c.height / 2 - Math.cos(-yaw) * (c.height * 0.41)];
+      g.fillStyle = 'rgba(28, 22, 17, 0.82)';
+      g.beginPath(); g.arc(nx, ny, 9.5 * ratio, 0, 7); g.fill();
+      g.fillStyle = '#ffd873';
+      g.font = `700 ${10 * ratio}px system-ui, sans-serif`;
+      g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText('N', nx, ny + 0.5 * ratio);
+    }
     g.translate(c.width / 2, c.height / 2);
     g.rotate(this.me.h - yaw);
     g.fillStyle = '#12304f';
+    g.strokeStyle = '#fbf3df';
+    g.lineWidth = 2 * ratio;
     g.beginPath();
-    [[0, -9], [6, 7], [0, 3], [-6, 7]].forEach(([a, b]) => g.lineTo(a * ratio, b * ratio));
+    [[0, -9.5], [6.5, 7], [0, 3], [-6.5, 7]].forEach(([a, b]) => g.lineTo(a * ratio, b * ratio));
+    g.closePath();
+    g.stroke();
     g.fill();
     g.restore();
   }

@@ -106,7 +106,7 @@ export class Life {
     this.climb = { x: 0, z: 0, r: 1.4, en: 'Climb onto the platform', hi: 'प्लेटफार्म पर चढ़िए', when: () => this.edge !== null, run: () => this.up() };
     play.uses.add(this.climb);
     this.box = play.panel('rail');
-    Object.assign(this.box.style, { position: 'absolute', top: '150px', right: '24px', maxWidth: '290px', fontSize: '13px', lineHeight: '1.45', textAlign: 'right', color: '#fff6dc', textShadow: '0 1px 3px #000', pointerEvents: 'none', display: 'none', whiteSpace: 'pre-line' });
+    this.box.style.display = 'none';
   }
   /** Keeps the camera out of the coaches: it comes closer while a train is in its way. */
   eye(): void {

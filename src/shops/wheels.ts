@@ -100,11 +100,12 @@ export class Wheels {
     if (!v) { box.hidden = true; this.warned = false; return; }
     const left = this.level(v);
     if (!box.firstChild) {
-      box.style.cssText = 'position:absolute;right:24px;top:112px;text-align:right;font-size:15px;font-weight:600';
+      box.style.cssText = 'position:absolute;right:20px;top:118px;min-width:170px;text-align:right;text-shadow:none';
       const bar = document.createElement('div');
       bar.className = 'power';
+      bar.style.marginTop = '6px';
       bar.append(document.createElement('i'));
-      (bar.firstChild as HTMLElement).style.cssText = 'display:block;height:100%';
+      (bar.firstChild as HTMLElement).style.cssText = 'display:block;height:100%;transition:width 0.25s linear';
       box.append(document.createElement('span'), bar);
     }
     box.hidden = false;

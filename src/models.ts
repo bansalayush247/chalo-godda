@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { CLIP, Kit, paint, type V3 } from './kit';
+import { HEAD_I, HEAD_V, meshFrom, TORSO_I, TORSO_V } from './sculpt';
 import { rng } from './world';
 
 export { CLIP, gleam, glow, Kit, paint, solid, type V3 } from './kit';
@@ -10,6 +11,13 @@ const crowd = new THREE.MeshLambertMaterial({ vertexColors: true, clippingPlanes
 const SKIN = ['#8d5a3b', '#a06a45', '#74482f', '#b07a52', '#96623f'];
 const CLOTH = ['#b5402f', '#2f5f8f', '#e0b23c', '#3f7d55', '#d9d4c7', '#7a3f6d', '#d97a34', '#3a3f4a', '#c9577a', '#5f8f8f', '#6d4a34', '#8fa0b5'];
 const WOOL = ['#7a2f3a', '#2f4a6b', '#4a5a3a', '#8a6a3f', '#5a5a60', '#a8542f', '#3f3a4f'];
+const TMP_COLOR = new THREE.Color();
+
+function tint(hex: string, mul: number, ar = 0, ag = 0, ab = 0): string {
+  TMP_COLOR.set(hex);
+  const c = (v: number): number => Math.min(1, Math.max(0, v));
+  return `#${new THREE.Color(c(TMP_COLOR.r * mul + ar), c(TMP_COLOR.g * mul + ag), c(TMP_COLOR.b * mul + ab)).getHexString()}`;
+}
 
 export interface Look {
   woman: boolean; skin: string; hair: string; top: string; low: string; accent: string; scale: number;
@@ -36,78 +44,348 @@ export function someone(seed: number, fixed: Partial<Look> = {}): Look {
   };
 }
 
-const REST: [number, number, number, number][] = [[-1, 0, 0.86, 0], [0, 0, 0.16, 0], [1, 0, 0.46, 0], [1, -0.19, 0.37, 0], [3, 0, -0.27, 0], [1, 0.19, 0.37, 0], [5, 0, -0.27, 0], [0, -0.09, 0, 0], [7, 0, -0.42, 0], [0, 0.09, 0, 0], [9, 0, -0.42, 0]];
+const REST: [number, number, number, number][] = [[-1, 0, 0.86, 0], [0, 0, 0.16, 0], [1, 0, 0.46, 0], [1, -0.2, 0.37, 0], [3, 0, -0.27, 0], [1, 0.2, 0.37, 0], [5, 0, -0.27, 0], [0, -0.09, 0, 0], [7, 0, -0.42, 0], [0, 0.09, 0, 0], [9, 0, -0.42, 0]];
 
-/** Cloth from the waist down follows both legs and folds at the knees. */
-function skirt(k: Kit, top: number, bottom: number, r0: number, r1: number, color: string): void {
-  const g = new THREE.CylinderGeometry(r0, r1, top - bottom, 14, 7, true);
-  g.scale(1, 1, 0.78);
-  k.add(g, color, 0, (top + bottom) / 2, 0).last((q) => k.tie(q, (x, y) => {
-    if (y > 0.87) return [0, 0, 0, 0, 1, 0, 0, 0];
-    const [R, T] = [Math.min(1, Math.max(0, 0.5 + x / 0.2)), Math.min(1, Math.max(0, (0.5 - y) / 0.12))];
-    return [7, 8, 9, 10, (1 - R) * (1 - T), (1 - R) * T, R * (1 - T), R * T];
+/** Shapes a geometry in-place, allows vertex-color tinting, and updates normals. */
+function sculpt(g: THREE.BufferGeometry, fn: (x: number, y: number, z: number, c: THREE.BufferAttribute, i: number, p: THREE.BufferAttribute) => void): void {
+  const p = g.attributes.position as THREE.BufferAttribute;
+  const c = g.attributes.color as THREE.BufferAttribute;
+  for (let i = 0; i < p.count; i++) fn(p.getX(i), p.getY(i), p.getZ(i), c, i, p);
+  g.computeVertexNormals();
+}
+
+/** Lightweight smooth curved strand (keeps triangle count low for faces, hair, and draped fabric). */
+function strand(k: Kit, pts: V3[], r: number, color: string, seg = 4, steps = Math.max(3, pts.length + 1)): void {
+  const curve = new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p)));
+  k.add(new THREE.TubeGeometry(curve, steps, r, seg, false), color);
+}
+
+/** Cloth from the waist down follows both legs, folds at the knees, and shows soft vertical pleats and hem bands. */
+function skirt(k: Kit, top: number, bottom: number, r0: number, r1: number, color: string, pleats = 8, bands: [number, number, string][] = []): void {
+  const g = new THREE.CylinderGeometry(r0, r1, top - bottom, 14, 6, true);
+  g.scale(1, 1, 0.84);
+  const bc = bands.map(([y0, y1, hex]) => [y0, y1, new THREE.Color(hex)] as const);
+  k.add(g, color, 0, (top + bottom) / 2, 0).last((q) => {
+    sculpt(q, (x, y, z, c, i, p) => {
+      const a = Math.atan2(z, x);
+      const t = Math.max(0, (top - y) / Math.max(0.01, top - bottom));
+      const wave = pleats ? Math.sin(a * pleats + t * 0.4) * (0.004 + 0.006 * t) : 0;
+      const len = Math.hypot(x, z) || 1;
+      p.setXYZ(i, x + (x / len) * wave, y, z + (z / len) * wave);
+      for (const [y0, y1, col] of bc) if (y >= y0 && y <= y1) c.setXYZ(i, col.r, col.g, col.b);
+      const shade = pleats ? 0.92 + 0.08 * Math.sin(a * pleats + t * 0.4) - 0.05 * t : 1 - 0.05 * t;
+      c.setXYZ(i, Math.min(1, c.getX(i) * shade), Math.min(1, c.getY(i) * shade), Math.min(1, c.getZ(i) * shade));
+    });
+    k.tie(q, (x, y) => {
+      if (y > 0.87) return [0, 0, 0, 0, 1, 0, 0, 0];
+      const [R, T] = [Math.min(1, Math.max(0, 0.5 + x / 0.2)), Math.min(1, Math.max(0, (0.5 - y) / 0.12))];
+      return [7, 8, 9, 10, (1 - R) * (1 - T), (1 - R) * T, R * (1 - T), R * T];
+    });
+  });
+}
+
+function addHead(k: Kit, o: Look): void {
+  const neckW = o.woman ? 0.9 : 1;
+  const jawW = o.woman ? 0.93 : 1;
+  k.on(2);
+  k.lathe([[0.072 * neckW, -0.04], [0.056 * neckW, 0.01], [0.045 * neckW, 0.06], [0.048 * neckW, 0.12]], o.skin, 0, 1.44, 0.004, 10)
+    .last((g) => { g.scale(1, 1, 0.92); g.computeVertexNormals(); });
+  // Blender-sculpted anatomical head: tapered chin, jawline, cheekbones, brow ridge, and eye sockets.
+  k.add(meshFrom(HEAD_V, HEAD_I, 1.605), o.skin).last((g) => sculpt(g, (x, y, z, c, i, p) => {
+    const ly = y - 1.605;
+    p.setX(i, x * jawW);
+    const cheek = z < -0.045 && ly > -0.045 && ly < 0.005 && Math.abs(x) > 0.024 ? 1 : 0;
+    const socket = z < -0.05 && ly > 0.004 && ly < 0.038 && Math.abs(x) > 0.016 && Math.abs(x) < 0.056 ? 0.985 : 1;
+    const under = ly < -0.065 ? 0.89 : 1;
+    const m = socket * under;
+    c.setXYZ(i, Math.min(1, c.getX(i) * m + cheek * 0.045), Math.min(1, c.getY(i) * m + cheek * 0.012), Math.min(1, c.getZ(i) * m));
   }));
+  for (const s of [-1, 1]) {
+    k.ball(1, o.skin, s * 0.088, 1.596, 0.008, [0.013, 0.027, 0.018], 6);
+    k.ball(1, tint(o.skin, 0.78), s * 0.089, 1.596, 0.005, [0.008, 0.017, 0.01], 5);
+  }
+  // Tapered nose bridge + warm nasal tip + subtle nostrils.
+  k.cyl(0.007, 0.014, 0.042, o.skin, 0, 1.6, -0.098, 6, [-0.32, 0, 0])
+    .ball(0.014, tint(o.skin, 1.02, 0.03, 0.006, 0), 0, 1.581, -0.111, [1.05, 0.86, 1], 6);
+  for (const s of [-1, 1]) k.ball(0.0065, tint(o.skin, 0.86), s * 0.01, 1.577, -0.104, [1, 0.85, 1], 4);
+  // Natural sculpted upper & lower lips.
+  const lip = tint(o.skin, 0.72, 0.09, -0.01, -0.01);
+  strand(k, [[-0.021, 1.547, -0.091], [-0.008, 1.551, -0.097], [0, 1.549, -0.098], [0.008, 1.551, -0.097], [0.021, 1.547, -0.091]], 0.0038, lip, 3, 4);
+  strand(k, [[-0.018, 1.544, -0.09], [0, 1.541, -0.097], [0.018, 1.544, -0.09]], 0.0044, tint(lip, 1.08), 3, 3);
+  // Almond eyes with crisp proportional iris, bright sclera, fine lash line, and arched brows.
+  const brow = tint(o.hair, 0.82);
+  for (const s of [-1, 1]) {
+    const ex = s * 0.034;
+    k.ball(0.0155, '#f8f4eb', ex, 1.619, -0.087, [1.14, 0.68, 0.58], 6)
+      .ball(0.0072, '#3a2416', ex, 1.619, -0.0948, [1, 1, 0.55], 6)
+      .ball(0.0038, '#0f0b09', ex, 1.619, -0.0974, [1, 1, 0.5], 5)
+      .box(0.0032, 0.0032, 0.0018, '#fffaf0', ex - 0.0024, 1.6218, -0.0988);
+    strand(k, [[ex - s * 0.016, 1.62, -0.089], [ex, 1.626, -0.0945], [ex + s * 0.016, 1.62, -0.087]], 0.0016, '#281b14', 3, 2);
+    strand(k, [[ex - s * 0.014, 1.644, -0.093], [ex + s * 0.002, 1.65, -0.091], [ex + s * 0.019, 1.644, -0.084]], 0.0028, brow, 3, 2);
+  }
+  if (o.face === 'moustache' || o.face === 'beard') {
+    strand(k, [[-0.034, 1.551, -0.089], [-0.015, 1.561, -0.101], [0, 1.562, -0.103], [0.015, 1.561, -0.101], [0.034, 1.551, -0.089]], 0.006, o.hair, 4, 4);
+  }
+  if (o.face === 'beard') {
+    k.lathe([[0.005, -0.078], [0.048, -0.068], [0.076, -0.035], [0.089, 0.008]], o.hair, 0, 1.565, -0.004, 12)
+      .last((g) => sculpt(g, (x, y, z, c, i, p) => {
+        if (z < -0.04 && y > 1.535 && y < 1.566 && Math.abs(x) < 0.028) p.setZ(i, z + 0.016);
+        else p.setXYZ(i, x * jawW * 1.02, y, z * (z < 0 ? 1.06 : 0.96));
+        const s = 0.92 + 0.08 * Math.sin(x * 70 + y * 40);
+        c.setXYZ(i, c.getX(i) * s, c.getY(i) * s, c.getZ(i) * s);
+      }));
+    for (const s of [-1, 1]) k.box(0.014, 0.055, 0.022, o.hair, s * 0.082, 1.605, -0.012);
+  }
+  if (o.face === 'glasses') {
+    for (const s of [-1, 1]) k.ring(0.022, 0.0024, '#242124', s * 0.035, 1.62, -0.107).box(0.003, 0.004, 0.095, '#242124', s * 0.085, 1.624, -0.058);
+    k.box(0.026, 0.003, 0.004, '#242124', 0, 1.623, -0.108);
+  }
+  // Hairstyles & headwear.
+  const hairSh = tint(o.hair, 0.86);
+  if (o.head === 'bare' || o.head === 'pallu' || o.head === 'skullcap' || o.head === 'police' || o.head === 'cap') {
+    k.lathe([[0.088, -0.02], [0.096, 0.015], [0.095, 0.055], [0.072, 0.09], [0.005, 0.106]], o.hair, 0, 1.642, 0.014, 12)
+      .last((g) => sculpt(g, (x, y, z, c, i, p) => {
+        p.setXYZ(i, x * jawW * 1.02, y, z * 1.06);
+        if (y < 1.648 && z < -0.02) p.setY(i, y + 0.025 * Math.max(0, (-z - 0.02) / 0.07));
+        const s = 0.92 + 0.08 * Math.cos(Math.atan2(z, x) * 9);
+        c.setXYZ(i, c.getX(i) * s, c.getY(i) * s, c.getZ(i) * s);
+      }));
+    if (!o.woman && o.head === 'bare') {
+      k.ball(1, o.hair, -0.012, 1.716, -0.022, [0.078, 0.036, 0.078], 8);
+      for (const s of [-1, 1]) k.box(0.012, 0.044, 0.022, hairSh, s * 0.084, 1.624, -0.01);
+    }
+  }
+  if (o.woman) {
+    k.ball(0.006, '#b3202a', 0, 1.646, -0.099, [1, 1, 0.5], 5);
+    for (const s of [-1, 1]) strand(k, [[0, 1.696, -0.055], [s * 0.058, 1.668, -0.058], [s * 0.084, 1.618, 0.018], [s * 0.035, 1.59, 0.095]], 0.024, o.hair, 4, 4);
+    if (o.head === 'pallu') {
+      k.lathe([[0.128, -0.14], [0.116, -0.02], [0.112, 0.07], [0.078, 0.125], [0.005, 0.142]], o.low, 0, 1.625, 0.024, 12)
+        .last((g) => { g.scale(0.98, 1, 1.08); g.computeVertexNormals(); });
+      strand(k, [[-0.1, 1.57, -0.04], [-0.07, 1.7, -0.08], [0, 1.735, -0.08], [0.07, 1.7, -0.08], [0.1, 1.57, -0.04]], 0.014, o.accent, 4, 5);
+    } else if (o.wear === 'saree') {
+      k.ball(0.05, o.hair, 0, 1.595, 0.118, [1.05, 0.95, 0.85], 8)
+        .cyl(0.049, 0.049, 0.014, '#f4efe2', 0, 1.595, 0.121, 10, [1.4, 0, 0])
+        .cyl(0.05, 0.05, 0.006, '#e89c24', 0, 1.595, 0.124, 10, [1.4, 0, 0]);
+    } else {
+      for (let i = 0; i < 5; i++) k.ball(0.025 - i * 0.0025, i % 2 ? o.hair : hairSh, (i % 2 ? 0.006 : -0.006), 1.58 - i * 0.048, 0.112 + i * 0.004, [1.1, 1.15, 0.85], 6);
+      k.cyl(0.016, 0.016, 0.014, o.accent, 0, 1.36, 0.132, 8);
+    }
+  }
+  if (o.head === 'cap') {
+    k.lathe([[0.098, 0], [0.101, 0.036], [0.086, 0.072], [0.046, 0.096], [0.004, 0.102]], o.accent, 0, 1.655, 0.01, 12)
+      .last((g) => { g.scale(1.02, 1, 1.1); g.computeVertexNormals(); })
+      .ball(0.01, tint(o.accent, 1.25), 0, 1.758, 0.01, undefined, 5)
+      .prism([[-0.078, 0], [-0.056, -0.088], [0, -0.105], [0.056, -0.088], [0.078, 0]], 0.01, tint(o.accent, 0.85), 0, 0, 0, [1.45, 0, 0], [0, 1.662, -0.068]);
+  }
+  if (o.head === 'skullcap') {
+    k.lathe([[0.095, 0], [0.093, 0.032], [0.076, 0.058], [0.004, 0.068]], '#f2eee4', 0, 1.682, 0.012, 12)
+      .cyl(0.095, 0.095, 0.01, '#ded7c5', 0, 1.688, 0.012, 12);
+  }
+  if (o.head === 'police') {
+    k.cyl(0.125, 0.098, 0.058, '#8a7350', 0, 1.732, 0.008, 12).cyl(0.1, 0.1, 0.018, '#2a241d', 0, 1.703, 0.008, 12)
+      .prism([[-0.075, 0], [-0.052, -0.074], [0, -0.086], [0.052, -0.074], [0.075, 0]], 0.009, '#191817', 0, 0, 0, [1.42, 0, 0], [0, 1.692, -0.072])
+      .ball(0.013, '#d9a92f', 0, 1.734, -0.102, [0.9, 1.2, 0.5], 5);
+  }
+  if (o.head === 'helmet') {
+    k.lathe([[0.128, -0.06], [0.136, 0.01], [0.132, 0.07], [0.096, 0.125], [0.006, 0.145]], o.accent, 0, 1.618, 0.01, 12)
+      .last((g) => { g.scale(1, 1, 1.08); g.computeVertexNormals(); })
+      .box(0.18, 0.08, 0.02, '#1f252b', 0, 1.622, -0.132)
+      .box(0.032, 0.012, 0.17, tint(o.accent, 1.25), 0, 1.745, 0.01);
+  }
+  if (o.head === 'monkey') {
+    k.lathe([[0.106, -0.02], [0.11, 0.04], [0.094, 0.095], [0.006, 0.12]], o.accent, 0, 1.635, 0.022, 12)
+      .cyl(0.085, 0.105, 0.12, o.accent, 0, 1.475, 0.008, 10)
+      .cyl(0.085, 0.085, 0.022, tint(o.accent, 0.85), 0, 1.612, -0.045, 10, [1.35, 0, 0])
+      .ball(0.024, tint(o.accent, 1.18), 0, 1.765, 0.02, undefined, 6);
+  }
+  if (o.head === 'gamcha') {
+    k.lathe([[0.108, -0.01], [0.114, 0.032], [0.098, 0.072], [0.055, 0.094]], '#c84a34', 0, 1.65, 0.012, 12)
+      .cyl(0.114, 0.114, 0.028, '#e8dcc4', 0, 1.665, 0.01, 12, [0.12, 0, 0])
+      .cyl(0.108, 0.108, 0.022, '#b53927', 0, 1.682, 0.012, 12, [-0.14, 0, 0]);
+  }
+}
+
+function addTorso(k: Kit, o: Look): void {
+  const full = o.over === 'sweater' || o.over === 'jacket';
+  const chest = full ? o.accent : o.top;
+  const baseColor = o.over === 'vest' ? o.accent : chest;
+  const wide = o.over === 'jacket' ? 1.12 : full || o.over === 'vest' ? 1.05 : 1;
+  const wScale = (o.woman ? 0.91 : 1) * wide;
+  const dScale = (o.woman ? 0.65 : 0.68) * wide;
+  const zScale = wide * (o.woman ? 0.94 : 1);
+  k.on(1);
+  // Blender-sculpted anatomical torso: waist taper, ribcage, sternum contour, and shoulder slope.
+  k.add(meshFrom(TORSO_V, TORSO_I, 1.185), baseColor).last((g) => {
+    sculpt(g, (x, y, z, c, i, p) => {
+      const nz = z * zScale + (o.woman && y > 1.19 && y < 1.33 && z < -0.02 ? -0.02 * Math.sin(((y - 1.19) / 0.14) * Math.PI) : 0);
+      p.setXYZ(i, x * wScale, y, nz);
+      if (o.over === 'jacket') {
+        const rib = 0.94 + 0.06 * Math.sin((y - 0.96) * 62);
+        c.setXYZ(i, c.getX(i) * rib, c.getY(i) * rib, c.getZ(i) * rib);
+      }
+    });
+  });
+
+  if (['shirt', 'uniform', 'coat'].includes(o.wear)) {
+    const colC = o.wear === 'coat' ? '#f2f1ec' : o.top;
+    const zFront = -0.114 * wide * (o.woman ? 0.96 : 1);
+    k.box(0.016, 0.34, 0.012, tint(colC, 0.88), 0, 1.2, zFront);
+    for (let i = 0; i < 4; i++) k.ball(0.005, '#efe9db', 0, 1.07 + i * 0.085, zFront - 0.006, [1, 1, 0.6], 4);
+    k.box(0.048, 0.052, 0.01, tint(colC, 0.9), -0.072 * wScale, 1.26, zFront + 0.002);
+    for (const s of [-1, 1]) k.box(0.056, 0.026, 0.048, colC, 0, 0, 0, [0.42, s * 0.38, -s * 0.25], [s * 0.032, 1.415, -0.046]);
+  } else if (o.wear === 'kurta') {
+    k.cyl(0.072, 0.076, 0.024, tint(o.top, 0.88), 0, 1.425, 0.004, 10)
+      .box(0.022, 0.22, 0.012, tint(o.top, 0.84), 0, 1.27, -0.112 * wide);
+    for (let i = 0; i < 3; i++) k.ball(0.0045, '#efe9db', 0, 1.2 + i * 0.06, -0.118 * wide, [1, 1, 0.6], 4);
+  }
+  const belt = (h: number, y: number, color: string, r = 0.151): void => {
+    k.cyl(r, r, h, color, 0, y, 0, 12).last((g) => { g.scale(wScale, 1, dScale * 1.04); g.computeVertexNormals(); });
+  };
+  if (o.wear === 'uniform') {
+    belt(0.038, 0.982, '#2b1d14');
+    k.box(0.048, 0.03, 0.012, '#c9a24a', 0, 0.982, -0.151 * dScale * 1.05)
+      .box(0.052, 0.052, 0.01, o.top, -0.08 * wScale, 1.27, -0.114 * wide);
+  } else if (o.wear === 'shirt' && !full && o.over !== 'shawl') {
+    belt(0.032, 0.975, '#2c1f16');
+    k.box(0.036, 0.026, 0.01, '#bfa054', 0, 0.975, -0.151 * dScale * 1.05);
+  }
+
+  // Outerwear layers.
+  if (o.over === 'vest') {
+    k.box(0.026, 0.36, 0.014, tint(o.accent, 0.82), 0, 1.18, -0.116 * wide)
+      .cyl(0.072, 0.076, 0.024, tint(o.accent, 0.86), 0, 1.425, 0.004, 10);
+    for (let i = 0; i < 4; i++) k.ball(0.005, '#2b241d', 0, 1.04 + i * 0.085, -0.123 * wide, [1, 1, 0.6], 4);
+    for (const s of [-1, 1]) k.box(0.056, 0.05, 0.01, tint(o.accent, 0.86), s * 0.08 * wScale, 1.06, -0.106 * wide);
+  } else if (o.over === 'sweater') {
+    belt(0.044, 0.98, tint(o.accent, 0.84), 0.15);
+    for (const s of [-1, 1]) k.box(0.048, 0.026, 0.046, o.top, 0, 0, 0, [0.42, s * 0.38, -s * 0.25], [s * 0.03, 1.42, -0.046]);
+  } else if (o.over === 'jacket') {
+    k.cyl(0.082, 0.088, 0.036, tint(o.accent, 0.88), 0, 1.435, 0.004, 10)
+      .box(0.016, 0.41, 0.012, '#3a3b40', 0, 1.18, -0.122 * wide);
+    belt(0.042, 0.98, tint(o.accent, 0.82), 0.151);
+  } else if (o.over === 'shawl') {
+    const border = tint(o.accent, 1.26, 0.06, 0.04, 0.02);
+    k.lathe([[0.008, -0.015], [0.156, 0.004], [0.168, 0.14], [0.168, 0.28], [0.142, 0.4], [0.076, 0.465]], o.accent, 0, 0.955, 0, 12)
+      .last((g) => sculpt(g, (x, y, z, c, i, p) => {
+        p.setXYZ(i, x * 0.99, y, z * 0.68);
+        if (y < 0.995) { TMP_COLOR.set(border); c.setXYZ(i, TMP_COLOR.r, TMP_COLOR.g, TMP_COLOR.b); }
+      }));
+    strand(k, [[0.092, 1.405, 0.018], [0.072, 1.36, -0.102], [0.042, 1.18, -0.132], [0.032, 0.985, -0.134]], 0.028, border, 4, 4);
+  } else if (o.over === 'apron') {
+    k.box(0.25, 0.48, 0.016, '#efe9db', 0, 1.12, -0.114);
+    belt(0.024, 1.02, '#c8bfa9', 0.154);
+    k.box(0.09, 0.08, 0.01, '#dfd7c5', 0.05, 1.08, -0.124);
+  }
+
+  // Neckwear.
+  if (o.neck === 'muffler') {
+    k.cyl(0.082, 0.088, 0.045, o.accent, 0, 1.445, 0, 10);
+    strand(k, [[0.045, 1.43, -0.055], [0.06, 1.32, -0.118], [0.055, 1.14, -0.126]], 0.026, tint(o.accent, 0.92), 4, 4);
+  } else if (o.neck === 'gamcha') {
+    k.cyl(0.088, 0.092, 0.036, '#d9553a', 0, 1.435, 0.005, 10);
+    strand(k, [[-0.065, 1.42, -0.05], [-0.088, 1.3, -0.116], [-0.085, 1.1, -0.122]], 0.024, '#d9553a', 4, 4);
+    strand(k, [[0.065, 1.42, -0.05], [0.088, 1.3, -0.116], [0.085, 1.1, -0.122]], 0.024, '#e8dcc4', 4, 4);
+  } else if (o.neck === 'mala') {
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * Math.PI * 2;
+      k.ball(0.014, i % 2 ? '#eb941c' : '#f5c02e', Math.sin(a) * 0.075, 1.375 - Math.max(0, -Math.cos(a)) * 0.055, Math.cos(a) * -0.095 - 0.015, undefined, 5);
+    }
+  } else if (o.neck === 'stethoscope') {
+    strand(k, [[-0.065, 1.43, -0.02], [-0.068, 1.34, -0.11], [0, 1.27, -0.12], [0.068, 1.34, -0.11], [0.065, 1.43, -0.02]], 0.006, '#26282c', 4, 5);
+    strand(k, [[0.01, 1.27, -0.122], [0.045, 1.21, -0.124]], 0.005, '#26282c', 4, 2);
+    k.cyl(0.019, 0.019, 0.012, '#cfd3d8', 0.048, 1.195, -0.126, 8, [1.57, 0, 0]);
+  } else if (o.neck === 'tie') {
+    k.box(0.026, 0.026, 0.018, tint(o.accent, 0.9), 0, 1.41, -0.085)
+      .box(0.034, 0.22, 0.01, o.accent, 0, 1.28, -0.118 * wide);
+  }
+
+  // Anatomical pelvis bridging waist seamlessly into thighs with zero hourglass hip notch.
+  const inSkirt = ['saree', 'lungi', 'dhoti', 'kurta', 'salwar', 'coat'].includes(o.wear);
+  const hipW = (inSkirt ? 0.84 : (o.woman ? 1.06 : 1.05)) * (o.wear === 'shirt' && (o.over === 'sweater' || o.over === 'jacket') ? 1.03 : 1);
+  k.on(0).lathe([[0.004, -0.09], [0.132, -0.05], [0.156, 0.0], [0.154, 0.048], [0.146, 0.078]], o.low, 0, 0.902, 0, 10)
+    .last((g) => { g.scale(hipW, 1, 0.71); g.computeVertexNormals(); });
+  if (o.wear === 'saree') {
+    skirt(k, 0.99, 0.05, 0.165, 0.205, o.low, 10, [[0.04, 0.16, o.accent], [0.16, 0.2, '#e2b548']]);
+    if (o.over !== 'shawl') {
+      k.on(1);
+      strand(k, [[0.11, 0.97, -0.11], [0.02, 1.19, -0.128], [-0.1, 1.405, -0.06], [-0.105, 1.41, 0.05], [-0.1, 1.15, 0.122], [-0.1, 0.72, 0.124]], 0.05, o.low, 4, 7);
+      strand(k, [[0.132, 0.97, -0.105], [0.045, 1.19, -0.126], [-0.075, 1.405, -0.06], [-0.08, 1.41, 0.05], [-0.075, 1.15, 0.124], [-0.075, 0.7, 0.126]], 0.017, o.accent, 4, 7);
+    }
+  } else if (o.wear === 'lungi' || o.wear === 'dhoti') {
+    const bands: [number, number, string][] = o.wear === 'lungi' ? [[0.24, 0.34, '#e8e0cc'], [0.48, 0.56, '#e8e0cc'], [0.7, 0.78, '#e8e0cc']] : [[0.29, 0.38, o.accent]];
+    skirt(k, 0.99, o.wear === 'lungi' ? 0.14 : 0.3, 0.167, 0.188, o.low, 8, bands);
+  }
+  if (['kurta', 'salwar', 'coat'].includes(o.wear)) {
+    const kColor = o.wear === 'coat' ? '#f2f1ec' : o.top;
+    skirt(k, 1.02, o.wear === 'coat' ? 0.45 : 0.5, 0.164, 0.196, kColor, 6, o.wear === 'salwar' ? [[0.49, 0.56, o.accent]] : []);
+    if (o.wear === 'salwar') {
+      k.on(1);
+      strand(k, [[-0.11, 1.41, -0.03], [-0.09, 1.24, -0.12], [0, 1.17, -0.132], [0.09, 1.24, -0.12], [0.11, 1.41, -0.03]], 0.03, o.accent, 4, 5);
+      strand(k, [[-0.11, 1.41, 0.02], [-0.11, 1.22, 0.11], [-0.11, 1.04, 0.12]], 0.026, o.accent, 4, 3);
+      strand(k, [[0.11, 1.41, 0.02], [0.11, 1.22, 0.11], [0.11, 1.04, 0.12]], 0.026, o.accent, 4, 3);
+    }
+  }
+}
+
+function addLimbs(k: Kit, o: Look): void {
+  const full = o.over === 'sweater' || o.over === 'jacket';
+  const wide = o.over === 'jacket' ? 1.12 : full || o.over === 'vest' ? 1.05 : 1;
+  const slim = o.woman ? 0.88 : 1;
+  const long = full || o.wear === 'coat' || o.wear === 'kurta';
+  const sleeve = full ? o.accent : o.wear === 'coat' ? '#f2f1ec' : o.top;
+  const bare = o.wear === 'saree' || o.wear === 'lungi' || o.wear === 'dhoti';
+  const armW = wide * slim;
+  const thighScale = bare ? 0.78 * slim : slim;
+
+  for (const [x, arm, leg] of [[-0.2, 3, 7], [0.2, 5, 9]]) {
+    const sx = Math.sign(x);
+    // Upper arm + tapered forearm + sculpted palm, thumb, and fingers.
+    k.on(arm)
+      .lathe([[0.004, -0.015], [0.038 * armW, 0], [0.046 * armW, 0.14], [0.054 * armW, 0.24], [0.045 * armW, 0.285], [0.004, 0.3]], sleeve, x, 1.12, 0, 8);
+    k.on(arm + 1)
+      .lathe([[0.004, -0.01], [0.026 * (long ? armW : slim), 0], [0.036 * (long ? armW : slim), 0.16], [0.039 * armW, 0.255], [0.004, 0.27]], long ? sleeve : o.skin, x, 0.868, 0, 8)
+      .ball(1, o.skin, x, 0.848, -0.005, [0.02, 0.034, 0.026], 6)
+      .ball(1, o.skin, x, 0.812, -0.012, [0.017, 0.026, 0.018], 6)
+      .cyl(0.007, 0.009, 0.032, o.skin, x - sx * 0.013, 0.845, -0.022, 5, [0.35, 0, sx * 0.25]);
+    if (long && o.over === 'sweater') k.cyl(0.031 * armW, 0.031 * armW, 0.024, tint(o.accent, 0.82), x, 0.88, 0, 8);
+    if (o.woman) {
+      for (let i = 0; i < 3; i++) k.cyl(0.031, 0.031, 0.007, i % 2 ? '#c22f3a' : '#d9a92f', x, 0.892 + i * 0.01, 0, 8);
+    } else if (arm === 3 && ['shirt', 'coat', 'kurta'].includes(o.wear)) {
+      k.cyl(0.03, 0.03, 0.01, '#2b241d', x, 0.895, 0, 8).cyl(0.011, 0.011, 0.006, '#e8e0cf', x - 0.025, 0.895, -0.004, 6, [0, 0, 1.57]);
+    }
+
+    // Thigh + sculpted calf + chappal or contoured shoe.
+    const lx = sx * 0.09;
+    const legC = bare ? o.skin : o.low;
+    k.on(leg)
+      .lathe([[0.004, -0.015], [0.056 * thighScale, 0], [0.068 * thighScale, 0.22], [0.074 * thighScale, 0.435], [0.004, 0.48]], legC, lx, 0.44, 0, 8);
+    k.on(leg + 1)
+      .lathe([[0.004, -0.01], [0.036 * slim, 0], [0.054 * slim, 0.19], [0.062 * slim, 0.32], [0.056 * slim, 0.41], [0.004, 0.425]], legC, lx, 0.04, 0, 8);
+    if (bare) {
+      k.ball(1, o.skin, lx, 0.042, -0.042, [0.04, 0.034, 0.105], 6)
+        .box(0.084, 0.015, 0.22, '#5d3e28', lx, 0.008, -0.042);
+      strand(k, [[lx - 0.035, 0.018, -0.04], [lx, 0.066, -0.095], [lx + 0.035, 0.018, -0.04]], 0.0055, '#3d281a', 3, 3);
+    } else {
+      k.ball(1, '#261e18', lx, 0.044, -0.042, [0.043, 0.038, 0.108], 6)
+        .box(0.085, 0.018, 0.225, '#3b2b1e', lx, 0.01, -0.042)
+        .box(0.074, 0.01, 0.068, '#1b1511', lx, 0.005, 0.034);
+    }
+  }
 }
 
 function body(o: Look): THREE.BufferGeometry {
   const k = new Kit();
-  const full = o.over === 'sweater' || o.over === 'jacket';
-  const chest = full ? o.accent : o.top;
-  const trousers = ['shirt', 'kurta', 'salwar', 'coat', 'uniform'].includes(o.wear);
-  k.on(2).cyl(0.048, 0.056, 0.12, o.skin, 0, 1.475, 0).ball(1, o.skin, 0, 1.6, 0, [0.09, 0.12, 0.103], 12).ball(0.022, o.skin, -0.092, 1.595, 0.008).ball(0.022, o.skin, 0.092, 1.595, 0.008);
-  k.box(0.024, 0.042, 0.03, o.skin, 0, 1.592, -0.108, [0, 0, 0]).box(0.046, 0.009, 0.01, '#7a3b33', 0, 1.545, -0.093);
-  for (const x of [-0.036, 0.036]) k.ball(0.0175, '#f1ece2', x, 1.62, -0.088).ball(0.0105, '#191210', x, 1.62, -0.1015).box(0.042, 0.008, 0.012, o.hair, x, 1.65, -0.096);
-  if (o.face === 'moustache' || o.face === 'beard') k.box(0.058, 0.014, 0.014, o.hair, 0, 1.561, -0.1);
-  if (o.face === 'beard') k.ball(1, o.hair, 0, 1.53, -0.038, [0.078, 0.06, 0.066]);
-  if (o.face === 'glasses') for (const x of [-0.037, 0.037]) k.ring(0.024, 0.003, '#1b1b1d', x, 1.62, -0.11).box(0.002, 0.004, 0.1, '#1b1b1d', x * 2.5, 1.624, -0.06);
-  if (o.head === 'bare' || o.head === 'pallu' || o.head === 'skullcap' || o.head === 'police' || o.head === 'cap') k.ball(1, o.hair, 0, 1.648, 0.018, [0.099, 0.1, 0.112], 12);
-  if (o.head === 'cap') k.ball(1, o.accent, 0, 1.668, 0.012, [0.108, 0.094, 0.118], 12).ring(0.104, 0.017, o.accent, 0, 1.672, 0.008, [1.45, 0, 0]);
-  if (o.head === 'skullcap') k.cyl(0.092, 0.099, 0.06, '#f0ece2', 0, 1.715, 0.014, 14);
-  if (o.head === 'police') k.cyl(0.13, 0.1, 0.06, '#8a7350', 0, 1.735, 0.01, 16).box(0.15, 0.008, 0.07, '#1c1a18', 0, 1.7, -0.11, [0, 0, 0]);
-  if (o.head === 'helmet') k.ball(1, o.accent, 0, 1.63, 0.012, [0.135, 0.145, 0.15], 14).box(0.2, 0.09, 0.02, '#20262c', 0, 1.625, -0.135);
-  if (o.head === 'monkey') k.ball(1, o.accent, 0, 1.632, 0.03, [0.112, 0.135, 0.118], 12).cyl(0.085, 0.11, 0.12, o.accent, 0, 1.475, 0.008, 12).ball(0.022, o.accent, 0, 1.775, 0.02);
-  if (o.head === 'gamcha') k.ball(1, '#c84a34', 0, 1.655, 0.014, [0.112, 0.1, 0.122], 12).ring(0.106, 0.022, '#e8dcc4', 0, 1.672, 0.01, [1.45, 0, 0]);
-  if (o.woman) {
-    k.ball(0.007, '#b3202a', 0, 1.662, -0.103);
-    if (o.head === 'pallu') k.ball(1, o.low, 0, 1.645, 0.03, [0.112, 0.118, 0.12], 12).cyl(0.1, 0.15, 0.22, o.low, 0, 1.46, 0.035, 12);
-    else k.ball(0.048, o.hair, 0, 1.6, 0.125).cyl(0.022, 0.012, 0.36, o.hair, 0, 1.4, 0.125, 6);
+  addHead(k, o);
+  addTorso(k, o);
+  addLimbs(k, o);
+  const g = k.geometry();
+  const c = g.attributes.color as THREE.BufferAttribute;
+  const n = g.attributes.normal as THREE.BufferAttribute;
+  for (let i = 0; i < c.count; i++) {
+    const shade = 0.87 + 0.13 * Math.max(-1, Math.min(1, n.getY(i)));
+    c.setXYZ(i, Math.min(1, c.getX(i) * shade), Math.min(1, c.getY(i) * shade), Math.min(1, c.getZ(i) * shade));
   }
-  const wide = o.over === 'jacket' ? 1.12 : full || o.over === 'vest' ? 1.05 : 1;
-  k.on(1).cyl(0.162, 0.142, 0.42, o.over === 'vest' ? o.accent : chest, 0, 1.17, 0, 14).last((g) => g.scale(wide, 1, 0.68 * wide)).ball(1, chest, 0, 1.375, 0, [0.188 * wide, 0.082, 0.112 * wide], 12);
-  if (o.wear === 'uniform') k.box(0.3, 0.035, 0.225, '#2b1d14', 0, 0.985, 0).box(0.05, 0.03, 0.01, '#c9a24a', 0, 0.985, -0.115).box(0.05, 0.05, 0.01, o.top, -0.08, 1.28, -0.113);
-  if (['shirt', 'uniform', 'coat'].includes(o.wear)) k.box(0.012, 0.34, 0.012, '#efe9db', 0, 1.2, -0.112 * wide).box(0.1, 0.03, 0.05, o.top, 0, 0, 0, [0.4, 0, 0], [0, 1.44, -0.055]);
-  if (o.over === 'shawl') k.lathe([[0.27, 0], [0.262, 0.14], [0.235, 0.32], [0.17, 0.46], [0.075, 0.53]], o.accent, 0, 0.93, 0, 14).last((g) => g.scale(1, 1, 0.76)).box(0.16, 0.42, 0.02, o.accent, 0, 0, 0, [0, 0, 0.12], [0.07, 1.12, -0.2]);
-  if (o.over === 'apron') k.box(0.27, 0.5, 0.02, '#e9e2d2', 0, 1.1, -0.115).box(0.3, 0.02, 0.24, '#b9b09c', 0, 1.02, 0);
-  if (o.neck === 'muffler') k.ring(0.075, 0.032, o.accent, 0, 1.455, 0, [1.57, 0, 0]).box(0.07, 0.3, 0.02, o.accent, 0.06, 1.28, -0.125);
-  if (o.neck === 'gamcha') k.ring(0.085, 0.024, '#d9553a', 0, 1.44, 0.005, [1.57, 0, 0]).box(0.07, 0.36, 0.016, '#d9553a', -0.09, 1.24, -0.12).box(0.07, 0.36, 0.016, '#e8dcc4', 0.09, 1.24, -0.12);
-  if (o.neck === 'mala') k.ring(0.1, 0.009, '#d98a1f', 0, 1.36, -0.05, [0.5, 0, 0]);
-  if (o.neck === 'stethoscope') k.ring(0.085, 0.008, '#26282c', 0, 1.43, 0, [1.57, 0, 0]).box(0.01, 0.22, 0.01, '#26282c', 0.06, 1.3, -0.12).cyl(0.02, 0.02, 0.012, '#c9ccd0', 0.06, 1.18, -0.125, 10);
-  if (o.neck === 'tie') k.box(0.036, 0.24, 0.012, o.accent, 0, 1.29, -0.122);
-  k.on(0).ball(1, trousers ? o.low : o.wear === 'saree' ? o.low : o.low, 0, 0.9, 0, [0.15, 0.11, 0.112], 12);
-  if (o.wear === 'saree') {
-    skirt(k, 0.99, 0.05, 0.166, 0.2, o.low);
-    skirt(k, 0.13, 0.045, 0.2, 0.206, o.accent);
-    if (o.over !== 'shawl') k.on(1).box(0.15, 0.56, 0.022, o.low, 0, 0, 0, [0, 0, 0.52], [0.02, 1.2, -0.118]).ball(1, o.low, -0.12, 1.405, 0, [0.09, 0.04, 0.12]);
-    k.on(1).box(0.17, 0.8, 0.02, o.low, -0.1, 1.02, 0.122).box(0.17, 0.05, 0.024, o.accent, -0.1, 0.64, 0.122);
-  } else if (o.wear === 'lungi' || o.wear === 'dhoti') {
-    skirt(k, 0.99, o.wear === 'lungi' ? 0.14 : 0.3, 0.167, 0.186, o.low);
-    if (o.wear === 'lungi') for (const y of [0.3, 0.5, 0.7]) skirt(k, y + 0.02, y, 0.19 - y * 0.02, 0.1905 - y * 0.02, '#e8e0cc');
-  }
-  if (['kurta', 'salwar', 'coat'].includes(o.wear)) skirt(k, 1.02, o.wear === 'coat' ? 0.45 : 0.5, 0.166, 0.196, o.wear === 'coat' ? '#f2f1ec' : o.top);
-  if (o.wear === 'salwar') k.on(1).ring(0.13, 0.022, o.accent, 0, 1.39, -0.045, [0.75, 0, 0]).box(0.09, 0.5, 0.016, o.accent, -0.1, 1.18, 0.12).box(0.09, 0.5, 0.016, o.accent, 0.1, 1.18, 0.12);
-  const long = full || o.wear === 'coat' || o.wear === 'kurta';
-  const sleeve = full ? o.accent : o.wear === 'coat' ? '#f2f1ec' : o.top;
-  for (const [x, arm, leg] of [[-0.19, 3, 7], [0.19, 5, 9]]) {
-    k.on(arm).ball(0.056 * wide, sleeve, x, 1.375, 0).cyl(0.05 * wide, 0.043 * wide, 0.27, sleeve, x, 1.25, 0);
-    k.on(arm + 1).ball(0.041 * wide, long ? sleeve : o.skin, x, 1.12, 0).cyl(0.039 * (long ? wide : 1), 0.03 * (long ? wide * 1.08 : 1), 0.24, long ? sleeve : o.skin, x, 0.995, 0).ball(1, o.skin, x, 0.838, -0.004, [0.027, 0.05, 0.02]).box(0.014, 0.04, 0.016, o.skin, x - Math.sign(x) * 0.024, 0.856, -0.012);
-    if (o.woman) for (let i = 0; i < 3; i++) k.ring(0.034, 0.005, i === 1 ? '#c22f3a' : '#d9a92f', x, 0.9 + i * 0.013, 0, [1.57, 0, 0]);
-    const lx = Math.sign(x) * 0.09;
-    const bare = o.wear === 'saree' || o.wear === 'lungi' || o.wear === 'dhoti';
-    k.on(leg).cyl(0.078, 0.063, 0.43, bare ? o.skin : o.low, lx, 0.65, 0);
-    k.on(leg + 1).ball(0.062, bare ? o.skin : o.low, lx, 0.44, 0).cyl(bare ? 0.05 : 0.061, bare ? 0.035 : 0.055, 0.36, bare ? o.skin : o.low, lx, 0.25, 0);
-    k.ball(1, bare ? o.skin : '#2a211b', lx, 0.045, -0.045, [0.043, 0.042, 0.11]).box(0.085, 0.02, 0.23, '#3a2a1e', lx, 0.011, -0.045);
-  }
-  return k.geometry();
+  return g;
 }
 
 export type Act = 'wave' | 'give' | 'reach' | 'carry' | 'eat' | 'drink' | 'pray' | 'write' | 'count' | 'point' | 'talk' | 'sweep' | 'ring' | 'stir' | 'hammer' | 'sleep';
@@ -199,7 +477,7 @@ export class Human {
     if (this.doing && (this.doing.left -= dt) < 0) this.doing = null;
     const go = !this.driving && this.at === 'stand' && speed > 0.05 ? Math.min(0.95, 0.2 + speed * 0.13) : 0;
     const [s, c] = [Math.sin(this.phase) * go, Math.cos(this.phase) * go];
-    const rest: Arms = this.driving ? [0.8, 0.1, 0.55, 0.8, -0.1, 0.55, 0, 0] : this.at === 'sit' ? [0.35, 0.12, 0.95, 0.35, -0.12, 0.95, 0, 0] : this.at === 'floor' || this.at === 'squat' ? [0.6, 0.05, 0.7, 0.6, -0.05, 0.7, 0, this.at === 'squat' ? -0.35 : 0] : [-s * 0.75, -0.06, 0.16 + go * 0.4, s * 0.75, 0.06, 0.16 + go * 0.4, 0, -go * 0.08];
+    const rest: Arms = this.driving ? [0.8, 0.1, 0.55, 0.8, -0.1, 0.55, 0, 0] : this.at === 'sit' ? [0.35, 0.12, 0.95, 0.35, -0.12, 0.95, 0, 0] : this.at === 'floor' || this.at === 'squat' ? [0.6, 0.05, 0.7, 0.6, -0.05, 0.7, 0, this.at === 'squat' ? -0.35 : 0] : [-s * 0.75, -0.12, 0.16 + go * 0.4, s * 0.75, 0.12, 0.16 + go * 0.4, 0, -go * 0.08];
     const want = this.doing ? ACTS[this.doing.kind](this.phase * 0.7) : rest;
     const k = dt ? 1 - Math.exp(-(this.doing ? 13 : 11) * dt) : 1;
     this.now = this.now.map((v, i) => v + (want[i] - v) * k) as Arms;
@@ -209,8 +487,9 @@ export class Human {
     fL.rotation.x = n[2];
     aR.rotation.set(n[3], 0, n[4]);
     fR.rotation.x = n[5];
-    head.rotation.set(n[6], -this.glance, 0);
-    chest.rotation.x = n[7] + (go ? 0 : Math.sin(this.phase) * 0.008);
+    head.rotation.set(n[6] + (go || this.doing || this.driving || this.at !== 'stand' ? 0 : Math.sin(this.phase * 0.7) * 0.015), -this.glance, 0);
+    chest.rotation.x = n[7] + (go ? 0 : Math.sin(this.phase) * 0.01);
+    chest.rotation.y = !this.doing && go ? -s * 0.08 : 0;
     const sit = this.driving || this.at === 'sit';
     const [thigh, shin, out] = sit ? [1.36, -1.36, 0.06] : this.at === 'floor' ? [1.42, -2.25, 0.72] : this.at === 'squat' ? [2.05, -2.35, 0.22] : this.at === 'kneel' ? [0.12, -1.7, 0.03] : [0, 0, 0];
     lL.rotation.set(thigh + s, 0, -out);
