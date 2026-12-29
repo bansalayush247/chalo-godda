@@ -1,4 +1,4 @@
-export interface Building { index: number; kind: string; h: number; levels: number; front: number; seed: number; y: number; place: number; pts: number[]; cx: number; cz: number; hollow: boolean }
+export interface Building { index: number; kind: string; h: number; levels: number; front: number; seed: number; y: number; place: number; pts: number[]; cx: number; cz: number; hollow: boolean; /** A landmark model stands here instead. */ gone?: boolean }
 export interface Road { id: number; cls: string; w: number; name: string; ref: string; a: number; b: number; len: number; main: boolean; bridge: boolean; pts: number[] }
 export interface Place { id: number; name: string; nameHi: string; cat: string; x: number; z: number; dx: number; dz: number; face: number; building: number; rank: number }
 export interface Near { road: Road; seg: number; dist: number; x: number; z: number; dx: number; dz: number }
@@ -39,6 +39,21 @@ export function inRing(x: number, z: number, p: number[]): boolean {
   for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2)
     if (p[i + 1] > z !== p[j + 1] > z && x < ((p[j] - p[i]) * (z - p[i + 1])) / (p[j + 1] - p[i + 1]) + p[i]) inside = !inside;
   return inside;
+}
+
+/** Distance along a ray to the first line of an outline it crosses, or Infinity. */
+export function crossing(p: number[], ox: number, oz: number, dx: number, dz: number): number {
+  let far = Infinity;
+  for (let a = 0; a < p.length; a += 2) {
+    const c = (a + 2) % p.length;
+    const [ex, ez] = [p[c] - p[a], p[c + 1] - p[a + 1]];
+    const D = dx * ez - dz * ex;
+    if (Math.abs(D) < 1e-9) continue;
+    const t = ((p[a] - ox) * ez - (p[a + 1] - oz) * ex) / D;
+    const u = ((p[a] - ox) * dz - (p[a + 1] - oz) * dx) / D;
+    if (t > 0 && u >= -1e-6 && u <= 1 + 1e-6) far = Math.min(far, t);
+  }
+  return far;
 }
 
 function shove(at: Spot, p: number[], cx: number, cz: number, r: number): void {
@@ -121,6 +136,7 @@ export class World {
 
   /** Takes a building's footprint out of the world, so nothing bumps into it. */
   remove(b: Building): void {
+    b.gone = true;
     this.homes.forEach((l) => { const i = l.indexOf(b); if (i >= 0) l.splice(i, 1); });
   }
 
@@ -130,9 +146,12 @@ export class World {
     return () => undo.forEach((u) => u());
   }
 
-  /** Adds a raised surface and returns the function that takes it away again. */
+  /** Adds a raised surface and returns the function that takes it away again. Vehicles stay off one that is a step up and pass under a higher one, unless solid says otherwise. */
   raise(d: Deck): () => void {
     const [xs, zs] = [d.pts.filter((_, i) => !(i % 2)), d.pts.filter((_, i) => i % 2)];
+    const mid = (a: number[]): number => a.reduce((p, q) => p + q, 0) / a.length;
+    const top = Math.max(...[...xs, mid(xs)].map((x, i) => { const z = [...zs, mid(zs)][i]; return d.y(x, z) - this.ground(x, z); }));
+    d.solid ??= !d.road && top > 0.3 && top < 2.2;
     return this.spread(this.decks, d, Math.min(...xs) - 1, Math.min(...zs) - 1, Math.max(...xs) + 1, Math.max(...zs) + 1);
   }
 
@@ -194,14 +213,15 @@ export class World {
     return y;
   }
 
-  /** Pushes a circle out of everything solid. Walkers give their height and may enter opened buildings. */
+  /** Pushes a circle out of everything solid. Walkers give their height and may enter opened buildings; without a height it is something on wheels, which rolls over what is lower than 0.3 m. */
   push(x: number, z: number, r: number, y?: number): Spot {
     const at: Spot = { x, z, hit: false };
     const k = key(x, z);
+    const [low, tall] = y === undefined ? [this.road(x, z) + 0.2, 1.2] : [y, 1.7];
     for (let pass = 0; pass < 3; pass++) {
       for (const b of this.homes.get(k) ?? []) if (y === undefined || !b.hollow) shove(at, b.pts, b.cx, b.cz, r);
       for (const w of this.walls.get(k) ?? []) {
-        if (y === undefined ? w.y0 !== undefined : y > (w.y1 ?? 1e9) - 0.1 || y + 1.7 < (w.y0 ?? -1e9)) continue;
+        if ((y !== undefined || w.y0 !== undefined) && (low > (w.y1 ?? 1e9) - 0.1 || low + tall < (w.y0 ?? -1e9))) continue;
         const [ex, ez] = [w.x1 - w.x0, w.z1 - w.z0];
         const t = Math.max(0, Math.min(1, ((at.x - w.x0) * ex + (at.z - w.z0) * ez) / (ex * ex + ez * ez || 1)));
         const [px, pz] = [w.x0 + ex * t, w.z0 + ez * t];

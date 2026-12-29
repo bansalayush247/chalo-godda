@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { Buffer, canvas, scrap, texture } from './city';
-import { CLIP, glow, Human, Kit, paint, type Act, type Look, type Pose } from './models';
+import { CLIP, gleam, Human, Kit, solid, type Act, type Look, type Pose } from './models';
 import type { Play, Use } from './play';
-import { rng, type Building, type Place, type Wall } from './world';
+import { crossing, inRing, rng, type Building, type Place, type Wall } from './world';
 
 export type Floor = 'cement' | 'tiles' | 'mosaic' | 'marble' | 'red' | 'mud' | 'wood' | 'carpet';
 
@@ -29,6 +29,8 @@ export interface Kind {
   door?: 'wide' | 'single' | 'double';
   /** Largest useful size in metres. */
   w?: number; d?: number;
+  /** Real places whose own name asks for one of the fitters. */
+  names?: [RegExp, number][];
 }
 export interface PersonSpec { x: number; z: number; /** 0 faces the back wall, Math.PI faces the door. */ turn?: number; look?: Partial<Look>; seed?: number; pose?: Pose; seatY?: number; act?: Act; y?: number }
 
@@ -68,9 +70,10 @@ function lining(): THREE.MeshLambertMaterial {
 }
 /** The sky as seen through room windows; follows the time of day. */
 export const daylight = new THREE.MeshBasicMaterial({ color: '#ffffff', clippingPlanes: CLIP });
+const ink = new THREE.MeshBasicMaterial({ color: '#1b1b1d', clippingPlanes: CLIP });
 
-/** The largest rectangle that fits behind a building's front edge. */
-function fit(b: Building, maxW: number, maxD: number): { x: number; z: number; face: number; w: number; d: number } | null {
+/** The largest rectangle that fits behind a building's front edge without cutting into a neighbour. */
+function fit(b: Building, maxW: number, maxD: number, near: Building[]): { x: number; z: number; face: number; w: number; d: number } | null {
   const [p, n] = [b.pts, b.pts.length];
   const [i, j] = [b.front * 2, (b.front * 2 + 2) % n];
   const L = Math.hypot(p[j] - p[i], p[j + 1] - p[i + 1]);
@@ -80,17 +83,8 @@ function fit(b: Building, maxW: number, maxD: number): { x: number; z: number; f
   const N = Math.max(3, Math.floor(L / 0.3));
   const deep = Array.from({ length: N }, (_, k) => {
     const [ox, oz] = [p[i] + ux * ((k + 0.5) / N) * L + ix * 0.02, p[i + 1] + uz * ((k + 0.5) / N) * L + iz * 0.02];
-    let far = maxD + 0.4;
-    for (let a = 0; a < n; a += 2) {
-      const c = (a + 2) % n;
-      const [ex, ez] = [p[c] - p[a], p[c + 1] - p[a + 1]];
-      const D = ix * ez - iz * ex;
-      if (Math.abs(D) < 1e-9) continue;
-      const t = ((p[a] - ox) * ez - (p[a + 1] - oz) * ex) / D;
-      const u = ((p[a] - ox) * iz - (p[a + 1] - oz) * ix) / D;
-      if (t > 0 && u >= -1e-6 && u <= 1 + 1e-6) far = Math.min(far, t);
-    }
-    return far;
+    if (near.some((o) => inRing(ox, oz, o.pts))) return 0;
+    return Math.min(maxD + 0.4, crossing(p, ox, oz, ix, iz), ...near.map((o) => crossing(o.pts, ox, oz, ix, iz)));
   });
   let [best, from, to, depth] = [0, 0, 0, 0];
   for (let a = 0; a < N; a++) {
@@ -124,6 +118,7 @@ export class Room {
   outside: THREE.Object3D[] = [];
   private sky = new Kit();
   private ticks: ((dt: number) => void)[] = [];
+  private jobs: (() => void)[] = [];
   private undo: (() => void)[] = [];
   private style = { wall: '#dcd2ba', dado: '', ceiling: '#ece7da', floor: 'cement' as Floor, tint: '#ffffff', trim: '#5b4632' };
   private leaves: [THREE.Object3D, number][] = [];
@@ -158,7 +153,7 @@ export class Room {
     also.forEach((f) => f(this));
     this.line();
     if (!this.lamps.length) this.lamp(0, plan.h - 0.35, -d / 2);
-    for (const [k, m] of [[this.kit, paint], [this.glow, glow], [this.sky, daylight]] as [Kit, THREE.Material][]) if (k.size) this.group.add(k.mesh(m));
+    for (const [k, m] of [[this.kit, solid], [this.glow, gleam], [this.sky, daylight]] as [Kit, THREE.Material][]) if (k.size) this.group.add(k.mesh(m));
   }
 
   /** Colours of the shell: dado is the darker band many Indian rooms have up to waist height. */
@@ -216,13 +211,17 @@ export class Room {
   tick(fn: (dt: number) => void): void {
     this.ticks.push(fn);
   }
+  /** Runs later, one job a frame, once the player is near: for people and other costly things nobody sees at once. */
+  soon(fn: () => void): void {
+    this.jobs.push(fn);
+  }
   /** Runs when the room closes. */
   onClose(fn: () => void): void {
     this.undo.push(fn);
   }
   /** A tube light on a wall or ceiling, along x unless turned. */
   tube(x: number, y: number, z: number, turn = 0, power = 9): void {
-    this.kit.box(1.24, 0.05, 0.06, '#e6e3da', 0, 0.035, 0, [0, turn, 0], [x, y, z]);
+    this.glow.box(1.24, 0.05, 0.06, '#bdbab0', 0, 0.035, 0, [0, turn, 0], [x, y, z]);
     this.glow.cyl(0.018, 0.018, 1.16, '#fbfdff', 0, 0, 0, 6, [0, turn, Math.PI / 2], [x, y, z]);
     this.lamp(x, y - 0.1, z, power);
   }
@@ -230,9 +229,21 @@ export class Room {
   fan(x: number, z: number, speed = 1.6, color = '#7a5a3a'): void {
     const k = new Kit().cyl(0.012, 0.012, 0.35, '#c9c5ba', 0, 0.2, 0, 6).cyl(0.1, 0.13, 0.12, color, 0, 0, 0, 12);
     for (let i = 0; i < 3; i++) k.box(0.13, 0.012, 0.58, color, 0, 0, -0.4, [0.12, (i * Math.PI * 2) / 3, 0]);
-    const m = this.add(k.mesh());
+    const m = this.add(k.whole());
     m.position.set(x, this.plan.h - 0.42, z);
     if (speed) this.tick((dt) => { m.rotation.y += dt * speed; });
+  }
+  /** Two hands on the face of a clock; they show the time of the game. */
+  hands(x: number, y: number, z: number, turn: number, size: number): void {
+    const both = [[0.55, 0.016], [0.86, 0.01]].map(([k, t]) => {
+      const m = this.add(new THREE.Mesh(new THREE.BoxGeometry(t, size * k, 0.004).translate(0, size * k * 0.42, 0), ink));
+      m.position.set(x, y, z);
+      m.rotation.y = turn;
+      return m;
+    });
+    const set = (): void => both.forEach((m, i) => { m.rotation.z = -(i ? this.play.hour % 1 : this.play.hour / 12) * Math.PI * 2; });
+    set();
+    this.tick(set);
   }
   /** A window showing the sky, with frame and bars. at runs along the wall: z for left and right, x for back. */
   window(side: 'left' | 'right' | 'back' | 'front', at: number, y = 1.55, w = 1.1, h = 1.1, bars = 5, color = '#6d5138'): void {
@@ -288,7 +299,7 @@ export class Room {
       const k = new Kit().box(wide - 0.03, doorH - 0.05, 0.045, trim, (-s * wide) / 2, doorH / 2, 0);
       for (const [py, ph] of [[doorH * 0.27, doorH * 0.36], [doorH * 0.72, doorH * 0.36]]) k.box(wide * 0.62, ph, 0.06, '#8a6a48', (-s * wide) / 2, py, 0);
       k.ball(0.03, '#c9a24a', -s * (wide - 0.12), doorH * 0.48, -0.05).ball(0.03, '#c9a24a', -s * (wide - 0.12), doorH * 0.48, 0.05);
-      const leaf = this.add(k.mesh());
+      const leaf = this.add(k.whole());
       leaf.position.set(door + (s * doorW) / 2, 0, 0.02);
       this.leaves.push([leaf, s]);
     }
@@ -330,6 +341,7 @@ export class Room {
       for (const [leaf, s] of this.leaves) leaf.rotation.y = -s * this.swing * 1.75;
     }
     if (gap > 24) return;
+    this.jobs.shift()?.();
     for (const h of this.people) h.update(dt);
     for (const t of this.ticks) t(dt);
   }
@@ -389,13 +401,14 @@ export class Rooms {
       const by = new Map<string, Building[]>();
       for (const o of this.play.world.buildings) { const t = this.typeOf(o); if (t) (by.get(t) ?? by.set(t, []).get(t) as Building[]).push(o); }
       by.forEach((all, t) => {
-        const n = (this.kinds.get(t) as Kind).make.length;
+        const { make, names } = this.kinds.get(t) as Kind;
+        const n = make.length;
         const total = Array.from({ length: n }, () => 0);
         const done: [Building, number][] = [];
         for (const o of all.sort((p, q) => Number(q.place >= 0) - Number(p.place >= 0) || p.index - q.index)) {
           const cost = total.map((c, v) => c * 0.02 + ((v + o.seed) % n) * 0.001);
           for (const [p, v] of done) cost[v] += 40 / (40 + Math.hypot(p.cx - o.cx, p.cz - o.cz)) ** 1.5;
-          const v = cost.indexOf(Math.min(...cost));
+          const v = names?.find(([like]) => o.place >= 0 && like.test(this.play.world.raw.places[o.place].name))?.[1] ?? cost.indexOf(Math.min(...cost));
           total[v]++;
           done.push([o, v]);
           this.variants.set(o.index, v);
@@ -406,6 +419,7 @@ export class Rooms {
   }
   /** Where the room of a building would be, or null when it has none. Landmark models use this for their door. */
   plan(b: Building): Plan | null {
+    if (b.gone) return null;
     const had = this.plans.get(b.index);
     if (had !== undefined) return had;
     const type = this.typeOf(b);
@@ -414,13 +428,13 @@ export class Rooms {
     let plan: Plan | null = null;
     if (type && kind) {
       const site = this.site.get(b.index);
-      const box = site ?? fit(b, kind.w ?? 12, kind.d ?? 14);
+      const box = site ?? fit(b, kind.w ?? 12, kind.d ?? 14, world.around(b.cx, b.cz, Math.max(...b.pts.map((v, i) => Math.abs(v - (i % 2 ? b.cz : b.cx))))).filter((o) => o !== b));
       if (box) {
         const ry = Math.PI - box.face;
         const [s, c] = [Math.sin(ry), Math.cos(ry)];
         let y = -1e9;
         for (let i = 0; i <= 6; i++) for (let j = 0; j <= 6; j++) { const [lx, lz] = [(i / 6 - 0.5) * box.w, (-j / 6) * box.d]; y = Math.max(y, world.ground(box.x + lx * c + lz * s, box.z - lx * s + lz * c)); }
-        const h = site?.h ?? Math.min(b.levels > 1 ? 2.95 : 3.6, Math.max(2.5, b.h - 0.3));
+        const h = site?.h ?? Math.min(b.levels > 1 ? 2.95 : 3.6, Math.max(2.5, (site ? b.h : b.y + b.h - y) - 0.3));
         const doorW = site?.doorW ?? Math.min(box.w - 0.4, kind.door === 'wide' ? 3.8 : kind.door === 'double' ? 1.8 : 1.15);
         plan = { b, place: b.place >= 0 ? world.raw.places[b.place] : null, type, seed: b.seed, w: box.w, d: box.d, h, door: 0, doorW, doorH: site?.doorH ?? Math.min(h - 0.15, kind.door === 'wide' ? 2.5 : 2.2), x: box.x, z: box.z, y: site?.y ?? y + 0.1, ry };
       }
@@ -487,8 +501,17 @@ export class Rooms {
     }
     this.live.forEach((room) => room.update(dt, this.gap(room.plan.b)));
   }
-  /** Cuts away everything between the camera and the room the player is in. */
+  /** Cuts away everything between the camera and the room the player is in, other rooms included. */
   clip(eye: THREE.Vector3): void {
+    this.planes(eye);
+    const mid = new THREE.Vector3();
+    this.live.forEach((o) => {
+      const [x, z] = o.world(0, -o.plan.d / 2);
+      mid.set(x, o.plan.y + 1, z);
+      o.group.visible = o === this.play.me.room || CLIP.every((p) => p.distanceToPoint(mid) >= 0);
+    });
+  }
+  private planes(eye: THREE.Vector3): void {
     const { me } = this.play;
     const room = me.room;
     for (const p of CLIP) p.constant = 1e6;

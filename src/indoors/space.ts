@@ -278,6 +278,7 @@ export class Space {
     const at = this.free(w, h, top, sides, goal);
     if (!at) return false;
     this.stick(name, at.side, at.at, top, w, frame);
+    if (name === 'clock') { const [x, z] = this.wall(at.side, at.at, 0.028); this.f.hands(x, top, z, TURN[at.side], w * 0.36); }
     return true;
   }
   /** Puts a print on a wall without asking for space. */

@@ -82,6 +82,7 @@ export function chowkTower(t: Town): void {
   k.tube([[0.9, 8.4, 0.95], [1.25, 8.35, 1.2], [1.5, 8.2, 1.3]], 0.02, '#4a4d50', 4).box(0.12, 0.1, 0.22, '#d8dadb', 1.5, 8.15, 1.34).tube([[-0.95, 7.7, 0.9], [-1.3, 7.72, 1.05]], 0.02, '#4a4d50', 4).cyl(0.1, 0.05, 0.14, '#d8dadb', -1.34, 7.7, 1.08, 10);
   root.add(plain(k), t.dark(lit));
   play.scene.add(root);
+  city.roofs.add(root);
   city.tower = root;
   const lamps = pools(play.world, t, [[at.x + 2.6, at.z + 2.6, 6.5, '#ffd9a0'], [at.x - 2.8, at.z - 2.4, 6.5, '#d9ffe3']]);
   play.scene.add(lamps);

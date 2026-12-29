@@ -115,6 +115,48 @@ export class Buffer {
   }
 }
 
+/** Every street that is drawn, by place, so that feet and wheels rest on the surface one sees. */
+export class Paving {
+  private sheets: { p: ArrayLike<number>; i: ArrayLike<number> }[] = [];
+  private cells = new Map<number, number[]>();
+  private key(x: number, z: number): number {
+    return (Math.floor(x / 8) + 4096) * 8192 + Math.floor(z / 8) + 4096;
+  }
+  add(m: THREE.Mesh): THREE.Mesh {
+    const [p, i] = [m.geometry.attributes.position.array, (m.geometry.index as THREE.BufferAttribute).array];
+    this.sheets.push({ p, i });
+    for (let t = 0; t < i.length; t += 3) {
+      const [a, b, c] = [i[t] * 3, i[t + 1] * 3, i[t + 2] * 3];
+      const [x1, z1] = [Math.max(p[a], p[b], p[c]), Math.max(p[a + 2], p[b + 2], p[c + 2])];
+      for (let x = Math.floor(Math.min(p[a], p[b], p[c]) / 8) * 8; x <= x1; x += 8)
+        for (let z = Math.floor(Math.min(p[a + 2], p[b + 2], p[c + 2]) / 8) * 8; z <= z1; z += 8) {
+          const k = this.key(x, z);
+          const l = this.cells.get(k);
+          if (l) l.push(this.sheets.length - 1, t);
+          else this.cells.set(k, [this.sheets.length - 1, t]);
+        }
+    }
+    return m;
+  }
+  /** The height seen underfoot: a street drawn just above y, or y itself. */
+  top(x: number, z: number, y: number): number {
+    const l = this.cells.get(this.key(x, z));
+    let best = y;
+    for (let n = 0; l && n < l.length; n += 2) {
+      const { p, i } = this.sheets[l[n]];
+      const [a, b, c] = [i[l[n + 1]] * 3, i[l[n + 1] + 1] * 3, i[l[n + 1] + 2] * 3];
+      const d = (p[b + 2] - p[c + 2]) * (p[a] - p[c]) + (p[c] - p[b]) * (p[a + 2] - p[c + 2]);
+      if (!d) continue;
+      const u = ((p[b + 2] - p[c + 2]) * (x - p[c]) + (p[c] - p[b]) * (z - p[c + 2])) / d;
+      const v = ((p[c + 2] - p[a + 2]) * (x - p[c]) + (p[a] - p[c]) * (z - p[c + 2])) / d;
+      if (u < -0.001 || v < -0.001 || u + v > 1.001) continue;
+      const h = u * p[a + 1] + v * p[b + 1] + (1 - u - v) * p[c + 1];
+      if (h > best && h < y + 0.9) best = h;
+    }
+    return best;
+  }
+}
+
 const chunk = (map: Map<string, Buffer>, x: number, z: number, size: number): Buffer => {
   const k = `${Math.floor(x / size)},${Math.floor(z / size)}`;
   let b = map.get(k);
@@ -264,7 +306,8 @@ function junction(w: World, b: Buffer, { x, z }: { x: number; z: number }, arms:
   });
 }
 
-function streets(w: World, scene: THREE.Scene, rails: THREE.Group): void {
+function streets(w: World, scene: THREE.Scene, rails: THREE.Group): Paving {
+  const paving = new Paving();
   const dash = (g: CanvasRenderingContext2D): void => { g.fillStyle = 'rgba(238,230,205,.85)'; g.fillRect(125, 0, 6, 120); g.fillStyle = 'rgba(176,150,112,.55)'; g.fillRect(0, 0, 14, 256); g.fillRect(242, 0, 14, 256); };
   const big = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, map: grain('#6d6a66', ['#4a4845', '#8d8982', '#5b5956'], 5000, dash) });
   const lane = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, map: grain('#b3a892', ['#8d8370', '#cfc5b0', '#9c8f78'], 5000, (g) => { g.fillStyle = 'rgba(70,60,48,.5)'; g.fillRect(0, 0, 256, 3); g.fillRect(0, 0, 8, 256); g.fillRect(248, 0, 8, 256); }) });
@@ -281,7 +324,7 @@ function streets(w: World, scene: THREE.Scene, rails: THREE.Group): void {
   const open = new Map([...meets].filter(([, arms]) => arms.length > 2).map(([n, arms]) => [n, reach(arms)]));
   const [bare, C] = [new THREE.MeshLambertMaterial({ vertexColors: true, map: grain('#6d6a66', ['#4a4845', '#8d8982', '#5b5956'], 5000) }), new Map<string, Buffer>()];
   open.forEach((far, n) => junction(w, chunk(C, w.raw.nodes[n].x, w.raw.nodes[n].z, 500), w.raw.nodes[n], meets.get(n) as Arm[], far));
-  C.forEach((b) => scene.add(b.mesh(bare, false)));
+  C.forEach((b) => scene.add(paving.add(b.mesh(bare, false))));
   for (const r of w.raw.roads) {
     const main = isMain(r);
     const pts = main ? cut(r.pts, Math.max(0, (open.get(r.a) ?? 0) - 0.5), Math.max(0, (open.get(r.b) ?? 0) - 0.5)) : r.pts;
@@ -297,8 +340,8 @@ function streets(w: World, scene: THREE.Scene, rails: THREE.Group): void {
       if (i) b.i.push(mid, mid + i + 1, mid + i);
     }
   });
-  A.forEach((b) => scene.add(b.mesh(big, false)));
-  B.forEach((b) => scene.add(b.mesh(lane, false)));
+  A.forEach((b) => scene.add(paving.add(b.mesh(big, false))));
+  B.forEach((b) => scene.add(paving.add(b.mesh(lane, false))));
   const rail = new Map<string, Buffer>();
   const [stone, steel] = [new THREE.Color('#8b8378'), new THREE.Color('#4d3b30')];
   for (const r of w.raw.rails) {
@@ -321,6 +364,7 @@ function streets(w: World, scene: THREE.Scene, rails: THREE.Group): void {
   }
   for (const r of w.raw.rivers) ribbon(w, wet, r.pts, r.w / 2 + 3, 0, white, 0, (i) => r.ys[Math.min(r.ys.length - 1, Math.round(i))]);
   scene.add(wet.mesh(pond, false));
+  return paving;
 }
 
 /** An opening in the front wall: from a to b metres along it, up to height top. */
@@ -490,7 +534,7 @@ function trees(w: World, scene: THREE.Scene, out: Streamed[]): void {
     const mesh = new THREE.InstancedMesh(shapes[s], paint, ids.length);
     ids.forEach((i, n) => {
       const h = w.trees[i + 2];
-      m.compose(new THREE.Vector3(w.trees[i], w.ground(w.trees[i], w.trees[i + 1]) - 0.1, w.trees[i + 1]), q.setFromAxisAngle(up, i * 1.7), new THREE.Vector3(h, h, h));
+      m.compose(new THREE.Vector3(w.trees[i], w.ground(w.trees[i], w.trees[i + 1]) - 0.1, w.trees[i + 1]), q.setFromAxisAngle(up, w.trees[i] * 1.7), new THREE.Vector3(h, h, h));
       mesh.setMatrixAt(n, m);
     });
     mesh.castShadow = true;
@@ -602,8 +646,45 @@ export function scrap(o: THREE.Object3D): void {
   });
 }
 
+/** How low the porches and canopies of hand-made models hang, per half metre, so that the camera can stay below them. */
+class Roofs {
+  private low = new Map<number, number>();
+  constructor(private w: World) {}
+  private key(x: number, z: number): number {
+    return (Math.floor(x * 2) + 32768) * 65536 + Math.floor(z * 2) + 32768;
+  }
+  over(x: number, z: number): number {
+    return this.low.get(this.key(x, z)) ?? Infinity;
+  }
+  /** Takes in every fairly flat face 2.2 to 7 m above the ground that sticks out of a building's outline. */
+  add(o: THREE.Object3D): void {
+    const { w } = this;
+    const [a, b, c] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+    o.updateWorldMatrix(true, true);
+    o.traverse((m) => {
+      if (!(m instanceof THREE.Mesh) || m instanceof THREE.InstancedMesh) return;
+      const { index, attributes } = m.geometry as THREE.BufferGeometry;
+      const p = attributes.position as THREE.BufferAttribute;
+      for (let i = 0; i < (index ?? p).count; i += 3) {
+        [a, b, c].forEach((v, k) => v.fromBufferAttribute(p, index ? index.getX(i + k) : i + k).applyMatrix4(m.matrixWorld));
+        const [ux, uz, vx, vz, uy, vy] = [b.x - a.x, b.z - a.z, c.x - a.x, c.z - a.z, b.y - a.y, c.y - a.y];
+        const area = ux * vz - uz * vx;
+        if (Math.abs(area) < 0.1 || Math.hypot(uy * vz - vy * uz, vy * ux - uy * vx) > Math.abs(area)) continue;
+        for (let x = (Math.floor(Math.min(a.x, b.x, c.x) * 2) + 0.5) / 2; x < Math.max(a.x, b.x, c.x); x += 0.5) for (let z = (Math.floor(Math.min(a.z, b.z, c.z) * 2) + 0.5) / 2; z < Math.max(a.z, b.z, c.z); z += 0.5) {
+          const [s, t] = [((x - a.x) * vz - (z - a.z) * vx) / area, ((z - a.z) * ux - (x - a.x) * uz) / area];
+          if (s < 0 || t < 0 || s + t > 1) continue;
+          const y = a.y + uy * s + vy * t;
+          const up = y - w.ground(x, z);
+          if (up > 2.2 && up < 7 && y < this.over(x, z) && !w.buildingAt(x, z)) this.low.set(this.key(x, z), y);
+        }
+      }
+    });
+  }
+}
+
 export interface City {
-  homes: Homes; walls: THREE.MeshLambertMaterial; signs: Signs; streamed: Streamed[];
+  homes: Homes; walls: THREE.MeshLambertMaterial; signs: Signs; streamed: Streamed[]; paving: Paving;
+  roofs: Roofs;
   /** Plain ballast and rails, for the railway to replace. */
   rails: THREE.Group;
   tower: THREE.Object3D;
@@ -619,7 +700,7 @@ export async function buildCity(w: World, scene: THREE.Scene, step: (f: number) 
   await terrain(w, scene);
   await step(0.3);
   const rails = new THREE.Group();
-  streets(w, scene, rails);
+  const paving = streets(w, scene, rails);
   await step(0.45);
   const [map, glow] = facades();
   const walls = new THREE.MeshLambertMaterial({ vertexColors: true, map, emissiveMap: glow, emissive: '#ffffff', emissiveIntensity: 0, clippingPlanes: CLIP });
@@ -641,9 +722,10 @@ export async function buildCity(w: World, scene: THREE.Scene, step: (f: number) 
   await step(1);
   const custom = new Map<number, THREE.Object3D>();
   const models = new THREE.Group();
+  const roofs = new Roofs(w);
   scene.add(models);
   const city: City = {
-    homes, walls, signs: new Signs(w, scene), streamed, rails, tower: t, custom,
+    homes, walls, signs: new Signs(w, scene), streamed, paving, roofs, rails, tower: t, custom,
     replace(index, model, far = 1400) {
       const b = w.buildings[index];
       homes.hide(index, true);
@@ -653,6 +735,7 @@ export async function buildCity(w: World, scene: THREE.Scene, step: (f: number) 
       custom.set(index, model);
       const holder = new THREE.Group().add(model);
       models.add(holder);
+      roofs.add(holder);
       streamed.push({ x: b.cx, z: b.cz, far, o: holder });
     },
   };

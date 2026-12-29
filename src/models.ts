@@ -1,106 +1,11 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { CLIP, Kit, paint, type V3 } from './kit';
 import { rng } from './world';
 
-/** Three planes that cut away whatever stands between the camera and an opened room. */
-export const CLIP = [0, 1, 2].map(() => new THREE.Plane(new THREE.Vector3(0, 1, 0), 1e6));
-export const paint = new THREE.MeshLambertMaterial({ vertexColors: true, clippingPlanes: CLIP });
-export const glow = new THREE.MeshBasicMaterial({ vertexColors: true, clippingPlanes: CLIP });
+export { CLIP, gleam, glow, Kit, paint, solid, type V3 } from './kit';
+
 const skin = new THREE.MeshLambertMaterial({ vertexColors: true });
 const crowd = new THREE.MeshLambertMaterial({ vertexColors: true, clippingPlanes: CLIP });
-export type V3 = [number, number, number];
-
-/** Collects coloured primitives and merges them into one mesh. */
-export class Kit {
-  private parts: THREE.BufferGeometry[] = [];
-  private bone = -1;
-  get size(): number {
-    return this.parts.length;
-  }
-  /** Adds any geometry. rot turns it about its own origin (YXZ order), at then moves it. */
-  add(g: THREE.BufferGeometry, color: string, x = 0, y = 0, z = 0, rot?: V3, at?: V3): this {
-    const c = new THREE.Color(color);
-    const n = g.attributes.position.count;
-    const col = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) col.set([c.r, c.g, c.b], i * 3);
-    g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-    if (!g.attributes.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(n * 2), 2));
-    if (!g.index) g.setIndex([...Array(n).keys()]);
-    if (this.bone >= 0) this.tie(g, () => [this.bone, 0, 0, 0, 1, 0, 0, 0]);
-    g.translate(x, y, z);
-    if (rot) g.applyMatrix4(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(...rot, 'YXZ')));
-    if (at) g.translate(...at);
-    this.parts.push(g);
-    return this;
-  }
-  box(w: number, h: number, d: number, color: string, x: number, y: number, z: number, rot?: V3, at?: V3): this {
-    return this.add(new THREE.BoxGeometry(w, h, d), color, x, y, z, rot, at);
-  }
-  cyl(top: number, bottom: number, h: number, color: string, x: number, y: number, z: number, seg = 10, rot?: V3, at?: V3): this {
-    return this.add(new THREE.CylinderGeometry(top, bottom, h, seg), color, x, y, z, rot, at);
-  }
-  ball(r: number, color: string, x: number, y: number, z: number, scale?: V3, seg = 8): this {
-    const g = new THREE.SphereGeometry(r, seg, Math.max(4, Math.round(seg * 0.75)));
-    if (scale) g.scale(...scale);
-    return this.add(g, color, x, y, z);
-  }
-  /** Spins a profile of [radius, height] points: domes, pots, bells, pillars. */
-  lathe(profile: [number, number][], color: string, x: number, y: number, z: number, seg = 14): this {
-    return this.add(new THREE.LatheGeometry(profile.map(([r, h]) => new THREE.Vector2(r, h)), seg), color, x, y, z);
-  }
-  /** Extrudes an outline of [x, y] points by depth, centred on z. */
-  prism(points: [number, number][], depth: number, color: string, x: number, y: number, z: number, rot?: V3, at?: V3): this {
-    const g = new THREE.ExtrudeGeometry(new THREE.Shape(points.map(([a, b]) => new THREE.Vector2(a, b))), { depth, bevelEnabled: false, curveSegments: 8 });
-    g.translate(0, 0, -depth / 2);
-    return this.add(g, color, x, y, z, rot, at);
-  }
-  /** A pipe or wire through points. */
-  tube(points: V3[], r: number, color: string, seg = 5): this {
-    return this.add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p))), Math.max(2, points.length * 3), r, seg), color);
-  }
-  ring(R: number, r: number, color: string, x: number, y: number, z: number, rot?: V3, arc = Math.PI * 2): this {
-    return this.add(new THREE.TorusGeometry(R, r, 6, 16, arc), color, 0, 0, 0, rot, [x, y, z]);
-  }
-  wheel(r: number, w: number, x: number, z: number): this {
-    this.add(new THREE.CylinderGeometry(r, r, w, 14), '#1b1b1c', 0, 0, 0, [0, 0, Math.PI / 2], [x, r, z]);
-    return this.add(new THREE.CylinderGeometry(r * 0.55, r * 0.55, w + 0.02, 10), '#9a9da0', 0, 0, 0, [0, 0, Math.PI / 2], [x, r, z]);
-  }
-  /** Changes the part added last, before anything else is added. */
-  last(fn: (g: THREE.BufferGeometry) => void): this {
-    fn(this.parts[this.parts.length - 1]);
-    return this;
-  }
-  /** Copies everything from another kit to a new spot. */
-  stamp(from: Kit, x: number, y: number, z: number, ry = 0, s = 1): this {
-    const m = new THREE.Matrix4().makeRotationY(ry).scale(new THREE.Vector3(s, s, s)).setPosition(x, y, z);
-    for (const p of from.parts) this.parts.push(p.clone().applyMatrix4(m));
-    return this;
-  }
-  /** Ties the next parts to one bone of a person. */
-  on(bone: number): this {
-    this.bone = bone;
-    return this;
-  }
-  tie(g: THREE.BufferGeometry, at: (x: number, y: number) => number[]): void {
-    const p = g.attributes.position;
-    const [ids, w] = [new Uint16Array(p.count * 4), new Float32Array(p.count * 4)];
-    for (let i = 0; i < p.count; i++) {
-      const v = at(p.getX(i), p.getY(i));
-      ids.set(v.slice(0, 4), i * 4);
-      w.set(v.slice(4), i * 4);
-    }
-    g.setAttribute('skinIndex', new THREE.BufferAttribute(ids, 4));
-    g.setAttribute('skinWeight', new THREE.BufferAttribute(w, 4));
-  }
-  geometry(): THREE.BufferGeometry {
-    return mergeGeometries(this.parts);
-  }
-  mesh(material: THREE.Material = paint): THREE.Mesh {
-    const m = new THREE.Mesh(this.geometry(), material);
-    m.castShadow = m.receiveShadow = material !== glow;
-    return m;
-  }
-}
 
 const SKIN = ['#8d5a3b', '#a06a45', '#74482f', '#b07a52', '#96623f'];
 const CLOTH = ['#b5402f', '#2f5f8f', '#e0b23c', '#3f7d55', '#d9d4c7', '#7a3f6d', '#d97a34', '#3a3f4a', '#c9577a', '#5f8f8f', '#6d4a34', '#8fa0b5'];

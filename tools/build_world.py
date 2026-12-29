@@ -462,7 +462,33 @@ T = T[~bad]
 u = R.random(len(T))
 sp = np.where(T[:, 2] == 40, np.where(u < 0.55, 3, np.where(u < 0.85, 4, 0)), np.select([u < 0.27, u < 0.5, u < 0.57, u < 0.69, u < 0.77, u < 0.85, u < 0.92], [0, 1, 2, 3, 4, 5, 6], 7))
 base = np.array([7.5, 8.5, 12, 8, 13, 14, 8, 11])[sp]
-np.c_[T[:, :2], base * R.uniform(0.7, 1.25, len(T)), sp].astype('<f4').tofile(f'{OUT}/trees.bin')
+tall = base * R.uniform(0.7, 1.25, len(T))
+T = T[:, :2].astype('<f4').astype(float)
+foot, turn, roof = np.array([hgt(*q) - 0.1 for q in T]), T[:, 0] * 1.7, np.array([r[7] + r[2] for r in rows])
+# The same balls that city.ts draws as crowns: middle and radius for a tree one metre tall.
+CROWNS = [[(0, 0.68, 0, 0.3), (0.2, 0.55, 0.08, 0.22), (-0.18, 0.58, -0.1, 0.23), (0.02, 0.52, 0.2, 0.2)], [(0, 0.62, 0, 0.17), (0.03, 0.82, 0.02, 0.14), (-0.04, 0.45, 0, 0.13)], [(0, 0.8, 0, 0.3)]]
+
+
+def grown_in(h):
+    deep = np.zeros(len(T))
+    for k, balls in enumerate(CROWNS):
+        own = np.nonzero(np.array([0, 0, 0, 2, 2, 1, 1, 1])[sp] == k)[0]
+        c, s, size = np.cos(turn[own]), np.sin(turn[own]), h[own]
+        for bx, by, bz, r in balls:
+            at = shapely.points(T[own, 0] + (bx * c + bz * s) * size, T[own, 1] + (bz * c - bx * s) * size)
+            i, j = PT.query(at, predicate='dwithin', distance=r * size)
+            np.maximum.at(deep, own[i], r * size[i] - np.hypot(shapely.distance(at[i], np.array(polys)[j]), np.maximum(0, foot[own[i]] + by * size[i] - roof[j])))
+    return deep > 0.1
+
+
+# A crown that would grow through a wall below the roof becomes smaller; where even a small tree has no room, none stands.
+through, full = grown_in(tall), tall.copy()
+print('crowns cut', int(through.sum()), end=' ')
+for f in (0.9, 0.8, 0.7, 0.6, 0.5, 0.42):
+    tall[through] = full[through] * f
+    through &= grown_in(tall)
+print('trees left out', int(through.sum()))
+np.c_[T, tall, sp][~through].astype('<f4').tofile(f'{OUT}/trees.bin')
 np.round((H - 40) * 200).astype('<u2').tofile(f'{OUT}/height.bin')
 cover.tofile(f'{OUT}/cover.bin')
 areas = [{'kind': tg.get('landuse') or tg.get('leisure') or tg.get('amenity') or tg.get('natural'), 'name': tg.get('name', ''), 'pts': flat(line(e)[:-1])}

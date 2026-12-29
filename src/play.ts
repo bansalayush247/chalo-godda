@@ -11,7 +11,7 @@ export interface Stop { x: number; z: number; r: number; on: boolean }
 export interface Choice { en: string; hi: string; price?: number; off?: boolean }
 /** A kind of thing the player can own. Clothes carry the look they change; food the energy it gives. */
 export interface Thing { en: string; hi: string; kind: 'food' | 'cloth' | 'keepsake' | 'paper' | 'gadget'; energy?: number; look?: Partial<Look>; color?: string }
-export interface Vehicle { kind: VehicleKind; mesh: THREE.Object3D; x: number; z: number; h: number; v: number; ai: unknown; driver: Human | null }
+export interface Vehicle { kind: VehicleKind; mesh: THREE.Object3D; x: number; z: number; h: number; v: number; ai: unknown; driver: Human | null; en?: string; hi?: string }
 
 /** Something that carries the player, such as a train seat. E runs leave. */
 export interface Carrier { en: string; hi: string; seated?: boolean; dist?: number; pose: () => { x: number; y: number; z: number; h: number }; leave: () => void }

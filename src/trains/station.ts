@@ -283,6 +283,7 @@ export function buildStation(play: Play, tracks: Tracks, indicator: THREE.Materi
   const solid = k.mesh();
   const shine = lit.mesh(glow);
   scene.add(solid, shine, names);
+  city.roofs.add(solid);
   city.streamed.push({ x: -2222, z: 40, far: 1200, o: solid }, { x: -2222, z: 40, far: 1000, o: shine }, { x: -2222, z: 40, far: 420, o: names });
   return { edges, top, side: [{ plat: 0, east: 1 }, { plat: 1, east: -1 }, { plat: 1, east: 1 }], seats, lamps, exits, stall, range: rims };
 }

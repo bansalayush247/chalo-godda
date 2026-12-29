@@ -84,7 +84,7 @@ function apron(f: Frame, x0: number, x1: number, z0: number, deep: number, color
   g.computeVertexNormals();
   if (g.attributes.normal.getY(0) < 0) { g.setIndex(ix.flatMap((_, i) => (i % 3 ? [] : [ix[i], ix[i + 2], ix[i + 1]]))); g.computeVertexNormals(); }
   f.kit.add(g, color);
-  f.deck([[x0, z0 + 0.05], [x1, z0 + 0.05], [x1, z0 - deep], [x0, z0 - deep]], y);
+  f.deck([[x0, z0 + 0.05], [x1, z0 + 0.05], [x1, z0 - deep], [x0, z0 - deep]], y, true);
 }
 
 /** Stops feet and wheels along the line where the ground meets the water. Steps that lead in have their own edge. */

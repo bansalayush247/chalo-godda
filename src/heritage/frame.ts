@@ -67,8 +67,8 @@ export class Frame {
     return this.fence([[x, z], [x + 0.001, z]], r, top);
   }
   /** A floor to stand on, flat or sloping, in this frame's coordinates. */
-  deck(line: P2[], y: number | ((x: number, z: number) => number)): this {
-    this.play.world.raise({ pts: line.flatMap(([x, z]) => this.world(x, z)), y: typeof y === 'number' ? () => this.y + y : (wx, wz) => this.y + y(...this.local(wx, wz)) });
+  deck(line: P2[], y: number | ((x: number, z: number) => number), solid?: boolean): this {
+    this.play.world.raise({ solid, pts: line.flatMap(([x, z]) => this.world(x, z)), y: typeof y === 'number' ? () => this.y + y : (wx, wz) => this.y + y(...this.local(wx, wz)) });
     return this;
   }
   /** Steps going down towards the viewer from height top at z0 to the ground. Gives the depth used. */
@@ -131,6 +131,7 @@ export class Frame {
     this.build();
     this.group.name = name;
     this.play.scene.add(this.group);
+    this.play.city.roofs.add(this.group);
     this.play.city.streamed.push({ x: this.x, z: this.z, far, o: this.group });
   }
   /** Lights on or off, and a slow chase when there are two strings. */

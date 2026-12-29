@@ -13,18 +13,18 @@ const clamp = (v: number, a: number, b: number): number => Math.min(b, Math.max(
 const turn = (a: number, b: number): number => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 
 interface Track { road: Road; dir: 1 | -1; s: number; off: number; pace: number }
-interface Vehicle { kind: VehicleKind; mesh: THREE.Object3D; x: number; z: number; h: number; v: number; ai: Track | null; driver: Human | null }
+interface Vehicle { kind: VehicleKind; mesh: THREE.Object3D; x: number; z: number; h: number; v: number; ai: Track | null; driver: Human | null; en?: string; hi?: string }
 interface Walker { human: Human; x: number; z: number; track: Track; dodge: number }
 type Job = { stage: 'pickup' | 'ride'; from: Place; to: Place | null; human: Human; fare: number; left: number; busy: boolean };
 
-interface Saved { money: number; found: number[]; trips: number; x: number; z: number; hour: number; day: number; energy: number; bag: { id: string; n: number }[]; worn: string[]; quiet: boolean; more: Record<string, unknown> }
+interface Saved { money: number; found: number[]; trips: number; x: number; z: number; h: number; hour: number; day: number; energy: number; bag: { id: string; n: number }[]; worn: string[]; quiet: boolean; voice: boolean; more: Record<string, unknown> }
 function readSave({ bounds: { minX, maxX, minZ, maxZ }, places }: Raw): Saved {
-  const fresh: Saved = { money: 50, found: [], trips: 0, x: 4, z: 6, hour: 8, day: 0, energy: 100, bag: [], worn: [], quiet: false, more: {} };
+  const fresh: Saved = { money: 50, found: [], trips: 0, x: 4, z: 6, h: 0, hour: 8, day: 0, energy: 100, bag: [], worn: [], quiet: false, voice: false, more: {} };
   try {
     const s = JSON.parse(localStorage.getItem(SAVE) ?? 'null') as Partial<Saved> | null;
     if (!s) return fresh;
-    return { money: Math.round(num(s.money, 50, 0, 1e7)), trips: Math.round(num(s.trips, 0, 0, 1e6)), x: num(s.x, 4, minX + 60, maxX - 60), z: num(s.z, 6, minZ + 60, maxZ - 60), hour: num(s.hour, 8, 0, 23.99), day: Math.round(num(s.day, 0, 0, 1e6)), energy: num(s.energy, 100, 0, 100),
-      bag: list(s.bag, 200).map(obj).filter((q) => typeof q.id === 'string').map((q) => ({ id: q.id as string, n: Math.round(num(q.n, 1, 1, 999)) })), worn: list(s.worn, 12).filter((q): q is string => typeof q === 'string'), quiet: s.quiet === true, more: { ...obj(s.more) }, found: places.map((p) => p.id).filter((id) => list(s.found, 2000).includes(id)) };
+    return { money: Math.round(num(s.money, 50, 0, 1e7)), trips: Math.round(num(s.trips, 0, 0, 1e6)), x: num(s.x, 4, minX + 60, maxX - 60), z: num(s.z, 6, minZ + 60, maxZ - 60), h: num(s.h, 0, -7, 7), hour: num(s.hour, 8, 0, 23.99), day: Math.round(num(s.day, 0, 0, 1e6)), energy: num(s.energy, 100, 0, 100),
+      bag: list(s.bag, 1000).map(obj).filter((q) => typeof q.id === 'string').map((q) => ({ id: q.id as string, n: Math.round(num(q.n, 1, 1, 999)) })), worn: list(s.worn, 12).filter((q): q is string => typeof q === 'string'), quiet: s.quiet === true, voice: s.voice === true, more: { ...obj(s.more) }, found: places.map((p) => p.id).filter((id) => list(s.found, 2000).includes(id)) };
   } catch {
     return fresh;
   }
@@ -44,7 +44,7 @@ class Game implements Play {
   private keys = new Set<string>();
   private r = rng(Date.now() & 0xffff);
   readonly save: Saved;
-  readonly me = { x: 0, y: 0, z: 0, h: 0, v: 0, human: new Human(3, PLAIN, true), ride: null as Vehicle | null, room: null as Room | null, carrier: null as Carrier | null };
+  readonly me = { x: 0, y: 0, z: 0, h: 0, v: 0, lift: 0, human: new Human(3, PLAIN, true), ride: null as Vehicle | null, room: null as Room | null, carrier: null as Carrier | null };
   readonly rooms: Rooms;
   readonly uses = new Set<Use>();
   readonly goods = new Map<string, Thing>();
@@ -61,7 +61,7 @@ class Game implements Play {
   private features: Feature[] = [];
   private keyed = new Map<string, () => void>();
   private kept = 0;
-  readonly cam = { yaw: 0, pitch: 0.22, dist: 5.5, idle: 9, over: 0 };
+  readonly cam = { yaw: 0, pitch: 0.22, dist: 5.5, idle: 9, over: 0, reach: 5.5 };
   readonly vehicles: Vehicle[] = [];
   private walkers: Walker[] = [];
   private near: Road[] = [];
@@ -81,17 +81,17 @@ class Game implements Play {
     this.save = readSave(w.raw);
     this.rooms = new Rooms(this);
     this.renderer.localClippingEnabled = true;
+    this.renderer.debug.checkShaderErrors = navigator.webdriver;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(2048, 2048);
     Object.assign(this.sun.shadow.camera, { left: -70, right: 70, top: 70, bottom: -70, far: 420 });
-    this.sun.shadow.normalBias = 0.12;
+    this.sun.shadow.normalBias = 0.04;
     this.scene.add(this.sun, this.sun.target, this.sky, this.lamp, this.lamp.target, this.dome, this.me.human.object, ...this.rooms.lights);
     this.scene.fog = new THREE.Fog('#d8d3c6', 60, 2200);
-    const safe = w.push(this.save.x, this.save.z, 0.6);
-    [this.me.x, this.me.z, this.me.y] = [safe.x, safe.z, w.level(safe.x, safe.z, 1e9)];
+    this.wake();
     const { y } = this.centre;
     this.view = [1, y + 5, -28, 15, y + 5.6, 0];
     this.paintMap();
@@ -100,6 +100,18 @@ class Game implements Play {
     this.refresh();
     for (let i = 0; i < 26; i++) this.addTraffic((['toto', 'toto', 'bike', 'bike', 'toto', 'car', 'auto', 'bike', 'truck', 'car', 'bus', 'toto', 'bike'] as VehicleKind[])[i % 13]);
     for (let i = 0; i < 46; i++) this.addWalker(i);
+  }
+
+  /** Puts the player down at the saved spot, looking the saved way, or another way if a wall there squeezes the camera. */
+  private wake(): void {
+    const { w, save } = this;
+    const y = w.level(save.x, save.z, w.ground(save.x, save.z) + 1);
+    const { x, z } = w.push(save.x, save.z, 0.6, y);
+    const space = (h: number): number => { for (let t = 0.6; t < 5.5; t += 0.35) if (w.buildingAt(x - Math.sin(h) * t, z + Math.cos(h) * t)) return t; return 5.5; };
+    const ways = [0, 1, -1, 2, -2, 3, -3, 4].map((i) => save.h + (i * Math.PI) / 4);
+    const h = ways.find((a) => space(a) > 4.5) ?? ways.reduce((a, b) => (space(b) > space(a) ? b : a));
+    Object.assign(this.me, { x, z, h, y: w.level(x, z, y) });
+    this.cam.yaw = h;
   }
 
   private makeDome(): THREE.Mesh<THREE.SphereGeometry, THREE.MeshBasicMaterial> {
@@ -124,6 +136,7 @@ class Game implements Play {
 
   install(all: Install[]): void {
     for (const f of all) { const made = f(this); if (made) this.features.push(made); }
+    this.wake();
     this.park();
     this.save.bag = this.save.bag.filter((q) => this.goods.has(q.id));
     this.save.worn = this.save.worn.filter((id) => this.save.bag.some((q) => q.id === id));
@@ -146,7 +159,7 @@ class Game implements Play {
   give(id: string, n = 1): void {
     const had = this.save.bag.find((q) => q.id === id);
     if (had) had.n = Math.min(999, had.n + n);
-    else if (this.goods.has(id) && this.save.bag.length < 200) this.save.bag.push({ id, n });
+    else if (this.goods.has(id)) this.save.bag.push({ id, n });
   }
   take(id: string, n = 1): boolean {
     const i = this.save.bag.findIndex((q) => q.id === id && q.n >= n);
@@ -257,7 +270,12 @@ class Game implements Play {
     osc.connect(low).connect(gain).connect(out);
     osc.start();
     this.sound = { ctx, osc, gain, out };
-    this.say('Welcome to Kargil Chowk. The toto beside you is yours: press E.', 'कारगिल चौक में स्वागत है। बगल वाला टोटो आपका है: E दबाइए।');
+    const { x, z } = this.me;
+    const [toto] = this.vehicles.filter((v) => v.kind === 'toto' && !v.ai).map((v) => Math.round(Math.hypot(v.x - x, v.z - z))).sort((a, b) => a - b);
+    const [en, hi] = Math.hypot(x, z) < 60 ? ['Welcome to Kargil Chowk.', 'कारगिल चौक में स्वागत है।'] : ['Welcome back to Godda.', 'गोड्डा में फिर स्वागत है।'];
+    if (toto === undefined) this.say(en, hi);
+    else if (toto < 15) this.say(`${en} The toto beside you is yours: press E.`, `${hi} बगल वाला टोटो आपका है: E दबाइए।`);
+    else this.say(`${en} Your toto waits ${toto} m away.`, `${hi} आपका टोटो ${toto} मीटर दूर खड़ा है।`);
   }
 
   tone(freqs: number[], secs: number, vol = 0.07, type: OscillatorType = 'square'): void {
@@ -289,16 +307,17 @@ class Game implements Play {
     src.start();
   }
 
-  /** Turns every sound and the speaking voice off or on again; the choice is saved. */
+  /** Goes round: sounds only, sounds with a speaking voice, silence. The choice is saved. */
   private mute(): void {
-    this.save.quiet = !this.save.quiet;
-    if (this.sound) this.sound.out.gain.value = this.save.quiet ? 0 : 1;
-    if (this.save.quiet) globalThis.speechSynthesis?.cancel();
-    this.say(...(this.save.quiet ? ['Sound off. V turns it on again.', 'आवाज़ बंद'] : ['Sound on', 'आवाज़ चालू']) as [string, string]);
+    const { save } = this;
+    [save.quiet, save.voice] = save.quiet ? [false, false] : [save.voice, !save.voice];
+    if (this.sound) this.sound.out.gain.value = save.quiet ? 0 : 1;
+    if (!save.voice) globalThis.speechSynthesis?.cancel();
+    this.say(...(save.quiet ? ['Sound off', 'आवाज़ बंद'] : save.voice ? ['Sounds and a speaking voice', 'आवाज़ और बोली चालू'] : ['Sounds without the speaking voice', 'आवाज़ चालू, बोली बंद']) as [string, string]);
   }
 
   speak(text: string, lang: 'hi-IN' | 'en-IN' = 'hi-IN'): void {
-    if (this.save.quiet) return;
+    if (!this.save.voice) return;
     const voice = globalThis.speechSynthesis?.getVoices().find((v) => v.localService && v.lang.replace('_', '-').startsWith(lang));
     if (!voice) return;
     const u = new SpeechSynthesisUtterance(text.slice(0, 300));
@@ -562,7 +581,7 @@ class Game implements Play {
     me.human.seat(true);
     this.board(me.human, v.mesh, SPECS[v.kind].seat);
     this.gap = 3;
-    this.say('W A S D drive, H horn', `${SPECS[v.kind].hi} चालू। W A S D से चलाइए, H हॉर्न`);
+    this.say('W A S D drive, H horn', `${v.hi ?? SPECS[v.kind].hi} चालू। W A S D से चलाइए, H हॉर्न`);
   }
 
   guide(to: { x: number; z: number } | null): void {
@@ -582,7 +601,7 @@ class Game implements Play {
     if (!from.length) return;
     const p = from[Math.floor(this.r() * from.length)];
     const human = new Human(Math.floor(this.r() * 900) + 100);
-    human.object.position.set(p.dx, this.w.ground(p.dx, p.dz), p.dz);
+    human.object.position.set(p.dx, this.feet(p.dx, p.dz), p.dz);
     this.scene.add(human.object);
     this.job = { stage: 'pickup', from: p, to: null, human, fare: 0, left: 0, busy: false };
     this.guide({ x: p.dx, z: p.dz });
@@ -623,7 +642,7 @@ class Game implements Play {
     } else {
       this.scene.add(h.object);
       h.seat(false);
-      h.object.position.copy(side).setY(this.w.ground(side.x, side.z));
+      h.object.position.copy(side).setY(this.seen(side.x, side.z));
       h.gesture(1.6);
       for (let i = 0; i < 48; i++) { h.update(1 / 30, 0); await new Promise((ok) => setTimeout(ok, 33)); }
       const tip = job.left > 0 ? Math.max(5, Math.round(job.fare * 0.25)) : 0;
@@ -644,7 +663,7 @@ class Game implements Play {
       if (d < 0.15) return;
       const s = Math.min(d, 0.085);
       o.position.set(o.position.x + (dx / d) * s, 0, o.position.z + (dz / d) * s);
-      o.position.y = this.w.ground(o.position.x, o.position.z);
+      o.position.y = this.feet(o.position.x, o.position.z);
       o.rotation.y = -Math.atan2(dx, -dz);
       h.update(1 / 60, 2.4);
       await new Promise((ok) => requestAnimationFrame(ok));
@@ -662,8 +681,11 @@ class Game implements Play {
     else h?.object.removeFromParent();
   }
 
+  /** Whoever leaves the game inside a building starts again at its door, and in a train at the place where they got on. */
   store(): void {
-    Object.assign(this.save, { x: this.me.x, z: this.me.z });
+    const { me: { x, z, room, carrier }, save } = this;
+    if (room) [save.x, save.z, save.h] = [...room.world(room.plan.door, 1.1), -room.plan.ry];
+    else if (!carrier) Object.assign(save, { x, z, h: turn(0, this.cam.yaw) });
     this.kept = this.time;
     try { localStorage.setItem(SAVE, JSON.stringify(this.save)); } catch { this.say('Progress could not be saved', 'खेल सेव नहीं हुआ'); }
   }
@@ -698,10 +720,21 @@ class Game implements Play {
     [v.x, v.z] = [clamp(x, e.minX + 50, e.maxX - 50), clamp(z, e.minZ + 50, e.maxZ - 50)];
   }
 
+  /** Height of the ground or street as it is drawn. */
+  private seen(x: number, z: number): number {
+    const y = this.w.road(x, z);
+    return Math.abs(x - this.me.x) + Math.abs(z - this.me.z) > 140 ? y + 0.12 : this.city.paving.top(x, z, y);
+  }
+
+  /** Where someone stands: the street as it is drawn, or a floor or step up to about a metre above it. */
+  private feet(x: number, z: number): number {
+    return Math.max(this.seen(x, z), this.w.level(x, z, this.w.ground(x, z) + 0.6));
+  }
+
   private settle(o: THREE.Object3D, x: number, z: number, h: number, L: number): void {
     const [fx, fz] = [Math.sin(h) * L, -Math.cos(h) * L];
-    const [a, b] = [this.w.road(x + fx, z + fz), this.w.road(x - fx, z - fz)];
-    o.position.set(x, (a + b) / 2 + 0.12, z);
+    const [a, b] = [this.seen(x + fx, z + fz), this.seen(x - fx, z - fz)];
+    o.position.set(x, (a + b) / 2 + 0.01, z);
     o.rotation.set(Math.atan2(a - b, L * 2), -h, 0, 'YXZ');
   }
 
@@ -737,9 +770,9 @@ class Game implements Play {
         [me.x, me.z] = [clamp(p.x, e.minX + 50, e.maxX - 50), clamp(p.z, e.minZ + 50, e.maxZ - 50)];
         me.y += clamp(p.y - me.y, -8 * dt, 4.5 * dt);
       }
-      const street = me.room || me.y - w.ground(me.x, me.z) > 0.2 ? null : w.nearest(me.x, me.z, 7);
-      const paved = me.room || me.y - w.ground(me.x, me.z) > 0.2 ? 0 : street && street.dist < street.road.w / 2 ? 0.12 : 0.03;
-      me.human.object.position.set(me.x, me.y + paved, me.z);
+      const up = me.room ? 0 : this.city.paving.top(me.x, me.z, me.y) - me.y;
+      me.lift += (up - me.lift) * (1 - Math.exp(-14 * dt));
+      me.human.object.position.set(me.x, me.y + me.lift + 0.015, me.z);
       me.human.object.rotation.set(0, -me.h, 0);
       me.human.update(dt, me.v);
     }
@@ -779,7 +812,7 @@ class Game implements Play {
         p.human.gesture(1.2);
         this.say('Hey, watch the road, brother!', 'अरे भैया, देख के चलाइए!');
       }
-      p.human.object.position.set(p.x, w.road(p.x, p.z) + 0.05, p.z);
+      p.human.object.position.set(p.x, this.seen(p.x, p.z) + 0.015, p.z);
       p.human.object.rotation.y = -h;
       p.human.update(dt, held ? 0 : p.track.pace);
     }
@@ -817,6 +850,23 @@ class Game implements Play {
     return Math.min(1.05, steep) - pitch;
   }
 
+  /** How far behind the player the camera can go before a wall or the roof of a porch comes between them. */
+  private clear(y: number, fx: number, fz: number, up: number, want: number): number {
+    const { me, w, city } = this;
+    const shut = (t: number): boolean => {
+      const [x, z, h] = [me.x - fx * t, me.z - fz * t, y + up * t];
+      const b = w.buildingAt(x, z);
+      return (b !== null && h < b.y + b.h + 0.3) || Math.abs(h - city.roofs.over(x, z)) < 0.35;
+    };
+    for (let t = 0.6; t < want; t += 0.35) {
+      if (!shut(t)) continue;
+      let free = t - 0.35;
+      for (let part = 0.175; part > 0.02; part /= 2) if (!shut(free + part)) free += part;
+      return Math.max(0.5, free - 0.3);
+    }
+    return want;
+  }
+
   private look(dt: number): void {
     const { me, cam, w } = this;
     const { room, carrier } = me;
@@ -826,14 +876,13 @@ class Game implements Play {
     cam.over += (Math.max(0, room || carrier ? 0 : this.over(y, base, want)) - cam.over) * (1 - Math.exp(-8 * dt));
     const pitch = base + cam.over;
     const [fx, fz, up] = [Math.sin(cam.yaw) * Math.cos(pitch), -Math.cos(cam.yaw) * Math.cos(pitch), Math.sin(pitch)];
-    let d = want;
-    if (!room && !carrier) for (let t = 0.6; t < want; t += 0.35) {
-      const b = w.buildingAt(me.x - fx * t, me.z - fz * t);
-      if (b && y + up * t < b.y + b.h + 0.3) { d = Math.max(0.5, t - 0.45); break; }
-    }
+    const free = room || carrier ? want : this.clear(y, fx, fz, up, want);
+    cam.reach = carrier || (free < want && free < cam.reach) ? free : cam.reach + (free - cam.reach) * (1 - Math.exp(-5 * dt));
+    const d = cam.reach;
     const [x, z] = [me.x - fx * d, me.z - fz * d];
     const lift = me.ride ? Math.max(0, 4.2 - d) * 0.8 : Math.max(0, 1.6 - d) * 0.5;
-    this.camera.position.set(x, Math.max(y + up * d, w.ground(x, z) + 0.45) + lift, z);
+    const roof = this.city.roofs.over(x, z);
+    this.camera.position.set(x, Math.min(Math.max(y + up * d, w.ground(x, z) + 0.45) + lift, roof > y ? roof - 0.3 : Infinity), z);
     this.camera.lookAt(me.x + fx * 4, y - up * 4 + 0.2 - lift * 0.4, me.z + fz * 4);
     if (this.view) { this.camera.position.set(this.view[0], this.view[1], this.view[2]); this.camera.lookAt(this.view[3], this.view[4], this.view[5]); }
     this.dome.position.copy(this.camera.position);
@@ -904,7 +953,7 @@ class Game implements Play {
     $('speed').textContent = me.ride ? `${Math.round(Math.abs(me.v) * 3.6)} km/h` : '';
     const u = this.busy ? null : me.carrier ?? this.pick();
     const v = me.ride || u ? null : this.parked();
-    $('hint').textContent = this.busy ? '' : u ? `E: ${u.hi} (${u.en})` : v ? `E: ${SPECS[v.kind].hi} में बैठिए (${SPECS[v.kind].name})` : me.room ? 'E: बाहर जाइए (go outside)' : '';
+    $('hint').textContent = this.busy ? '' : u ? `E: ${u.hi} (${u.en})` : v ? `E: ${v.hi ?? SPECS[v.kind].hi} में बैठिए (${v.en ?? SPECS[v.kind].name})` : me.room ? 'E: बाहर जाइए (go outside)' : '';
     const j = this.job;
     $('task').textContent = !j ? '' : j.stage === 'pickup' ? `सवारी: ${j.from.nameHi || j.from.name}` : `${j.to?.nameHi || j.to?.name}  ₹${j.fare}  ${j.left > 0 ? `${Math.ceil(j.left)}s` : ''}`;
     if (this.frames % 20 === 1) {

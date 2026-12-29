@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { board, scrap } from '../city';
 import { Human, SPECS, type VehicleKind } from '../models';
+import { pumpRows } from '../civic/extras';
 import { list, num, obj, type Play, type Vehicle } from '../play';
 import type { Place, World } from '../world';
 import { aside, brisk, settle } from './deal';
@@ -37,7 +38,7 @@ export class Wheels {
     const m = model(o.m) as Model;
     const free = this.gap(o.x, o.z, o.h, m.kind);
     [o.x, o.z] = free;
-    const v = this.play.addVehicle(m.kind, o.x, o.z, o.h, vehicleMesh(m));
+    const v = Object.assign(this.play.addVehicle(m.kind, o.x, o.z, o.h, vehicleMesh(m)), { en: m.en, hi: m.hi });
     this.live.set(o, v);
     return v;
   }
@@ -127,11 +128,14 @@ export class Wheels {
     }
     if (sum && play.pay(sum)) play.say(`Today's instalment: ₹${sum}. ₹${data.own.reduce((n, o) => n + o.due, 0)} left`, `आज की किस्त ₹${sum} कट गई`);
   }
+  private price(v: Vehicle): number {
+    return this.electric(v) && v.kind !== 'toto' ? 45 : TANK[v.kind][1];
+  }
   fill(v: Vehicle, rupees: number): number {
-    return Math.min(100, this.level(v) + (rupees / TANK[v.kind][1]) * 100);
+    return Math.min(100, this.level(v) + (rupees / this.price(v)) * 100);
   }
   toFull(v: Vehicle): number {
-    return Math.max(5, Math.ceil(((100 - this.level(v)) / 100) * TANK[v.kind][1]));
+    return Math.max(5, Math.ceil(((100 - this.level(v)) / 100) * this.price(v)));
   }
   /** Lets the tank rise during the refuelling scene. */
   raise(v: Vehicle, n: number): void {
@@ -152,17 +156,8 @@ function fits(world: World, x: number, z: number, h: number): boolean {
 function posts(play: Play, p: Place): Post | null {
   const { world } = play;
   const b = world.buildings[p.building];
-  for (const m of world.raw.marks) {
-    if (m.kind !== 'fuelroof') continue;
-    const n = m.pts.length / 2 - 1;
-    let [x, z] = [0, 0];
-    for (let i = 0; i < n; i++) [x, z] = [x + m.pts[i * 2] / n, z + m.pts[i * 2 + 1] / n];
-    if (Math.hypot(x - p.x, z - p.z) > 60) continue;
-    const h = Math.atan2(m.pts[2] - m.pts[0], -(m.pts[3] - m.pts[1]));
-    const near: Post[] = [];
-    for (let i = -9; i <= 9; i++) for (let k = -9; k <= 9; k++) if (fits(world, x + i, z + k, h)) near.push({ x: x + i, z: z + k, h, name: p.name });
-    if (near.length) return near.sort((u, v) => Math.hypot(u.x - x, u.z - z) - Math.hypot(v.x - x, v.z - z))[0];
-  }
+  const roof = pumpRows(world).find((r) => Math.hypot(r.x - p.x, r.z - p.z) < 40);
+  if (roof) return { ...roof, name: p.name };
   const near = world.nearest(p.dx, p.dz, 80, (r) => r.main && r.w >= 4) ?? world.nearest(p.dx, p.dz, 80);
   if (!near) return null;
   const h = Math.atan2(near.dx, -near.dz);
@@ -178,7 +173,7 @@ function posts(play: Play, p: Place): Post | null {
   return best;
 }
 
-/** Pumps, a small cabin and an attendant at each of the seven real stations. */
+/** Pumps and an attendant at each of the real fuel stations. */
 export class Pumps {
   readonly posts: Post[];
   private live = new Map<Post, { group: THREE.Group; man: Human; free: () => void }>();

@@ -1,12 +1,11 @@
 import * as THREE from 'three';
 import { Kit } from '../models';
 import type { Plan } from '../rooms';
-import { rng } from '../world';
+import { rng, type World } from '../world';
 import { box, doorframe, drape, Frame, glaze, leafs, letters, parked, pierced, plain, pools, Rods, shade, slab, wrap, type Gap, type P2, type Town } from './parts';
 
 /** Axes in the middle of a mapped roof outline, +z out of the given edge. */
-function under(t: Town, pts: number[], front: number): { f: Frame; w: number; d: number } {
-  const { world } = t.play;
+function under(world: World, pts: number[], front: number): { f: Frame; w: number; d: number } {
   const p = [0, 1, 2, 3].map((i): P2 => [pts[i * 2], pts[i * 2 + 1]]);
   const [mx, mz] = [0, 1].map((n) => p.reduce((s, q) => s + q[n], 0) / 4);
   const [a, b] = [p[front], p[(front + 1) % 4]];
@@ -18,16 +17,30 @@ function pumpSign(t: Town, w: number, h: number, back: string, color: string): T
   return t.bright(letters(w, h, [{ text: 'पेट्रोल पंप', x: 0.03, align: 'left', y: 0.55, size: 0.78, color }, { text: 'PETROL PUMP', x: 0.97, align: 'right', y: 0.54, size: 0.56, color }], { back }), 0.7);
 }
 
+/** How far out the two front columns of the flat roof stand, clear of the lane. */
+function columns(world: World, f: Frame, w: number, d: number): number {
+  const clear = (x: number, z: number): boolean => { const n = world.nearest(...f.out(x, z), 8); return !n || n.dist > n.road.w / 2 + 0.8; };
+  return [d / 2 - 1.4, d / 2 - 0.7, d / 2 - 2.2].find((z) => clear(-w / 2 + 2, z) && clear(w / 2 - 2, z)) ?? d / 2 - 0.7;
+}
+
+/** Where the pumps stand under the two mapped roofs, and the heading along the row: between the columns of one, in the middle of the other. */
+export function pumpRows(world: World): { x: number; z: number; h: number }[] {
+  return world.raw.marks.filter((m) => m.kind === 'fuelroof').slice(0, 2).map(({ pts }, i) => {
+    const { f, w, d } = under(world, pts, i + 1);
+    const [x, z] = f.out(0, i ? 0 : columns(world, f, w, d));
+    return { x, z, h: i ? Math.PI - f.ry : -Math.PI / 2 - f.ry };
+  });
+}
+
 /** Flat steel roof: the back stands on the office, the front on two clad columns beside the lane. */
 function flatCanopy(t: Town): void {
   const { world } = t.play;
   const mark = world.raw.marks.filter((m) => m.kind === 'fuelroof')[0];
   if (!mark) return;
-  const { f, w, d } = under(t, mark.pts, 1);
+  const { f, w, d } = under(world, mark.pts, 1);
   f.group.name = 'civic:canopy1';
   const [k, lit] = [new Kit(), new Kit()];
-  const clear = (x: number, z: number): boolean => { const n = world.nearest(...f.out(x, z), 8); return !n || n.dist > n.road.w / 2 + 0.8; };
-  const row = [d / 2 - 1.4, d / 2 - 0.7, d / 2 - 2.2].find((z) => clear(-w / 2 + 2, z) && clear(w / 2 - 2, z)) ?? d / 2 - 0.7;
+  const row = columns(world, f, w, d);
   k.box(w, 0.3, d, '#d5d8d8', 0, 5.75, 0).box(w - 0.3, 0.04, d - 0.3, '#eef0ee', 0, 5.32, 0);
   for (let x = -w / 2 + 0.8; x < w / 2; x += 0.8) k.box(0.03, 0.03, d - 0.3, '#c6cac9', x, 5.29, 0);
   for (const [len, z, x, ry] of [[w, d / 2, 0, 0], [w, -d / 2, 0, 0], [d, 0, w / 2, Math.PI / 2], [d, 0, -w / 2, Math.PI / 2]]) k.stamp(new Kit().box(len + 0.12, 0.95, 0.12, '#f4f4f0', 0, 0, 0).box(len + 0.15, 0.17, 0.15, '#e07a26', 0, -0.33, 0).box(len + 0.15, 0.07, 0.15, '#3a6ea5', 0, -0.16, 0), x, 5.7, z, ry);
@@ -52,7 +65,7 @@ function wingCanopy(t: Town): void {
   const { world, city } = t.play;
   const mark = world.raw.marks.filter((m) => m.kind === 'fuelroof')[1];
   if (!mark) return;
-  const { f, w, d } = under(t, mark.pts, 2);
+  const { f, w, d } = under(world, mark.pts, 2);
   f.group.name = 'civic:canopy2';
   const [k, lit] = [new Kit(), new Kit()];
   const [low, high] = [4.9, 6.1];

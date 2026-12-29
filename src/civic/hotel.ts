@@ -109,7 +109,7 @@ export function hotel(t: Town): void {
   f.group.add(plain(k), t.dark(lit), sign, t.bright(hindi));
   leafs(t, f, plan, { glass: '#4a5c63', frame: '#b9bcbc' });
   t.swap(b, f.group, 1500, HIGH);
-  world.raw.places.forEach((p, i) => { if (/tushtaya residency/i.test(p.name)) city.signs.skip.add(i); });
+  world.raw.places.forEach((p) => { if (/tushtaya residency/i.test(p.name)) city.signs.skip.add(p.id); });
 
   const s = new Kit();
   yard.steps(s, -1.2, 2.4, 0.2, '#b9a894');

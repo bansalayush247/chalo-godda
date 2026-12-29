@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { gleam, middles, solid as inner, span, type Span } from '../kit';
 import { paint } from '../models';
 
 interface Solid { p: ArrayLike<number>; n: ArrayLike<number>; i: ArrayLike<number> }
@@ -25,16 +26,32 @@ export class Stock {
   private n = new Float32Array(9000);
   private c = new Float32Array(9000);
   private ix: number[] = [];
+  private first: number[] = [];
+  private sets: number[] = [];
+  private set = 0;
   private v = 0;
   private pen = { x: 0, y: 0, z: 0, s: 0, c: 1, turn: 0 };
 
   get size(): number {
     return this.v;
   }
+  get triangles(): number {
+    return this.ix.length / 3;
+  }
+  /** The box around every part. */
+  spans(each: Span): void {
+    this.first.forEach((v, i) => span(this.p, v * 3, (this.first[i + 1] ?? this.v) * 3, each));
+  }
   /** Moves the pen: later parts are placed and turned from here. */
   at(x: number, z: number, turn = 0, y = 0): this {
     this.pen = { x, y, z, s: Math.sin(turn), c: Math.cos(turn), turn };
+    this.set++;
     return this;
+  }
+  /** Room position of a point in front of the pen. */
+  where(x: number, y: number, z: number): { x: number; y: number; z: number; turn: number } {
+    const { pen } = this;
+    return { x: pen.x + x * pen.c + z * pen.s, y: pen.y + y, z: pen.z - x * pen.s + z * pen.c, turn: pen.turn };
   }
   private put(q: Solid, w: number, h: number, d: number, color: string, x: number, y: number, z: number, ry: number, rx: number, rz: number, top: number): this {
     const N = q.p.length / 3;
@@ -59,6 +76,8 @@ export class Stock {
       this.c[o + 2] = b;
     }
     for (let i = 0; i < q.i.length; i++) this.ix.push(this.v + q.i[i]);
+    this.first.push(this.v);
+    this.sets.push(this.set);
     this.v += N;
     return this;
   }
@@ -79,8 +98,15 @@ export class Stock {
     g.setAttribute('normal', new THREE.BufferAttribute(this.n.slice(0, this.v * 3), 3));
     g.setAttribute('color', new THREE.BufferAttribute(this.c.slice(0, this.v * 3), 3));
     g.setIndex(this.ix);
+    if (material === inner || material === gleam) {
+      const boxes: [number, number, number, number, number, number][] = [];
+      this.spans((x0, y0, z0, x1, y1, z1) => boxes.push([x0, y0, z0, x1, y1, z1]));
+      const mid = new Float32Array(this.v * 3);
+      middles(boxes, this.sets).forEach((at, k) => { for (let i = this.first[k]; i < (this.first[k + 1] ?? this.v); i++) mid.set(at, i * 3); });
+      g.setAttribute('mid', new THREE.BufferAttribute(mid, 3));
+    }
     const m = new THREE.Mesh(g, material);
-    m.castShadow = m.receiveShadow = material === paint;
+    m.castShadow = m.receiveShadow = material === paint || material === inner;
     return m;
   }
 }

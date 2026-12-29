@@ -374,7 +374,7 @@ const gifts: Plan = (q) => {
   rack(q, q.back(), w - 0.06, 0.95, Math.min(h - 0.2, 2.55), b.sd, 4, '#f4f1ea', toys, 0.27, '#e0a8c0');
   for (const e of [-1, 1] as const) { const L = -b.front - 0.6; if (L > 0.7) { rack(q, q.side(e, b.front / 2 - 0.3), L, 0.7, 2.2, 0.22, 4, '#f4f1ea', e === m ? toys : jars, 0.24); } }
   const t = q.back();
-  wallClock(t, -m * 0.4, h - 0.32, 0.05, '#8a2f26');
+  wallClock(q, t, -m * 0.4, h - 0.32, 0.05, '#8a2f26');
   s.at(0, 0);
   strings(q, s, -w / 2 + 0.15, w / 2 - 0.15, Math.min(h - 0.12, 2.8), b.front, 0.3, (x, y, i) => { if (i % 3 === 0) s.ball(0.12, BRIGHT[i % 10], x, y - 0.2, b.front, 1.15); else if (i % 3 === 1) strip(q, s, b.front, 0.4)(x, y); else s.box(0.02, 0.26, 0.02, '#e8c65a', x, y - 0.12, b.front).box(0.14, 0.14, 0.02, BRIGHT[(i * 3) % 10], x, y - 0.3, b.front, 0, 0, HALF / 2); });
   light(q, b.front, 11);

@@ -129,8 +129,11 @@ export function calendar(s: Stock, x: number, y: number, z: number, r: R): void 
   s.box(0.32, 0.42, 0.01, '#f4f1ea', x, y, z).box(0.3, 0.2, 0.014, pick(r, BRIGHT), x, y + 0.1, z).box(0.24, 0.13, 0.016, pick(r, ['#9fc4d8', '#f0d9a0', '#a8c48a']), x, y + 0.1, z).box(0.26, 0.012, 0.014, '#23262a', x, y - 0.04, z);
   for (let i = 0; i < 4; i++) s.box(0.26, 0.018, 0.013, i % 2 ? '#c8362c' : '#8d9296', x, y - 0.075 - i * 0.032, z);
 }
-export function wallClock(s: Stock, x: number, y: number, z: number, color: string): void {
-  s.rod(0.15, 0.035, color, x, y, z, 16, 1, HALF).rod(0.125, 0.04, '#f8f5ea', x, y, z, 16, 1, HALF).box(0.012, 0.09, 0.045, '#222222', x, y + 0.035, z).box(0.07, 0.012, 0.045, '#222222', x + 0.03, y, z);
+export function wallClock(q: Shop, s: Stock, x: number, y: number, z: number, color: string): void {
+  s.rod(0.15, 0.035, color, x, y, z, 16, 1, HALF).rod(0.125, 0.04, '#f8f5ea', x, y, z, 16, 1, HALF);
+  for (let i = 0; i < 12; i++) s.box(0.008, i % 3 ? 0.014 : 0.026, 0.003, '#5f666a', x + Math.sin(i * 0.5236) * 0.104, y + Math.cos(i * 0.5236) * 0.104, z + 0.021, 0, 0, -i * 0.5236);
+  const at = s.where(x, y, z + 0.025);
+  q.f.hands(at.x, at.y, at.z, at.turn, 0.1);
 }
 /** Switches, a meter and its wires. */
 export function switches(s: Stock, x: number, y: number, z: number): void {

@@ -162,6 +162,24 @@ export default async ({ page, expect, shot, go, enter }) => {
   await free();
   expect((await bag('s.jalebi')) === 0 && (await at(() => window.godda.game.save.energy)) > fed, 'jalebi is eaten out of the bag and gives energy');
 
+  const cap = await at(() => { const { game } = window.godda; const [id, thing] = [...game.goods].find(([key, g]) => key.startsWith('s.') && g.look && !('over' in g.look) && !game.worn.includes(key)); game.give(id, 2); game.wear(id); return { id, en: thing.en, look: { ...game.me.human.look } }; });
+  const from = async (name, does) => {
+    await page.keyboard.press('KeyB');
+    await until(() => window.godda.game.list.open, 2000);
+    await page.keyboard.press(`Digit${await line(name)}`);
+    await page.waitForTimeout(120);
+    await page.keyboard.press(`Digit${await line(does)}`);
+    const held = await until(() => window.godda.game.acting && window.godda.game.me.human.held.some(Boolean), 2000);
+    await free();
+    return held && await at(() => !window.godda.game.me.human.held.some(Boolean));
+  };
+  const seen = [await from(cap.en, 'Look at it'), await bag(cap.id)];
+  expect(seen[0] && seen[1] === 2, 'a thing from the bag is held up, turned round and put back');
+  const first = [await from(cap.en, 'Give one away'), await bag(cap.id), await at((id) => window.godda.game.worn.includes(id), cap.id)];
+  const second = [await from(cap.en, 'Give one away'), await bag(cap.id), await at((id) => window.godda.game.worn.includes(id), cap.id)];
+  const bare = await at(() => ({ ...window.godda.game.me.human.look }));
+  expect(first[0] && first[1] === 1 && first[2] && second[0] && second[1] === 0 && !second[2] && Object.keys(bare).some((k) => bare[k] !== cap.look[k]) && bare.over === 'jacket', `two of "${cap.en}" are given away one by one; the last one is no longer worn, the jacket stays on`);
+
   const cars = await at(() => window.godda.game.vehicles.filter((v) => !v.ai).length);
   const bike = await buy('bikeshow', 2, '100 cc commuter', 2, 'showroom');
   await free();

@@ -6,20 +6,22 @@ A 3D game of the real town of Godda, Jharkhand, that runs only on your computer.
 
 Double-click `Play Chalo Godda.command`, or run `npm start`. It opens http://127.0.0.1:5190. After `npm install` no internet is needed.
 
+On a low battery the browser itself slows the picture to 30 frames a second. Plug the computer in for 60.
+
 | Key | Does |
 | --- | --- |
 | W A S D | walk, drive |
 | Shift | run |
 | Mouse | look |
 | E | enter, buy, talk, sit in a vehicle, board a train |
-| B | bag: eat, wear, look at what you own |
+| B | bag: eat, wear, look at or give away what you own |
 | N | shows the way home |
 | M | map: click to set a route, scroll to zoom |
 | C | camera distance |
 | H | horn |
 | T | one hour later |
 | X | drop the passenger |
-| V | sound off, on |
+| V | sounds only (as it starts), sounds with a speaking voice, silence |
 
 ## What there is to do
 
@@ -27,7 +29,7 @@ Double-click `Play Chalo Godda.command`, or run `npm start`. It opens http://127
 - **Go inside.** Walk through the door of a shop, office, bank, school, clinic, temple or hotel. There is no loading screen.
 - **Shop.** The keeper fetches, weighs or unrolls what you buy. Food gives energy, clothes are worn, and a vehicle you buy waits on the street, also after a restart.
 - **Take the train.** Trains keep the real timetable. Buy a ticket in the station hall, board at the platform and ride out along the line.
-- **Live there.** You have a home near Kargil Chowk with a bed and a wardrobe, an account at the bank, and letters at the post office.
+- **Live there.** You have a home near Kargil Chowk with a bed and a wardrobe, and an account at the bank. Send a postcard from the post office and the answer comes to your home.
 
 Shops, banks and schools keep opening hours. Trains also run at night.
 
@@ -37,9 +39,9 @@ Shops, banks and schools keep opening hours. Trains also run at night.
 | --- | --- | --- | --- |
 | Town | building outlines, streets, rivers, ponds, ground height, names and places | building heights, wall designs, street lamps, power poles | signboards of unnamed shops |
 | Railway | track, platform shapes, level crossing, timetable of December 2026 | which train set runs which number, fares, signals, footbridge | shunting between trains |
-| Landmarks | every position. Looks after photographs: station front, Collectorate, Sadar Hospital, Hotel Tushtaya, clock tower, town gate, Vaishnavi Durga Mandir, college gate, Muller's Tank | the looks of the other temples, the mosque, church, jail, court, police station and post office | the clock faces on the tower, three small shrines at chowks |
-| Shops | the shops with a name on the map, the fuel stations | what unnamed shops sell, prices, opening hours, street stalls | names of vehicles |
-| Public rooms | names, the street map on the walls | furniture, fees, opening hours | people, letters, the film in the cinema |
+| Landmarks | every position. Looks after photographs: station front, Collectorate, Sadar Hospital, Hotel Tushtaya, clock tower, road sign gantry, Vaishnavi Durga Mandir, college gate, Muller's Tank | the looks of the other temples, the mosque, church, jail, court, police station and post office | the clock faces on the tower, three small shrines at chowks |
+| Shops | the shops with a name on the map, the fuel stations | what unnamed shops sell, every interior, prices, opening hours, street stalls | keepers and customers, names of vehicles |
+| Public rooms | names, the street map on the walls | every interior, fees, opening hours | people, letters, the film in the cinema |
 
 Place names come from open map data and can be out of date. Records whose own address lies in another town were left out.
 

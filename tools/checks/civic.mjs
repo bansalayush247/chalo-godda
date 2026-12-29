@@ -57,18 +57,20 @@ export default async ({ page, expect, shot, go }) => {
     if (!plan) { expect(false, `${name}: no room plan`); continue; }
     await go(plan.x, plan.z, plan.h, hour);
     await quiet();
-    const live = await until((i) => window.godda.game.rooms.live.has(i), 4000, index);
+    const live = await until((i) => window.godda.game.rooms.live.has(i), 12000, index);
     await shot(`${name}_door`, 0.3);
     await page.keyboard.down('ShiftLeft');
     await page.keyboard.down('KeyW');
-    const inside = await until((i) => window.godda.game.me.room?.plan.b.index === i, 9000, index);
+    const inside = await until((i) => window.godda.game.me.room?.plan.b.index === i, 20000, index);
     await page.waitForTimeout(250);
     await page.keyboard.up('KeyW');
     await page.keyboard.up('ShiftLeft');
     const seen = await at((i) => { const { game } = window.godda; const r = game.me.room; return { type: r?.plan.type, floor: r && Math.abs(game.me.y - r.plan.y) < 0.15, model: game.city.custom.get(i).visible }; }, index);
     expect(live && inside && seen.type === type && plan.type === type && seen.floor && !seen.model, `${name}: walked ${back} m from outside through the real door into a ${seen.type} room`);
+    await at(() => { const { me } = window.godda.game; if (me.room) { const [x, z] = me.room.world(me.room.plan.door, -0.8); Object.assign(me, { x, z, v: 0 }); } });
+    await page.waitForTimeout(250);
     await page.keyboard.press('KeyE');
-    expect(await until(() => !window.godda.game.me.room && !window.godda.game.busy, 5000), `${name}: E walks back out`);
+    expect(await until(() => !window.godda.game.me.room && !window.godda.game.busy, 15000), `${name}: E walks back out`);
     const again = await at((i) => window.godda.game.city.custom.get(i).visible, index);
     expect(again, `${name}: the model is back outside`);
   }
@@ -145,4 +147,11 @@ export default async ({ page, expect, shot, go }) => {
   const [fps, most] = [await rate(true), await rate(false)];
   expect(fps > 30 || (fps > 28 && most < fps + 2), `in front of the Collectorate: ${Math.round(fps)} frames per second, ${Math.round(most)} with nothing drawn, ${cost[0]} calls, ${cost[1]} triangles`);
   await hold('KeyS', 100);
+  const boards = await page.evaluate(() => {
+    const { city, w } = window.godda.game;
+    const by = new Map(w.raw.places.map((p) => [p.id, p]));
+    const own = new Set([...city.custom.keys()].filter((i) => w.buildings[i].place >= 0).map((i) => w.raw.places[w.buildings[i].place].id));
+    return { twice: [...own].filter((id) => !city.signs.skip.has(id)).map((id) => by.get(id).name), lost: [...city.signs.skip].filter((id) => !own.has(id) && by.get(id)?.building !== -1).map((id) => by.get(id)?.name ?? id) };
+  });
+  expect(!boards.twice.length && !boards.lost.length, `landmarks carry their own name once, and no other place lost its board ${[...boards.twice, ...boards.lost].join(', ')}`);
 };

@@ -37,6 +37,9 @@ const SHAPES = {
   key: (s, c) => { s.rod(0.03, 0.012, c, 0, 0.09, 0, 10, 1, Math.PI / 2).box(0.012, 0.09, 0.012, '#c9ced1', 0, 0.03, 0).box(0.03, 0.05, 0.02, '#c8362c', 0.02, 0.13, 0); },
   bulb: (s, c) => { s.ball(0.05, c, 0, 0.12, 0).rod(0.026, 0.05, '#b9bcc0', 0, 0.06, 0, 8); },
   radio: (s, c) => { s.box(0.22, 0.13, 0.07, c, 0, 0.065, 0).rod(0.045, 0.075, '#1d1d1f', -0.05, 0.065, 0, 10, 1, Math.PI / 2).box(0.08, 0.03, 0.075, '#f0d04a', 0.055, 0.09, 0).rod(0.003, 0.18, '#c9ced1', 0.09, 0.2, 0, 4, 1, 0, -0.4); },
+  mouse: (s, c) => { s.ball(0.05, c, 0, 0.022, 0, 0.45, 0.62).box(0.008, 0.012, 0.02, '#c9ced1', 0, 0.045, -0.025); for (let i = 0; i < 5; i++) s.box(0.006, 0.006, 0.03, '#23262a', Math.sin(i) * 0.012, 0.012, -0.06 - i * 0.027, Math.cos(i) * 0.4); },
+  keys: (s, c) => { s.box(0.36, 0.02, 0.13, c, 0, 0.01, 0); for (let i = 0; i < 3; i++) s.box(0.32, 0.006, 0.024, '#7d8791', 0, 0.022, -0.036 + i * 0.036); },
+  laptop: (s, c) => { s.box(0.32, 0.016, 0.22, c, 0, 0.008, 0).box(0.28, 0.004, 0.1, '#23262a', 0, 0.017, -0.03).box(0.32, 0.21, 0.01, c, 0, 0.11, 0.13, 0, 0.24).box(0.29, 0.18, 0.013, '#5fa8e0', 0, 0.112, 0.13, 0, 0.24); },
   balloon: (s, c) => { s.ball(0.13, c, 0, 0.62, 0, 1.2).rod(0.003, 0.5, '#e8e2d2', 0, 0.25, 0, 4); },
 } satisfies Record<string, Draw>;
 export type Shape = keyof typeof SHAPES;
@@ -66,6 +69,7 @@ enter('gadget', [
   ['pen', 'कलम, 5', 'Pens, 5', 50, 'box', '#2d6aa8'], ['copy', 'कॉपी 200 पेज', 'Exercise book, 200 pages', 60, 'book', '#d9652a'], ['colour', 'रंग पेंसिल', 'Colour pencils', 85, 'box', '#f0d04a'], ['bagb', 'स्कूल बैग', 'School bag', 480, 'bag', '#2d4a78'], ['umbrella', 'छाता', 'Umbrella', 260, 'tool', '#1d1d1f'],
   ['bell', 'साइकिल घंटी', 'Bicycle bell', 70, 'bulb', '#c3c8cb'], ['pump', 'हवा पंप', 'Air pump', 320, 'tool', '#c8362c'], ['patch', 'पंचर किट', 'Puncture kit', 65, 'box', '#3f8a52'], ['cyclelock', 'साइकिल ताला', 'Bicycle lock', 140, 'box', '#23262a'], ['saddle', 'नई सीट', 'New saddle', 350, 'loaf', '#3a2a24'], ['tube', 'नया ट्यूब', 'New inner tube', 190, 'pot', '#23262a'],
   ['bulb', 'एलईडी बल्ब', 'LED bulb', 80, 'bulb', '#fdfbf0'], ['radio', 'रेडियो', 'Radio', 750, 'radio', '#a8283a'], ['iron', 'इस्त्री', 'Clothes iron', 640, 'tool', '#2d6aa8'], ['torch', 'टॉर्च', 'Torch', 190, 'tool', '#f0d04a'], ['heater', 'रूम हीटर', 'Room heater', 1150, 'radio', '#d9652a'], ['tv', 'एलईडी टीवी 32 इंच', 'LED television, 32 inch', 9990, 'frame', '#23262a'],
+  ['mouse', 'माउस', 'Mouse', 299, 'mouse', '#2d6aa8'], ['keys', 'कीबोर्ड', 'Keyboard', 549, 'keys', '#23262a'], ['pendrive', 'पेन ड्राइव 64 जीबी', 'Pen drive, 64 GB', 430, 'pack', '#c8362c'], ['ink', 'प्रिंटर की स्याही', 'Printer ink', 380, 'bottle', '#17a0c8'], ['router', 'वाई-फ़ाई राउटर', 'Wi-Fi router', 1250, 'box', '#23262a'], ['laptop', 'लैपटॉप 14 इंच', 'Laptop, 14 inch', 34990, 'laptop', '#9aa3ac'],
   ['steel', 'स्टील थाली सेट', 'Steel plates, set', 420, 'pot', '#c3c8cb'], ['cooker', 'प्रेशर कुकर', 'Pressure cooker', 1350, 'pot', '#aab0b4'], ['bucket', 'बाल्टी', 'Bucket', 180, 'pot', '#2d6aa8'], ['flask', 'थर्मस', 'Thermos flask', 550, 'can', '#c8362c'], ['kadhai', 'लोहे की कड़ाही', 'Iron pan', 390, 'pot', '#3a3a3c'],
   ['tyre', 'बाइक टायर', 'Motorcycle tyre', 1650, 'pot', '#1d1d1f'], ['engine', 'इंजन ऑयल', 'Engine oil', 420, 'bottle', '#c8362c'], ['battery', 'बैटरी', 'Battery', 1250, 'loaf', '#3f4a52'], ['rag', 'सीट कवर', 'Seat cover', 240, 'cloth', '#23262a'], ['pillow', 'तकिया, 2', 'Pillows, 2', 300, 'cloth', '#f4f1ea'], ['mattress', 'गद्दा', 'Mattress', 2400, 'cloth', '#5f8f8f'],
 ]);

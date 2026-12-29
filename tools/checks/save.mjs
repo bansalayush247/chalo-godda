@@ -1,6 +1,43 @@
 export default async ({ page, expect }) => {
   const KEY = 'godda.save.v1';
   const base = await page.evaluate((k) => { window.godda.game.store(); return JSON.parse(localStorage.getItem(k)); }, KEY);
+  const left = await page.evaluate(() => {
+    const { game, world } = window.godda;
+    for (const id of game.goods.keys()) if (!game.bag.some((q) => q.id === id)) game.give(id);
+    const b = world.buildings.find((q) => game.rooms.typeOf(q) === 'school' && Math.hypot(q.cx, q.cz) > 300 && game.rooms.plan(q));
+    const plan = game.rooms.plan(b);
+    Object.assign(game.me, { x: plan.x, z: plan.z, y: plan.y });
+    const room = game.rooms.open(b);
+    const [x, z] = room.world(0, -plan.d / 2);
+    Object.assign(game.me, { x, z });
+    return { kinds: game.goods.size, bag: game.bag.length, door: room.world(plan.door, 0) };
+  });
+  await page.waitForTimeout(400);
+  const inside = await page.evaluate(() => window.godda.game.me.room?.plan.type);
+  await page.reload();
+  await page.waitForFunction(() => window.godda, null, { timeout: 30000 });
+  await page.click('#play');
+  await page.waitForTimeout(600);
+  const back = await page.evaluate(([dx, dz]) => {
+    const { game } = window.godda;
+    const { me, camera, bag } = game;
+    return { bag: bag.length, away: Math.hypot(me.x - dx, me.z - dz), space: Math.hypot(me.x - camera.position.x, me.z - camera.position.z), hello: document.querySelector('#toasts').textContent };
+  }, left.door);
+  expect(left.bag === left.kinds && back.bag === left.kinds, `a bag with all ${left.kinds} kinds of things comes back complete: ${back.bag}`);
+  expect(inside === 'school' && back.away < 2 && back.space > 3, `who quits inside a school starts ${back.away.toFixed(1)} m from its door, with the camera ${back.space.toFixed(1)} m behind`);
+  expect(/Welcome back to Godda/.test(back.hello) && /Your toto waits \d+ m away|beside you/.test(back.hello), 'away from the chowk the greeting says where the toto is');
+  const ride = await page.evaluate(() => {
+    const { game } = window.godda;
+    game.store();
+    const [x, z] = [game.save.x, game.save.z];
+    Object.assign(game.me, { carrier: { en: '', hi: '', pose: () => ({}), leave: () => undefined }, x: x + 900 });
+    game.store();
+    game.me.carrier = null;
+    const kept = game.save.x === x && game.save.z === z;
+    game.me.x = x;
+    return kept;
+  });
+  expect(ride, 'who quits in a moving train starts where they got on');
   const junk = [null, -5, 'x', [], [[1], null, { id: 7, n: 'q' }], { a: { b: [] }, n: 1e99 }];
   const saves = [
     ['broken text', '{"money":'], ['not an object', '42'], ['a list', '[1,2]'],

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { Buffer } from './city';
 import { Kit, paint } from './models';
 import type { Feature, Play } from './play';
-import type { Road } from './world';
+import { crossing, type Road } from './world';
 
 interface Pole { x: number; y: number; z: number; ry: number }
 interface Cell { poles: Pole[]; pools: Buffer; wires: number[] }
@@ -13,7 +13,7 @@ const SMALL = ['residential', 'unclassified', 'living_street'];
 
 /** The pole and, apart from it, the lamp head. The road lies towards -z and the wires run along x. */
 function model(): [THREE.BufferGeometry, THREE.BufferGeometry] {
-  const pole = new Kit().cyl(0.085, 0.15, 8.2, '#a7a297', 0, 4.1, 0, 7).box(0.09, 0.09, 1.5, '#75624a', 0, 7.7, 0).cyl(0.028, 0.028, 1.6, '#8c9296', 0, 0, 0, 5, [Math.PI / 2 - 0.2, 0, 0], [0, 6.85, -0.78]);
+  const pole = new Kit().cyl(0.085, 0.15, 8.2, '#a7a297', 0, 4.1, 0, 7).box(0.09, 0.09, 1.5, '#75624a', 0, 7.7, 0).cyl(0.028, 0.028, 1.6, '#8c9296', 0, 0, 0, 5, [Math.PI / 2 + 0.2, 0, 0], [0, 6.85, -0.78]);
   for (const z of [-0.65, 0, 0.65]) pole.cyl(0.035, 0.05, 0.14, '#8a4b36', 0, 7.81, z, 6);
   return [pole.mesh().geometry, new Kit().box(0.2, 0.07, 0.52, '#ffffff', 0, 6.98, -1.72).mesh().geometry];
 }
@@ -65,8 +65,13 @@ export function poles(play: Play): Feature {
         const lit = (px: number, pz: number, power: number): number => b.vert(px, world.road(px, pz) + 0.28, pz, 0, 1, 0, 0, 0, warm.clone().multiplyScalar(power));
         const [cx, cz] = [x + tx * 1.8, z + tz * 1.8];
         const mid = lit(cx, cz, 0.5);
-        for (let i = 0; i < 12; i++) { const [c, n] = [Math.cos((i / 12) * Math.PI * 2), Math.sin((i / 12) * Math.PI * 2)]; lit(cx + c * 3.6, cz + n * 3.6, 0.24); lit(cx + c * 9, cz + n * 9, 0); }
-        for (let i = 0; i < 12; i++) { const [p, o] = [mid + 1 + i * 2, mid + 1 + ((i + 1) % 12) * 2]; b.i.push(mid, o, p, p, o, o + 1, p, o + 1, p + 1); }
+        const near = world.around(cx, cz, 9);
+        for (let i = 0; i < 24; i++) {
+          const [c, n] = [Math.cos((i / 24) * Math.PI * 2), Math.sin((i / 24) * Math.PI * 2)];
+          const stop = Math.min(...near.map((h) => crossing(h.pts, cx, cz, c, n)));
+          for (const far of [Math.min(3.6, stop), Math.min(9, stop)]) lit(cx + c * far, cz + n * far, far < 3.6 ? 0.5 - far * 0.0722 : (9 - far) * 0.0444);
+        }
+        for (let i = 0; i < 24; i++) { const [p, o] = [mid + 1 + i * 2, mid + 1 + ((i + 1) % 24) * 2]; b.i.push(mid, o, p, p, o, o + 1, p, o + 1, p + 1); }
         if (last && Math.hypot(last.x - x, last.z - z) < 62)
           for (const w of [-0.65, 0, 0.65]) {
             const end = (p: Pole): [number, number, number] => [p.x + Math.sin(p.ry) * w, p.y + 7.88, p.z + Math.cos(p.ry) * w];

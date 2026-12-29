@@ -53,7 +53,7 @@ export function flame(q: Shop, x: number, y: number, z: number, size = 1): void 
 export function light(q: Shop, z = -q.d * 0.5, power = 9): void {
   const { f, w, d, h } = q;
   f.tube(0, h - 0.18, z, 0, power);
-  if (w > 5 || d > 4.6) f.tube(q.m * w * 0.3, h - 0.3, -d + 0.12, 0, power * 0.7);
+  if (w > 5 || d > 4.6) f.tube(q.m * Math.min(w * 0.3, w / 2 - 0.66), h - 0.3, -d + 0.12, 0, power * 0.7);
 }
 export const KEEPERS: Partial<Look>[] = [
   { woman: false, wear: 'shirt', over: 'sweater', head: 'bare' }, { woman: false, wear: 'kurta', over: 'vest', head: 'bare', face: 'glasses' }, { woman: false, wear: 'shirt', over: 'jacket', head: 'cap' }, { woman: true, wear: 'saree', over: 'shawl', head: 'bare' },

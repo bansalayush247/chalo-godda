@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { canvas, FONT, texture } from '../city';
-import { CLIP, Kit } from '../models';
+import { CLIP, Kit, type Look } from '../models';
 import type { Play } from '../play';
 import type { Fitter } from '../rooms';
 import type { Dispatcher } from './dispatch';
@@ -90,6 +90,8 @@ function rules(): THREE.Material {
 
 /** The booking hall: counters with clerks behind glass, live boards, benches and a weighing machine. */
 export function bookingHall(play: Play, ride: Ride, d: Dispatcher, screens: Screens): Fitter {
+  heads();
+  timetable();
   return (f) => {
     const { w, d: deep, h } = f.plan;
     const { kit: k, glow: lit } = f;
@@ -169,7 +171,8 @@ export function bookingHall(play: Play, ride: Ride, d: Dispatcher, screens: Scre
       f.solid(Math.min(ax, bx), Math.min(az, bz), Math.max(ax, bx), Math.max(az, bz));
       for (const i of taken) {
         const [px, pz] = at((i - (seats - 1) / 2) * 0.6, -0.02);
-        f.person({ x: px, z: pz, turn, pose: 'sit', seatY: 0.46, look: looks[who % 5] as never, act: who % 3 === 1 ? 'talk' : undefined });
+        const guest = { x: px, z: pz, turn, pose: 'sit', seatY: 0.46, look: looks[who % 5] as Partial<Look>, act: who % 3 === 1 ? 'talk' : undefined } as const;
+        f.soon(() => f.person(guest));
         const [gx, gz] = at((i - (seats - 1) / 2) * 0.6 + 0.1, -0.5);
         if (who % 2 === 0) k.box(0.42, 0.34, 0.26, ['#7a3a2a', '#2f4a6b', '#4a5a3a'][who % 3], 0, 0.17, 0, [0, turn + 0.3, 0], [gx, 0, gz]).box(0.2, 0.03, 0.03, '#26262a', 0, 0.37, 0, [0, turn + 0.3, 0], [gx, 0, gz]);
         who++;
@@ -182,7 +185,7 @@ export function bookingHall(play: Play, ride: Ride, d: Dispatcher, screens: Scre
 
     if (w > 5 && free > 3) weigh(w / 2 - 0.62, -1.75 - (free > 3.4 ? 0 : 0));
     k.cyl(0.2, 0.17, 0.62, '#2f7d4a', left + 0.35, 0.31, -free + 0.55, 12).cyl(0.2, 0.17, 0.62, '#2d62a8', left + 0.35, 0.31, -free + 1.05, 12);
-    if (w > 7) { const x = w / 2 - 0.4; k.box(0.5, 1.15, 0.45, '#c9d2d6', x, 0.58, -free + 0.6).box(0.52, 0.3, 0.47, '#5e8fae', x, 1.3, -free + 0.6).cyl(0.02, 0.02, 0.1, '#c9a24a', x - 0.3, 0.95, -free + 0.6, 6, [0, 0, Math.PI / 2], [0, 0, 0]); f.solid(x - 0.27, -free + 0.34, x + 0.27, -free + 0.86); }
+    if (w > 7) { const x = w / 2 - 0.4; k.box(0.5, 1.15, 0.45, '#c9d2d6', x, 0.58, -free + 0.6).box(0.52, 0.3, 0.47, '#5e8fae', x, 1.3, -free + 0.6).cyl(0.02, 0.02, 0.1, '#c9a24a', 0, 0, 0, 6, [0, 0, Math.PI / 2], [x - 0.3, 0.95, -free + 0.6]); f.solid(x - 0.27, -free + 0.34, x + 0.27, -free + 0.86); }
     const cz = -Math.min(free / 2, 4);
     for (const x of w > 7 ? [-w / 4, w / 4] : [0]) { f.fan(x, cz - 0.6, 1.1, '#6d5138'); f.tube(x, h - 0.1, cz + 0.9, 0, 9); }
     if (h > 2.6) { const c = f.add(new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.35), screens.time.face)); c.position.set(0, h - 0.24, zc + 0.24); k.box(0.76, 0.4, 0.1, '#1b1c1e', 0, h - 0.24, zc + 0.18); }

@@ -21,6 +21,7 @@ export class Town {
   show(o: THREE.Object3D, x: number, z: number, far = 1400): void {
     const holder = new THREE.Group().add(o);
     this.play.scene.add(holder);
+    this.play.city.roofs.add(holder);
     this.play.city.streamed.push({ x, z, far, o: holder });
   }
   /** Puts a model in place of a generic building, also when its room is already open. */
@@ -30,7 +31,7 @@ export class Town {
     if (room && me.room !== room) { room.free(); rooms.live.delete(b.index); }
     city.replace(b.index, model, far);
     b.h = height;
-    if (b.place >= 0) city.signs.skip.add(b.place);
+    if (b.place >= 0) city.signs.skip.add(this.play.world.raw.places[b.place].id);
     this.clear((x, z) => inRing(x, z, b.pts), b.cx, b.cz, 60);
   }
   door(i: number, leaf: THREE.Object3D): void {
@@ -114,7 +115,7 @@ export class Frame {
     this.solid(at.map(([x, z]) => [x, z, x, z, r]));
   }
   /** A walkable surface over a rectangle, with its height in this frame. */
-  deck(x0: number, z0: number, x1: number, z1: number, y: (x: number, z: number) => number, solid = false): void {
+  deck(x0: number, z0: number, x1: number, z1: number, y: (x: number, z: number) => number, solid?: boolean): void {
     this.world.raise({ pts: [this.out(x0, z0), this.out(x1, z0), this.out(x1, z1), this.out(x0, z1)].flat(), solid, y: (wx, wz) => this.y + y(...this.into(wx, wz)) });
   }
   /** Steps from the ground up to the floor at z0, going down towards +z. */

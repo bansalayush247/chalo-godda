@@ -112,8 +112,8 @@ const bikes = (wheels: Wheels): Plan => (q) => {
   let n = 0;
   const wallN = Math.floor((d - 1.1) / 1.35);
   if (w > 3.4 && w < 5) for (let i = 0; i < Math.floor((d - 1.5) / 1.75); i++) place(m * (w / 2 - 0.68), -1.55 - i * 1.95, m * -0.2, n++);
-  else if (w > 3.4) for (let i = 0; i < wallN; i++) place(m * (w / 2 - 1.02), -0.85 - (i + 0.35) * 1.35, m * -1.15, n++);
-  if (w > 6.4) for (let i = 0; i < Math.floor((d - 3.4) / 1.35); i++) place(-m * (w / 2 - 1.02), -0.85 - (i + 0.35) * 1.35, m * 1.15, n++);
+  else if (w > 3.4) for (let i = 0; i < wallN; i++) place(m * (w / 2 - 1.17), -0.85 - (i + 0.35) * 1.35, m * -1.15, n++);
+  if (w > 6.4) for (let i = 0; i < Math.floor((d - 3.4) / 1.35); i++) place(-m * (w / 2 - 1.17), -0.85 - (i + 0.35) * 1.35, m * 1.15, n++);
   if (w > 8.4 && d > 6) place(0, -d * 0.42, 0.4, n++);
   if (!spots.length) { s.at(m * (w / 2 - 0.5), -d + 1.2); drawBike(s, stock[first].style, stock[first].color); f.solid(m * (w / 2 - 0.5) - 0.35, -d + 0.2, m * (w / 2 - 0.5) + 0.35, -d + 2.1); spots.push({ m: stock[first], x: m * (w / 2 - 0.5), z: -d + 1.2 }); }
   for (const o of stock) if (!spots.some((p) => p.m === o)) spots.push({ m: o, x: spots[0].x, z: spots[0].z });

@@ -99,7 +99,7 @@ const sweetsCase: Plan = (q) => {
   digital(q, -side * 0.35, 1.06, b.z);
   s.at(0, 0);
   light(q, b.front);
-  wallClock(q.back(), 0, h - 0.4, 0.04, '#c9973e');
+  wallClock(q, q.back(), 0, h - 0.4, 0.04, '#c9973e');
   const keeper = q.person(0, b.kz, Math.PI, { woman: false, over: 'apron', head: 'bare', top: '#e8e2d2' });
   if (cook && d > 3.2) f.person({ x: side * (w / 2 - 0.45), z: b.kz - 0.1, turn: Math.PI, act: 'stir', look: { woman: false, over: 'vest', head: 'gamcha' } });
   sell(q, { keeper, home: [0, b.kz, Math.PI], buyer: [0, b.bz], goods: SWEETS, way: 'lift', hello: ['Fresh and hot. What will you have?', 'गरमा-गरम है! क्या दें?'], label: ['Buy sweets', 'मिठाई लीजिए'], from: (i) => (i === 0 && cook ? [side * Math.max(0.3, w / 2 - 1), b.kz] : [((i % 4) / 3 - 0.5) * (w - 1.2 - cook) - (side * cook) / 2, b.kz]), desk: [-side * 0.35, 1.06, b.z] });
