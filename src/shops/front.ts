@@ -1,4 +1,4 @@
-import { chair, hangCloth, hangShirt, mannequin, packs, rack, sack, stool, strings, strip, tyre, type Shop } from './parts';
+import { bench, chair, cooler, garland, hangCloth, hangShirt, laid, mannequin, packs, photos, rack, sack, stool, strings, strip, tower, tyre, type Shop } from './parts';
 import { BRIGHT, CLOTHS, pick, STEEL, type Stock } from './stock';
 
 type Awning = 'tin' | 'stripes' | 'tarp' | 'slab' | 'thatch' | 'none';
@@ -58,7 +58,7 @@ export const FRONTS: Record<string, (q: Shop) => void> = {
     const { r } = q;
     awning(q, pick(r, ['tin', 'tarp', 'stripes', 'slab'] as const), pick(r, ['#8d9aa0', '#2d6aa8', '#c8362c', '#3f8a52']));
     over(q, 0.2, 0.36, (s) => strip(q, s, 0.36, 0.5), Math.min(0.75, q.f.plan.doorW / 2 - 0.35));
-    stand(q, 0.28, (s, x, y, z, e) => { if (e > 0) { s.at(0, 0.24, 0, y); sack(s, x, z, 0.25, 0.5, '#d8a03a'); } else s.box(0.5, 0.34, 0.34, '#c8362c', x, y + 0.17, z).box(0.5, 0.34, 0.34, '#2d6aa8', x, y + 0.52, z).box(0.46, 0.1, 0.35, '#f4ecd6', x, y + 0.52, z); });
+    stand(q, 0.28, (s, x, y, z, e) => { if (e > 0) { s.at(0, 0.24, 0, y); sack(s, x, z, 0.25, 0.5, '#d8a03a'); } else { s.afar(() => s.box(0.5, 0.6, 0.34, '#c8362c', x, y + 0.3, z)).model('crate', x, y, z, 0.04, '#c8362c').model('crate', x, y + 0.28, z, -0.05, '#2d6aa8'); for (let i = 0; i < 10; i++) s.model(`soda${i % 3}`, x + ((i % 5) - 2) * 0.092, y + 0.31, z + (i < 5 ? 0.07 : -0.06), i, '', 0.92); } });
   },
   sweets(q) {
     awning(q, 'stripes', pick(q.r, ['#d9652a', '#c8362c', '#e2a72e']));
@@ -67,20 +67,20 @@ export const FRONTS: Record<string, (q: Shop) => void> = {
   },
   chai(q) {
     awning(q, pick(q.r, ['thatch', 'tarp', 'tin'] as const), pick(q.r, ['#2f5f9a', '#d9752a', '#7f8a8e']));
-    stand(q, 0.34, (s, x, y, z, e) => { if (e === q.m) { s.box(0.32, 0.42, 0.66, '#7a5233', x, y + 0.21, z); s.at(0, 0.24, 0, y); s.rod(0.034, 0.08, '#b5643c', x, 0.46, z, 7, 1.3); } else { s.at(0, 0.24, 0, y); s.rod(0.2, 0.5, '#8d9296', x, 0.25, z, 10).rod(0.12, 0.05, '#23262a', x, 0.52, z, 8); } });
+    stand(q, 0.34, (s, x, y, z, e) => { if (e === q.m) { s.at(0, 0.24, 0, y); bench(s, x, z, 0.68, Math.PI / 2); s.model('kulhad', x, 0.45, z).model('kulhad', x + 0.04, 0.45, z + 0.2); } else { s.at(0, 0.24, 0, y); s.afar(() => s.rod(0.2, 0.5, '#8d9296', x, 0.25, z, 10)).fit('drum', x, 0, z, 0.42, 0.62, 0.42, 1, '#8d9296'); } });
   },
   dhaba(q) {
     awning(q, pick(q.r, ['tarp', 'tin', 'thatch'] as const), pick(q.r, ['#d9652a', '#5f8f6a', '#2d6aa8']));
-    stand(q, 0.36, (s, x, y, z, e) => { if (e === q.m) { s.box(0.66, 0.6, 0.55, '#a8543a', x, y + 0.3, z).rod(0.26, 0.2, '#6a5a4a', x, y + 0.7, z, 12, 0.8).rod(0.18, 0.02, '#1d1410', x, y + 0.81, z, 10); q.f.glow.cyl(0.15, 0.15, 0.01, '#e8501e', x, y + 0.825, z + 0.24, 10); } else { stool(s.at(0, 0.24, 0, y), x, z, 0.42, '#c8362c'); } });
+    stand(q, 0.36, (s, x, y, z, e) => { if (e === q.m) { s.afar(() => s.box(0.66, 0.8, 0.6, '#a8543a', x, y + 0.4, z)).fit('tandoor', x, y, z, 0.7, 0.8, 0.7); q.f.glow.cyl(0.15, 0.15, 0.01, '#e8501e', x, y + 0.72, z + 0.24, 14); } else { stool(s.at(0, 0.24, 0, y), x, z, 0.42, '#c8362c'); } });
   },
   diner(q) {
     awning(q, 'slab', '#8a2f26');
     banner(q, ['#23262a', '#f0d04a', '#c8362c']);
-    stand(q, 0.26, (s, x, y, z) => { s.box(0.4, 0.3, 0.4, '#8a4a32', x, y + 0.15, z).ball(0.26, '#4f7a3a', x, y + 0.55, z, 1.3); });
+    stand(q, 0.26, (s, x, y, z) => { s.afar(() => s.box(0.4, 0.7, 0.4, '#4f7a3a', x, y + 0.35, z)).fit('plant', x, y, z, 0, 0.92, 0, x); });
   },
   bakery(q) {
     awning(q, 'stripes', '#d1708a');
-    stand(q, 0.3, (s, x, y, z) => { s.box(0.55, 1.1, 0.5, '#e8e2d2', x, y + 0.55, z).box(0.5, 0.5, 0.52, '#9fc4d0', x, y + 0.75, z).box(0.55, 0.05, 0.5, '#c8362c', x, y + 1.12, z); }, 0.45, [q.m]);
+    stand(q, 0.3, (s, x, y, z) => { s.at(0, 0.24, 0, y); cooler(s, x, z, 0.58, '#c8362c', 1); }, 0.45, [q.m]);
   },
   saree(q) {
     awning(q, 'slab', pick(q.r, CLOTHS));
@@ -98,16 +98,16 @@ export const FRONTS: Record<string, (q: Shop) => void> = {
   },
   shoes(q) {
     awning(q, 'stripes', pick(q.r, ['#2d6aa8', '#23262a']));
-    stand(q, 0.36, (s, x, y, z) => { for (let k = 0; k < 4; k++) { s.box(0.7, 0.02, 0.2, STEEL, x, y + 0.25 + k * 0.27, z + 0.12 - k * 0.09, 0, 0.35); for (let i = 0; i < 4; i++) s.box(0.07, 0.05, 0.19, pick(q.r, ['#1d1b1a', '#7a4a28', '#b8322a', '#e9e6de', '#2d6aa8']), x - 0.25 + i * 0.165, y + 0.29 + k * 0.27, z + 0.12 - k * 0.09, 0, 0.35); } });
-    over(q, 0.24, 0.34, (s) => (x, y) => { s.box(0.07, 0.2, 0.05, pick(q.r, BRIGHT), x - 0.05, y - 0.16, 0.34, 0, 0, 0.1).box(0.07, 0.2, 0.05, pick(q.r, BRIGHT), x + 0.05, y - 0.16, 0.34, 0, 0, -0.1); }, 0.8);
+    stand(q, 0.36, (s, x, y, z) => { for (let k = 0; k < 4; k++) { s.box(0.7, 0.02, 0.24, STEEL, x, y + 0.25 + k * 0.27, z + 0.12 - k * 0.09, 0, 0.35); for (let i = 0; i < 3; i++) { const [name, c] = [pick(q.r, ['pair-formal', 'pair-sport', 'pair-sandal', 'pair-heel']), pick(q.r, ['#1d1b1a', '#7a4a28', '#b8322a', '#e9e6de', '#2d6aa8'])]; s.model(name, x + (i - 1) * 0.23, y + 0.262 + k * 0.27, z + 0.12 - k * 0.09, 0, c, 0.88, 0.35); } } });
+    over(q, 0.24, 0.34, (s) => (x, y) => { s.model('slippers', x, y - 0.16, 0.36, Math.PI, pick(q.r, BRIGHT), 0.9, Math.PI / 2); }, 0.8);
   },
   mobile(q) {
     banner(q, pick(q.r, [['#1f3f9a', '#ffffff', '#f0d04a'], ['#d9652a', '#ffffff', '#23262a'], ['#1f8f95', '#f0d04a', '#ffffff']]));
     const { s } = q;
     const { doorW, doorH } = q.f.plan;
     q.out();
-    for (const e of [-1, 1]) if (q.w / 2 - doorW / 2 > 0.3) s.box(0.5, 1.5, 0.03, pick(q.r, BRIGHT), e * (doorW / 2 + 0.36), doorH * 0.55, 0.04).box(0.3, 0.62, 0.035, '#23262a', e * (doorW / 2 + 0.36), doorH * 0.6, 0.045).box(0.26, 0.54, 0.04, '#9fd0ea', e * (doorW / 2 + 0.36), doorH * 0.6, 0.045);
-    stand(q, 0.24, (t, x, y, z) => { t.box(0.46, 1.15, 0.03, '#f4f1ea', x, y + 0.6, z, 0, -0.14).box(0.3, 0.55, 0.035, pick(q.r, BRIGHT), x, y + 0.7, z + 0.01, 0, -0.14).box(0.4, 0.05, 0.4, '#5f666a', x, y + 0.03, z); }, 0.5, [q.m]);
+    for (const e of [-1, 1]) if (q.w / 2 - doorW / 2 > 0.3) s.box(0.5, 1.5, 0.03, pick(q.r, BRIGHT), e * (doorW / 2 + 0.36), doorH * 0.55, 0.04).model(`poster${(q.f.plan.seed + (e > 0 ? 3 : 0)) % 8}`, e * (doorW / 2 + 0.36), doorH * 0.7, 0.06, 0, '', 1.1).model(`poster${(q.f.plan.seed + (e > 0 ? 5 : 2)) % 8}`, e * (doorW / 2 + 0.36), doorH * 0.4, 0.06, 0, '', 1.1);
+    stand(q, 0.24, (t, x, y, z) => { t.box(0.46, 1.15, 0.03, '#f4f1ea', x, y + 0.6, z, 0, -0.14).model(`poster${q.f.plan.seed % 8}`, x, y + 0.72, z + 0.02, 0, '', [1.05, 1.5, 1], -0.14).box(0.4, 0.05, 0.4, '#5f666a', x, y + 0.03, z); }, 0.5, [q.m]);
   },
   medicine(q) {
     awning(q, 'slab', '#2f7a4a');
@@ -116,7 +116,7 @@ export const FRONTS: Record<string, (q: Shop) => void> = {
     q.out();
     const x = q.m * Math.min(doorW / 2 + 0.22, q.w / 2);
     s.box(0.5, 0.5, 0.1, '#f8f8f4', x, doorH + 0.05, 0.62).box(0.36, 0.11, 0.12, '#c8202c', x, doorH + 0.05, 0.62).box(0.11, 0.36, 0.12, '#c8202c', x, doorH + 0.05, 0.62);
-    stand(q, 0.42, (t, a, y, z) => { t.box(0.8, 0.04, 0.3, '#9fc4c0', a, y + 0.43, z); for (const e of [-0.32, 0.32]) t.box(0.05, 0.42, 0.26, STEEL, a + e, y + 0.21, z); }, 0.4, [q.m]);
+    stand(q, 0.42, (t, a, y, z) => { t.at(0, 0.24, 0, y); bench(t, a, z, 0.84, 0, STEEL); }, 0.4, [q.m]);
   },
   jewel(q) {
     const { s } = q;
@@ -124,26 +124,27 @@ export const FRONTS: Record<string, (q: Shop) => void> = {
     q.out();
     s.box(doorW + 0.6, 0.12, 0.5, '#c9973e', 0, doorH + 0.28, 0.28).box(doorW + 0.5, 0.05, 0.52, '#7a1f33', 0, doorH + 0.21, 0.28);
     for (const e of [-1, 1]) s.box(0.2, doorH, 0.14, '#7a1f33', e * (doorW / 2 + 0.17), doorH / 2, 0.08).box(0.06, doorH * 0.9, 0.16, '#c9973e', e * (doorW / 2 + 0.17), doorH / 2, 0.08);
-    for (let i = 0; i < 9; i++) s.ball(0.045, i % 2 ? '#f0a020' : '#e8651f', (i / 8 - 0.5) * doorW, doorH - 0.06 - Math.sin((i / 8) * Math.PI) * 0.16, 0.32);
+    garland(s, -doorW / 2, doorW / 2, doorH - 0.02, 0.32);
+    for (const e of [-1, 1]) s.model('garland', (e * doorW) / 2, doorH - 0.02, 0.32, 0, '', [0.9, 0.7, 0.9]);
   },
   hardware(q) {
     awning(q, 'tin', '#8d9296');
-    over(q, 0.34, 0.36, (s) => (x, y, i) => { if (i % 3 === 0) s.rod(0.13, 0.05, ['#d9a92f', '#2d6aa8', '#3f8a52'][i % 9 % 3], x, y - 0.24, 0.36, 12, 1, Math.PI / 2).rod(0.07, 0.055, '#a8543a', x, y - 0.24, 0.36, 8, 1, Math.PI / 2); else s.rod(0.1, 0.2, pick(q.r, BRIGHT), x, y - 0.26, 0.36, 8, 1.2); }, 0.8);
-    stand(q, 0.32, (s, x, y, z, e) => { if (e === q.m) for (let i = 0; i < 6; i++) s.rod(0.035, 1.7 + (i % 3) * 0.1, i % 2 ? '#e8e2d2' : '#6d7073', x - 0.2 + i * 0.08, y + 0.86, z - 0.12 + (i % 2) * 0.06, 7, 1, -0.12); else for (let k = 0; k < 3; k++) s.box(0.55, 0.15, 0.4, k % 2 ? '#a9a197' : '#9a9285', x, y + 0.08 + k * 0.16, z, k * 0.06); });
+    over(q, 0.34, 0.36, (s) => (x, y, i) => { s.box(0.006, 0.12, 0.006, '#5f666a', x, y - 0.05, 0.36); if (i % 3 === 0) s.model('coil', x, y - 0.1, 0.36, 0, ['#d9a92f', '#2d6aa8', '#3f8a52'][Math.floor(i / 3) % 3]); else s.fit('bucket-new', x, y - 0.36, 0.36, 0.25, 0.26, 0.25, i, pick(q.r, BRIGHT)); }, 0.8);
+    stand(q, 0.32, (s, x, y, z, e) => { if (e === q.m) for (let i = 0; i < 6; i++) s.rod(0.035, 1.7 + (i % 3) * 0.1, i % 2 ? '#e8e2d2' : '#6d7073', x - 0.2 + i * 0.08, y + 0.86, z - 0.12 + (i % 2) * 0.06, 14, 1, -0.12); else { s.afar(() => s.box(0.6, 0.5, 0.42, '#9a9285', x, y + 0.25, z)); for (let k = 0; k < 3; k++) s.fit('cement', x, y + k * 0.15, z, 0.62, 0.17, 0.42, k * 0.06); }  });
   },
   books(q) {
     awning(q, pick(q.r, ['stripes', 'tarp'] as const), pick(q.r, ['#2f6b3f', '#8c3f86']));
-    over(q, 0.3, 0.34, (s) => (x, y, i) => { s.box(0.24, 0.3, 0.02, BRIGHT[i % 9], x, y - 0.2, 0.34).box(0.18, 0.1, 0.024, '#f4ecd6', x, y - 0.15, 0.34); }, 0.8);
-    stand(q, 0.36, (s, x, y, z) => { s.box(0.7, 0.6, 0.5, '#8f6a42', x, y + 0.3, z); for (let i = 0; i < 8; i++) s.box(0.14, 0.03 + (i % 3) * 0.02, 0.2, BRIGHT[i % 10], x - 0.25 + (i % 4) * 0.166, y + 0.63, z - 0.12 + Math.floor(i / 4) * 0.24); });
+    over(q, 0.3, 0.34, (s) => (x, y, i) => { s.model(i % 3 ? `calendar${i % 4}` : 'globe', x, i % 3 ? y : y - 0.36, 0.35, 0, '', i % 3 ? 0.72 : 0.9); }, 0.8);
+    stand(q, 0.36, (s, x, y, z) => { s.box(0.7, 0.6, 0.5, '#8f6a42', x, y + 0.3, z); for (let i = 0; i < 6; i++) s.model(`bookpile${(i * 3) % 4}`, x - 0.23 + (i % 3) * 0.23, y + 0.6, z - 0.12 + Math.floor(i / 3) * 0.25, 0.1 * (i % 3), '', 0.95); });
   },
   cycle(q) {
     awning(q, 'tarp', pick(q.r, ['#d9652a', '#2d6aa8']));
-    over(q, 0.5, 0.34, (s) => (x, y) => { s.rod(0.26, 0.03, '#1d1d1f', x, y - 0.32, 0.34, 14, 1, Math.PI / 2).rod(0.235, 0.034, '#c9c4b6', x, y - 0.32, 0.34, 14, 1, Math.PI / 2).rod(0.03, 0.05, STEEL, x, y - 0.32, 0.34, 6, 1, Math.PI / 2); }, 0.9);
-    stand(q, 0.34, (s, x, y, z) => { s.rod(0.26, 0.2, '#5f8fa8', x, y + 0.1, z, 12, 1.1).rod(0.27, 0.01, '#4f6a5c', x, y + 0.2, z, 12); }, 0.45, [q.m]);
+    over(q, 0.5, 0.34, (s) => (x, y) => { s.model('wheel-cycle', x, y - 0.33, 0.34, 0, '', 0.85); }, 0.9);
+    stand(q, 0.34, (s, x, y, z) => { s.afar(() => s.rod(0.26, 0.2, '#5f8fa8', x, y + 0.1, z, 12, 1.1)).fit('tub', x, y, z, 0.62, 0.26, 0.5).box(0.5, 0.006, 0.38, '#4a5f62', x, y + 0.19, z); }, 0.45, [q.m]);
   },
   electronics(q) {
     banner(q, ['#23262a', '#e2a72e', '#c8362c']);
-    stand(q, 0.34, (s, x, y, z) => { s.box(0.62, 1.3, 0.55, pick(q.r, ['#d8dde0', '#a8283a', '#8d9296']), x, y + 0.66, z).box(0.6, 0.02, 0.56, '#5f666a', x, y + 0.92, z).box(0.03, 0.3, 0.05, STEEL, x + 0.24, y + 0.75, z + 0.29).box(0.03, 0.2, 0.05, STEEL, x + 0.24, y + 1.08, z + 0.29); });
+    stand(q, 0.34, (s, x, y, z) => { const [c, name] = [pick(q.r, ['#d8dde0', '#a8283a', '#8d9296']), pick(q.r, ['fridge-home', 'washer-top', 'cooler'])]; s.afar(() => s.box(0.62, 1.1, 0.55, c, x, y + 0.55, z)).model(name, x, y, z, 0, c); });
   },
   barber(q) {
     awning(q, 'stripes', '#2d4a9a');
@@ -151,29 +152,29 @@ export const FRONTS: Record<string, (q: Shop) => void> = {
     const { doorW, doorH } = q.f.plan;
     q.out();
     const x = q.m * Math.min(doorW / 2 + 0.2, q.w / 2 + 0.05);
-    for (let k = 0; k < 7; k++) s.rod(0.075, 0.1, ['#f4f1ea', '#c8202c', '#f4f1ea', '#2d4a9a'][k % 4], x, doorH * 0.5 + k * 0.1, 0.16, 10);
+    for (let k = 0; k < 7; k++) s.rod(0.075, 0.1, ['#f4f1ea', '#c8202c', '#f4f1ea', '#2d4a9a'][k % 4], x, doorH * 0.5 + k * 0.1, 0.16, 20);
     s.ball(0.09, STEEL, x, doorH * 0.5 + 0.74, 0.16).ball(0.09, STEEL, x, doorH * 0.5 - 0.08, 0.16);
   },
   utensils(q) {
     awning(q, 'slab', '#c9973e');
-    over(q, 0.27, 0.36, (s) => (x, y, i) => { if (i % 3) s.rod(0.13, 0.05, i % 2 ? STEEL : '#c9973e', x, y - 0.2, 0.36, 12, 1, Math.PI / 2); else s.rod(0.11, 0.17, pick(q.r, BRIGHT), x, y - 0.22, 0.36, 10, 1.2); }, 0.7);
-    stand(q, 0.3, (s, x, y, z, e) => { for (let k = 0; k < 4; k++) s.rod(0.26 - k * 0.035, 0.2, e > 0 ? pick(q.r, BRIGHT) : STEEL, x, y + 0.1 + k * 0.2, z, 12, 1.1); });
+    over(q, 0.27, 0.36, (s) => (x, y, i) => { s.box(0.006, 0.1, 0.006, '#5f666a', x, y - 0.03, 0.36); if (i % 3) s.model(i % 2 ? 'kadhai' : 'pan-brass', x, y - 0.24, 0.36, 0, '', 0.72, Math.PI / 2); else s.fit('bucket-new', x, y - 0.34, 0.36, 0.24, 0.25, 0.24, i, pick(q.r, BRIGHT)); }, 0.7);
+    stand(q, 0.3, (s, x, y, z, e) => { const c = e > 0 ? pick(q.r, BRIGHT) : ''; s.afar(() => s.rod(0.22, 0.7, c || STEEL, x, y + 0.35, z, 12)); if (e > 0) tower(s, 'bucket-new', x, y, z, 7, 0.07, (i) => BRIGHT[(i * 3 + q.f.plan.seed) % 10]); else for (let k = 0; k < 3; k++) s.fit('steelpot', x, y + k * 0.27, z, 0.4 - k * 0.07, 0.29, 0.4 - k * 0.07, k); });
   },
   furniture(q) {
     awning(q, 'tarp', '#5f8f6a');
-    stand(q, 0.34, (s, x, y, z, e) => { if (e === q.m) for (let k = 0; k < 4; k++) chair(s.at(0, 0.24, 0, y + k * 0.09), x, z, Math.PI, '#c8362c'); else s.box(0.62, 1.6, 0.42, '#7a5233', x, y + 0.82, z).box(0.27, 1.45, 0.02, '#9a6f42', x - 0.15, y + 0.82, z + 0.215).box(0.27, 1.45, 0.02, '#9a6f42', x + 0.15, y + 0.82, z + 0.215); });
+    stand(q, 0.34, (s, x, y, z, e) => { if (e === q.m) for (let k = 0; k < 4; k++) chair(s.at(0, 0.24, 0, y + k * 0.09), x, z, Math.PI, '#c8362c'); else s.afar(() => s.box(0.62, 1.6, 0.42, '#7a5233', x, y + 0.82, z)).fit('almirah', x, y, z, 0.66, 1.7, 0.42, 0, pick(q.r, ['#7a5233', '#4a6a8a', '#6a7a5a'])); });
   },
   photo(q) {
     banner(q, ['#8c2f6b', '#f0d04a', '#ffffff']);
     const { s } = q;
     const { doorW, doorH } = q.f.plan;
     q.out();
-    for (const e of [-1, 1]) if (q.w / 2 - doorW / 2 > 0.25) for (let i = 0; i < 6; i++) s.box(0.2, 0.26, 0.02, '#f8f5ea', e * (doorW / 2 + 0.24 + (i % 2) * 0.24), doorH * 0.4 + Math.floor(i / 2) * 0.32, 0.05).box(0.16, 0.2, 0.024, ['#9fc4d8', '#c88a6a', '#a8c48a', '#e8b86a'][(i + 1) % 4], e * (doorW / 2 + 0.24 + (i % 2) * 0.24), doorH * 0.4 + Math.floor(i / 2) * 0.32, 0.05).ball(0.04, '#8d5a3b', e * (doorW / 2 + 0.24 + (i % 2) * 0.24), doorH * 0.4 + 0.01 + Math.floor(i / 2) * 0.32, 0.055, 1.2, 1, 0.3);
-    stand(q, 0.26, (t, x, y, z) => { t.box(0.5, 1.3, 0.03, '#23262a', x, y + 0.7, z, 0, -0.1).box(0.42, 0.9, 0.035, '#e8b86a', x, y + 0.82, z + 0.004, 0, -0.1).ball(0.1, '#a06a45', x, y + 0.98, z + 0.01, 1.2, 1, 0.3).box(0.24, 0.3, 0.05, '#a8283a', x, y + 0.72, z + 0.02, 0, -0.1); }, 0.5, [q.m]);
+    for (const e of [-1, 1]) if (q.w / 2 - doorW / 2 > 0.25) photos(s, 'portrait', e * (doorW / 2 + 0.36), doorH * 0.55, 0.05, 1, 3, q.f.plan.seed + (e > 0 ? 1 : 4));
+    stand(q, 0.26, (t, x, y, z) => { t.box(0.5, 1.3, 0.03, '#23262a', x, y + 0.7, z, 0, -0.1).model(`portrait${q.f.plan.seed % 8}`, x, y + 0.85, z + 0.02, 0, '', [1.45, 1.9, 1], -0.1).model(`view${q.f.plan.seed % 8}`, x, y + 0.32, z + 0.07, 0, '', [0.72, 0.8, 1], -0.1); }, 0.5, [q.m]);
   },
   mill(q) {
     awning(q, 'tin', '#a08a6a');
-    stand(q, 0.34, (s, x, y, z, e) => { s.at(0, 0.24, 0, y); if (e === q.m) { sack(s, x, z, 0.27, 0.62, '#d8a85a'); } else s.box(0.62, 0.3, 0.42, '#d8cba8', x, 0.15, z, 0.1).box(0.6, 0.28, 0.4, '#cbbd98', x, 0.44, z, -0.12).box(0.56, 0.26, 0.4, '#d8cba8', x, 0.71, z, 0.06); });
+    stand(q, 0.34, (s, x, y, z, e) => { s.at(0, 0.24, 0, y); if (e === q.m) { sack(s, x, z, 0.27, 0.62, '#d8a85a'); } else { s.afar(() => s.box(0.62, 0.6, 0.42, '#d8cba8', x, 0.3, z)); for (let k = 0; k < 3; k++) laid(s, `woven${k}`, x, k * 0.2, z, 1.57 + k * 0.1); } });
   },
   tyre(q) {
     const { s } = q;
@@ -184,12 +185,12 @@ export const FRONTS: Record<string, (q: Shop) => void> = {
   },
   gift(q) {
     awning(q, 'stripes', '#8c3f86');
-    over(q, 0.26, 0.36, (s) => (x, y, i) => { if (i % 2) s.ball(0.11, BRIGHT[i % 10], x, y - 0.22, 0.36, 1.15); else s.box(0.17, 0.24, 0.12, BRIGHT[(i * 3) % 10], x, y - 0.24, 0.36); }, 0.75);
+    over(q, 0.26, 0.36, (s) => (x, y, i) => { const c = BRIGHT[(i * 3) % 10]; if (i % 2) s.model('balloon', x, y - 0.18, 0.36, i, c); else s.model(i % 4 ? 'polybag' : 'pinwheel', x, y, 0.36, 0, c, 0.9); }, 0.75);
     stand(q, 0.3, (s, x, y, z) => { s.at(x, 0.24 + z, 0, y); rack(q, s, 0.55, 0.1, 1.2, 0.34, 3, STEEL, packs, 0.2); });
   },
   mart(q) {
     banner(q, ['#2f7a4a', '#f4f1ea', '#e8c23a']);
-    stand(q, 0.36, (s, x, y, z) => { for (let k = 0; k < 4; k++) s.box(0.5, 0.18, 0.4, k % 2 ? '#c9a06a' : '#d9b27a', x, y + 0.1 + k * 0.19, z, k * 0.1); }, 0.4, [q.m]);
+    stand(q, 0.36, (s, x, y, z) => { s.afar(() => s.box(0.5, 0.75, 0.4, '#c9a06a', x, y + 0.38, z)); for (let k = 0; k < 3; k++) s.fit(`box${(k + q.f.plan.seed) % 4}`, x, y + k * 0.27, z, 0.5 - k * 0.04, 0.27, 0.4, k * 0.1); }, 0.4, [q.m]);
   },
   bikeshow(q) {
     banner(q, ['#23262a', '#c8362c', '#f4f1ea']);
@@ -199,6 +200,6 @@ export const FRONTS: Record<string, (q: Shop) => void> = {
   },
   fuel(q) {
     banner(q, ['#f4f1ea', '#d9652a', '#23457f']);
-    stand(q, 0.3, (s, x, y, z) => { for (let i = 0; i < 2; i++) s.rod(0.13, 0.26, '#c8362c', x + (i - 0.5) * 0.28, y + 0.13, z, 10, 1.1); s.box(0.5, 0.05, 0.1, '#8d9296', x, y + 0.6, z - 0.2); }, 0.4, [q.m]);
+    stand(q, 0.3, (s, x, y, z) => { s.model('bucket-new', x - 0.17, y, z, 0, '#c8362c').model('bucket-new', x + 0.17, y, z, 1, '#c8362c').model('extinguisher', x, y + 0.02, z - 0.2); }, 0.4, [q.m]);
   },
 };

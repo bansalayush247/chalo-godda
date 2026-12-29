@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { bounds } from '../../street/props';
 import type { Shop } from '../parts';
 import type { R } from '../stock';
 
@@ -10,12 +11,12 @@ export interface Spot { x: number; y: number; z: number; turn: number }
 /** 0 is the left wall, 1 the right one, 2 the back. */
 type Wall = 0 | 1 | 2;
 const TURN = [HALF, -HALF, 0] as const;
-/** What some layouts hang up themselves, known by its number of points and its height. */
-const KNOWN = [['clock', 100, 0.25], ['month', 24, 0.42]] as const;
+/** Models of which a room needs only one, by the kin they belong to. */
+const KIN: [RegExp, string][] = [[/^clock/, 'clock'], [/^calendar/, 'month'], [/^tv-/, 'tv'], [/^aircon/, 'ac'], [/^extinguisher/, 'red'], [/^(mirror|almirah-mirror)/, 'mirror'], [/^poster/, 'poster'], [/^view/, 'view'], [/^garland/, 'garland'], [/^switchboard/, 'meter'], [/^plant/, 'plant'], [/^freezer/, 'freezer'], [/^cooler/, 'cooler']];
 
 /** What stands and hangs in a room, and which floor must stay free. */
 export class Space {
-  /** Those of KNOWN that this room has already. */
+  /** The kins this room has already. */
   readonly hung = new Set<string>();
   readonly nx: number;
   readonly nz: number;
@@ -38,10 +39,8 @@ export class Space {
     this.keep = new Uint8Array(n);
     this.near = new Uint8Array(n);
     this.gap = [new Float32Array(side).fill(9), new Float32Array(side).fill(9), new Float32Array(back).fill(9)];
-    q.s.spans((x0, y0, z0, x1, y1, z1, points) => {
-      if (y0 > 1.3) for (const [name, n, H] of KNOWN) if (n === points && Math.abs(y1 - y0 - H) < 0.004) this.hung.add(name);
-      if (z0 < 0) this.mark(x0, y0, z0, x1, y1, z1);
-    });
+    q.s.spans((x0, y0, z0, x1, y1, z1) => { if (z0 < 0) this.mark(x0, y0, z0, x1, y1, z1); });
+    this.models();
     for (const kit of [f.kit, f.glow]) kit.spans((x0, y0, z0, x1, y1, z1) => { if (z0 < 0) this.mark(x0, y0, z0, x1, y1, z1); });
     for (const o of f.group.children) if (!f.people.some((p) => p.object === o)) o.traverse((m) => { if (m instanceof THREE.Mesh && !(m instanceof THREE.InstancedMesh)) this.shape(m.geometry as THREE.BufferGeometry, o.position, m === o ? undefined : m.position); });
     for (const [x0, z0, x1, z1] of f.taken) if (z0 < 0) this.mark(x0, 0, z0, x1, 0.4, Math.min(0, z1));
@@ -56,6 +55,20 @@ export class Space {
     const R = Math.max(b.max.x, -b.min.x, b.max.z, -b.min.z) + (off ? Math.hypot(off.x, off.z) : 0);
     const y = at.y + (off?.y ?? 0);
     this.mark(at.x - R, y + b.min.y, at.z - R, at.x + R, y + b.max.y, at.z + R);
+  }
+  /** Marks the modelled things and notes their kin. */
+  private models(): void {
+    const [m, v, turn, to, by, size] = [new THREE.Matrix4(), new THREE.Vector3(), new THREE.Euler(0, 0, 0, 'YXZ'), new THREE.Quaternion(), new THREE.Vector3(), new THREE.Vector3()];
+    const box = new THREE.Box3();
+    for (const t of this.q.s.modelled) {
+      if (t.z > 0) continue;
+      for (const [is, kin] of KIN) if (is.test(t.name)) this.hung.add(kin);
+      const ends = bounds(t.name);
+      m.compose(by.set(t.x, t.y, t.z), to.setFromEuler(turn.set(t.rx, t.ry, t.rz)), size.fromArray(t.size));
+      box.makeEmpty();
+      for (let i = 0; i < 8; i++) box.expandByPoint(v.set(ends[i & 1][0], ends[(i >> 1) & 1][1], ends[i >> 2][2]).applyMatrix4(m));
+      this.mark(box.min.x, box.min.y, box.min.z, box.max.x, box.max.y, Math.min(0, box.max.z));
+    }
   }
   private mark(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number): void {
     const { nx, nz, ny, low, high, gap } = this;

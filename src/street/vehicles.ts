@@ -4,12 +4,14 @@ import { rng } from '../world';
 import { models } from './models';
 import { picture, shines } from './surfaces';
 
-type Make = 'toto' | 'auto' | 'bike' | 'car' | 'jeep' | 'bus' | 'truck';
+type Traffic = 'toto' | 'auto' | 'bike' | 'car' | 'jeep' | 'bus' | 'truck';
+const SALE = ['scooter', 'escooter', 'sport', 'cruiser', 'sedan', 'pickup', 'tractor'] as const;
+type Make = Traffic | (typeof SALE)[number];
 interface Look { near: THREE.BufferGeometry; far: THREE.BufferGeometry; glass: THREE.BufferGeometry; paint: THREE.MeshStandardMaterial }
 
 /** 0 by day, 1 at night: how bright lamps burn. */
 export const lamps = { value: 0 };
-const COLORS: Record<Make, string[]> = {
+const COLORS: Record<Traffic, string[]> = {
   toto: ['#1a56a8', '#1a56a8', '#b3241e', '#1f7a4c', '#c9791c', '#2a7f93'],
   auto: ['#1c6b40', '#1c6b40', '#25633a', '#1f3f6f'],
   bike: ['#141416', '#7d1a18', '#1b3566', '#2c2f33', '#141416', '#7a1f3f'],
@@ -35,7 +37,8 @@ function coat(map: THREE.Texture, facts: THREE.Texture): THREE.MeshStandardMater
 }
 
 export async function loadVehicles(): Promise<void> {
-  const shapes = await models('vehicles');
+  const [traffic, sale] = await Promise.all([models('vehicles'), models('sale')]);
+  const shapes = new Map([...traffic, ...sale]);
   const shape = (name: string): THREE.BufferGeometry => {
     const g = shapes.get(name);
     if (!g) throw new Error(`no model called ${name}`);
@@ -43,19 +46,23 @@ export async function loadVehicles(): Promise<void> {
     g.userData.shared = true;
     return g;
   };
-  await Promise.all((Object.keys(COLORS) as Make[]).map(async (k) => {
+  await Promise.all([...(Object.keys(COLORS) as Traffic[]), ...SALE].map(async (k) => {
     const [map, facts] = await Promise.all([picture(`${k}.jpg`, true, false), picture(`${k}-facts.jpg`, false, false)]);
     looks.set(k, { near: shape(k), far: shape(`${k}-far`), glass: shape(`${k}-glass`), paint: coat(map, facts) });
   }));
 }
 
 /** One vehicle. All of a make share shape and picture; only the paint is its own. Two cars in five are jeeps. */
-export function vehicle(kind: Exclude<Make, 'jeep'>, seed: number): THREE.Group {
+export function vehicle(kind: Exclude<Traffic, 'jeep'>, seed: number): THREE.Group {
   const r = rng(seed + 5);
-  const make: Make = kind === 'car' && r() < 0.4 ? 'jeep' : kind;
+  const make: Traffic = kind === 'car' && r() < 0.4 ? 'jeep' : kind;
+  return painted(make, COLORS[make][Math.floor(r() * COLORS[make].length)]);
+}
+/** One make in a chosen colour. */
+export function painted(make: Make, paint: string): THREE.Group {
   const look = looks.get(make);
   if (!look) throw new Error('the vehicles are not loaded yet');
-  const color = new THREE.Color(COLORS[make][Math.floor(r() * COLORS[make].length)]);
+  const color = new THREE.Color(paint);
   const one = (g: THREE.BufferGeometry): THREE.InstancedMesh => {
     const m = new THREE.InstancedMesh(g, look.paint, 1);
     m.setMatrixAt(0, new THREE.Matrix4());

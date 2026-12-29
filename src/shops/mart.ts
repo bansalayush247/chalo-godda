@@ -1,8 +1,8 @@
 import { sell } from './deal';
 import { EATS } from './eats';
-import { bottles, cartons, counter, jars, packs, rack, register, tins, type Fill, type Shop } from './parts';
+import { bottles, cartons, cooler, counter, jars, packs, rack, register, tins, type Fill, type Shop } from './parts';
 import { light } from './plans';
-import { BRIGHT, pick, STEEL } from './stock';
+import { pick } from './stock';
 
 const HALF = Math.PI / 2;
 /** A small supermarket: double shelves in rows, cold cases along one wall, the till beside the door. */
@@ -17,16 +17,21 @@ export const superstore = (q: Shop): void => {
   f.solid(-w / 2, -d, w / 2, -d + 0.42);
   const tx = m * (w / 2 - 1.3);
   counter(q, s.at(tx, -1.35, m > 0 ? -HALF : HALF), 1.3, 0.5, 0.92, 'steel', tone);
-  register(s.at(0, 0), tx, 0.92, -1.15, m * HALF);
-  s.box(0.34, 0.02, 0.6, '#23262a', tx, 0.93, -1.62);
+  register(s.at(0, 0), tx, 0.92, -1.62, m * HALF);
+  s.model('computer', tx, 0.92, -0.98, m * HALF, '', 0.8);
   f.solid(tx - 0.27, -2, tx + 0.27, -0.7);
   const deep = d - 2.75;
   rack(q, q.side(m, -2.3 - deep / 2), deep, 0.12, top, 0.34, 5, '#e6e6e0', bottles, 0.27, '#cfd4d0');
   f.solid(m * (w / 2) - (m > 0 ? 0.36 : 0), -d, m * (w / 2) + (m > 0 ? 0 : 0.36), -2.3);
   const cold = Math.min(d - 1.6, 4.2);
   const g = q.side(-m as 1 | -1, -0.9 - cold / 2);
-  g.box(cold, 2, 0.6, '#dfe4e6', 0, 1, 0.3).box(cold, 0.24, 0.62, tone, 0, 1.95, 0.3);
-  for (let i = 0; i < Math.round(cold / 0.7); i++) { const x = (i + 0.5) * (cold / Math.round(cold / 0.7)) - cold / 2; g.box(0.6, 1.5, 0.02, '#20303a', x, 0.98, 0.605).box(0.02, 0.5, 0.03, STEEL, x + 0.26, 1, 0.625); for (let k = 0; k < 4; k++) for (let c = 0; c < 4; c++) g.box(0.1, 0.24, 0.02, BRIGHT[(i + k * 3 + c) % 10], x - 0.2 + c * 0.13, 0.42 + k * 0.36, 0.612); }
+  g.box(cold, 0.24, 0.5, tone, 0, 1.95, 0.27);
+  const cases = Math.max(1, Math.round(cold / 0.72));
+  for (let i = 0; i < cases; i++) {
+    const x = ((i + 0.5) / cases - 0.5) * cold;
+    if (cases > 3 && i === cases - 1) g.afar(() => g.box(0.7, 0.86, 0.6, '#f4f6f6', x, 0.43, 0.32)).fit('freezer', x, 0, 0.32, (cold / cases) * 0.96, 0.87, 0.6, 0, '#f4f6f6');
+    else cooler(g, x, 0.31, (cold / cases) * 0.98, ['#c8362c', '#e8ecee', '#23508f'][(i + f.plan.seed) % 3], i, i % 3 === 2 ? ['pouch3', 'jar1', 'pouch6', 'bottle1'] : undefined);
+  }
   f.solid(-m * (w / 2) - (m > 0 ? 0 : 0.64), -0.9 - cold, -m * (w / 2) + (m > 0 ? 0.64 : 0), -0.9);
   const [z0, z1] = [-2.75, -d + 1.55];
   const L = z0 - z1;
@@ -42,7 +47,8 @@ export const superstore = (q: Shop): void => {
     f.solid(x - 0.3, z1, x + 0.3, z0);
   }
   s.at(-m * 1.1, -0.75);
-  for (let k = 0; k < 5; k++) s.box(0.42, 0.05, 0.3, '#c8362c', 0, 0.1 + k * 0.07, 0).box(0.44, 0.02, 0.32, '#23262a', 0, 0.13 + k * 0.07, 0);
+  s.afar(() => s.box(0.44, 0.5, 0.32, '#c8362c', 0, 0.25, 0));
+  for (let k = 0; k < 5; k++) s.fit('crate', 0, k * 0.075, 0, 0.46, 0.26, 0.32, (k % 2) * 0.04, '#c8362c');
   f.solid(-m * 1.1 - 0.22, -0.92, -m * 1.1 + 0.22, -0.6);
   s.at(0, 0);
   light(q, -d * 0.3, 12);

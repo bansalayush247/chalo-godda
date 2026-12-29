@@ -40,16 +40,8 @@ function draw<T extends Kind>(pool: T[], r: R, out: Set<T>): T | null {
 
 /** Triangles a dressed room may have, and what the finish of walls and ceiling usually takes. */
 const [FULL, FINISH] = [24900, 150];
-/** Counts the triangles in the room; asked again, it only looks at the meshes that are new. */
-function counter(o: Hand): () => number {
-  const { kit, glow, group } = o.q.f;
-  let [n, kids] = [0, 0];
-  const add = (m: THREE.Object3D): void => { if (m instanceof THREE.Mesh) n += ((m.geometry as THREE.BufferGeometry).index?.count ?? 0) * (m instanceof THREE.InstancedMesh ? m.count : 1); };
-  return () => {
-    for (; kids < group.children.length; kids++) group.children[kids].traverse(add);
-    return n / 3 + kit.triangles + glow.triangles + o.s.triangles + o.lit.triangles + o.cards.size * 2;
-  };
-}
+/** Counts the triangles of the goods and the furniture, without the people. */
+const counter = ({ q, s, lit, cards }: Hand) => (): number => q.f.kit.triangles + q.f.glow.triangles + s.triangles + lit.triangles + cards.size * 2;
 
 /** Things that make one shop differ from the next one of its kind. */
 export function dress(q: Shop, type: string): void {

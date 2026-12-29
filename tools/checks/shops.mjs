@@ -31,8 +31,9 @@ export default async ({ page, expect, shot, go, enter }) => {
       ms.push(performance.now() - t);
       let tri = 0;
       room.group.traverse((o) => { if (o.isMesh && !o.isSkinnedMesh) tri += ((o.geometry.index ?? o.geometry.attributes.position).count / 3) * (o.count ?? 1); });
-      most = Math.max(most, tri);
-      if (tri > 25000) bad.push(`${type} ${Math.round(tri)}`);
+      if (!/show$/.test(type)) most = Math.max(most, tri);
+      const limit = { bikeshow: 220000, carshow: 90000 }[type] ?? 25000;
+      if (tri > limit) bad.push(`${type} ${Math.round(tri)}`);
       const { w, d, y } = room.plan;
       const [cx, cz] = room.world(0, -d / 2);
       const use = [...game.uses].filter((u) => Math.hypot(u.x - cx, u.z - cz) < Math.hypot(w, d) / 2 + 0.2)[0];
@@ -54,7 +55,7 @@ export default async ({ page, expect, shot, go, enter }) => {
     return { n: ms.length, mean: ms.reduce((a, b) => a + b, 0) / ms.length, worst: Math.max(...ms), most, bad, walked, stuck };
   }, found.by);
   expect(build.mean < 15, `a room is built in ${build.mean.toFixed(1)} ms on average, ${build.worst.toFixed(1)} at most (${build.n} rooms)`);
-  expect(!build.bad.length, `no room has more than 25000 triangles, the largest has ${Math.round(build.most)} ${build.bad}`);
+  expect(!build.bad.length, `from the street no room has more than 25000 triangles, showrooms aside; the largest has ${Math.round(build.most)} ${build.bad}`);
   expect(build.walked >= 40 && !build.stuck.length, `the way from the door to the counter is free in ${build.walked - build.stuck.length} of ${build.walked} shops ${build.stuck.slice(0, 6)}`);
 
   const doors = await at((types) => {

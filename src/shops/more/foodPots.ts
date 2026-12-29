@@ -1,5 +1,5 @@
 import { sell } from '../deal';
-import { stool } from '../parts';
+import { stool, tools } from '../parts';
 import { steam } from '../plans';
 import { pick, STEEL, Stock } from '../stock';
 import { block, board, BRASS, HALF, MEN, perch, tubes, type Plan } from './foodKit';
@@ -9,22 +9,28 @@ const COPPER = '#b8643c';
 
 /** A pressure cooker with its lid, long handles and the weight on top. */
 function cooker(s: Stock, x: number, y: number, z: number, R: number, c: string, turn: number): void {
-  const [H, u, v] = [R * 1.15, Math.cos(turn), -Math.sin(turn)];
-  s.rod(R, H, c, x, y + H / 2, z, 10).rod(R * 1.05, R * 0.3, c === '#c3c8cb' ? '#a3a9ad' : '#c3c8cb', x, y + H + R * 0.13, z, 10, 0.55).rod(R * 0.13, R * 0.22, '#23262a', x, y + H + R * 0.38, z, 5);
-  s.box(R * 1.2, R * 0.22, R * 0.28, '#23262a', x + u * R * 1.5, y + H * 0.95, z + v * R * 1.5, turn).box(R * 0.4, R * 0.2, R * 0.34, '#23262a', x - u * R * 1.12, y + H * 0.95, z - v * R * 1.12, turn);
+  s.afar(() => {
+    const [H, u, v] = [R * 1.15, Math.cos(turn), -Math.sin(turn)];
+    s.rod(R, H, c, x, y + H / 2, z, 10).rod(R * 1.05, R * 0.3, c === '#c3c8cb' ? '#a3a9ad' : '#c3c8cb', x, y + H + R * 0.13, z, 10, 0.55).rod(R * 0.13, R * 0.22, '#23262a', x, y + H + R * 0.38, z, 5);
+    s.box(R * 1.2, R * 0.22, R * 0.28, '#23262a', x + u * R * 1.5, y + H * 0.95, z + v * R * 1.5, turn).box(R * 0.4, R * 0.2, R * 0.34, '#23262a', x - u * R * 1.12, y + H * 0.95, z - v * R * 1.12, turn);
+  });
+  s.fit('cooker', x + Math.cos(turn) * R * 0.5, y, z - Math.sin(turn) * R * 0.5, R * 2.1, 0, 0, turn + HALF);
 }
 /** A gas stove with two burners; tilt leans it towards the customer. */
 function stove(s: Stock, x: number, y: number, z: number, tilt: number, c: string): void {
-  const [S, C] = [Math.sin(tilt), Math.cos(tilt)];
-  const at = (up: number, out: number): [number, number] => [y + up * C - out * S, z + up * S + out * C];
-  const put = (W: number, H: number, D: number, k: string, u: number, up: number, out: number): unknown => s.box(W, H, D, k, x + u, ...at(up, out), 0, tilt);
-  put(0.62, 0.05, 0.36, c, 0, 0.045, 0);
-  put(0.58, 0.01, 0.26, '#2b2d30', 0, 0.075, -0.03);
-  for (const e of [-0.16, 0.16]) {
-    s.rod(0.062, 0.022, BRASS, x + e, ...at(0.088, -0.03), 9, 0.8, tilt).rod(0.024, 0.03, '#f4f1ea', x + e, ...at(0.045, 0.19), 7, 1, HALF + tilt);
-    put(0.24, 0.014, 0.016, '#9aa1a5', e, 0.108, -0.03);
-    put(0.016, 0.014, 0.24, '#9aa1a5', e, 0.108, -0.03);
-  }
+  s.afar(() => {
+    const [S, C] = [Math.sin(tilt), Math.cos(tilt)];
+    const at = (up: number, out: number): [number, number] => [y + up * C - out * S, z + up * S + out * C];
+    const put = (W: number, H: number, D: number, k: string, u: number, up: number, out: number): unknown => s.box(W, H, D, k, x + u, ...at(up, out), 0, tilt);
+    put(0.62, 0.05, 0.36, c, 0, 0.045, 0);
+    put(0.58, 0.01, 0.26, '#2b2d30', 0, 0.075, -0.03);
+    for (const e of [-0.16, 0.16]) {
+      s.rod(0.062, 0.022, BRASS, x + e, ...at(0.088, -0.03), 9, 0.8, tilt).rod(0.024, 0.03, '#f4f1ea', x + e, ...at(0.045, 0.19), 7, 1, HALF + tilt);
+      put(0.24, 0.014, 0.016, '#9aa1a5', e, 0.108, -0.03);
+      put(0.016, 0.014, 0.24, '#9aa1a5', e, 0.108, -0.03);
+    }
+  });
+  s.model('stove-gas', x, y, z, 0, '', 0.97, tilt);
 }
 /** A rubber ring for a cooker lid, on its peg. */
 function gasket(s: Stock, x: number, y: number, z: number, R: number): void {
@@ -34,14 +40,7 @@ function gasket(s: Stock, x: number, y: number, z: number, R: number): void {
 /** Tools on the board, each a few bars. */
 function toolBoard(s: Stock, L: number, y: number): void {
   s.box(L, 0.62, 0.016, '#d0a868', 0, y, 0.012).box(L + 0.03, 0.03, 0.03, '#8a5a32', 0, y + 0.31, 0.016).box(L + 0.03, 0.03, 0.03, '#8a5a32', 0, y - 0.31, 0.016);
-  const n = Math.floor(L / 0.13);
-  for (let i = 0; i < n; i++) {
-    const [x, k] = [((i + 0.5) / n - 0.5) * (L - 0.06), i % 4];
-    if (k === 0) s.box(0.028, 0.3, 0.012, '#8d9296', x, y, 0.032).box(0.075, 0.06, 0.014, '#8d9296', x, y + 0.17, 0.032).box(0.03, 0.035, 0.016, '#d0a868', x, y + 0.19, 0.032);
-    else if (k === 1) s.box(0.035, 0.15, 0.03, ['#c8362c', '#2d6aa8', '#e0a72e'][i % 3], x, y + 0.09, 0.036).box(0.012, 0.18, 0.012, '#8d9296', x, y - 0.07, 0.034);
-    else if (k === 2) s.box(0.03, 0.3, 0.025, '#8a5a32', x, y - 0.04, 0.036).box(0.11, 0.05, 0.04, '#4b4f52', x, y + 0.13, 0.04);
-    else for (const e of [-1, 1]) s.box(0.022, 0.2, 0.016, '#c8362c', x + e * 0.022, y - 0.08, 0.034, 0, 0, e * 0.14).box(0.02, 0.09, 0.016, '#8d9296', x - e * 0.012, y + 0.07, 0.034, 0, 0, e * 0.14);
-  }
+  tools(s, 0, y, 0.02, L - 0.1);
 }
 
 /** Cookers and stoves: the repairman works at a low bench by the door, a demonstration cooker steams on a blue flame. */
@@ -59,8 +58,7 @@ export const cookerShop: Plan = (q) => {
   const [bx, bz, kz] = [own * (w / 2 - BW / 2 - 0.08), z0 - 0.22, seated ? z0 - 1.0 : Math.max(z0 - 0.78, -d + 0.3)];
   s.at(bx, bz).box(BW, 0.06, 0.44, '#a5743c', 0, 0.47, 0).box(BW - 0.1, 0.05, 0.34, '#8a5a32', 0, 0.16, 0);
   for (const a of [-1, 1]) for (const b of [-1, 1]) s.box(0.06, 0.45, 0.06, '#8a5a32', a * (BW / 2 - 0.05), 0.225, b * 0.17);
-  s.rod(0.13, 0.15, '#c3c8cb', 0.02, 0.575, 0.02, 12).rod(0.115, 0.01, '#6a7074', 0.02, 0.653, 0.02, 12).box(0.17, 0.032, 0.04, '#23262a', 0.23, 0.63, 0.02);
-  s.rod(0.14, 0.035, '#a3a9ad', -BW * 0.32, 0.6, 0.06, 12, 0.6, 1.1).box(0.09, 0.1, 0.12, '#3f5f7a', BW * 0.4, 0.55, -0.1).box(0.05, 0.05, 0.2, '#3f5f7a', BW * 0.4, 0.62, -0.1).box(0.2, 0.05, 0.13, '#c8402e', -BW * 0.28, 0.525, -0.13).box(0.022, 0.02, 0.2, '#8d9296', -BW * 0.12, 0.51, 0.13, 0.7);
+  s.model('cooker', 0.05, 0.5, 0.02, 1.2, '', 1.05).model('vice', BW * 0.4, 0.5, -0.06, 0, '', 0.62).model('toolbox', -BW * 0.32, 0.5, -0.06, 0.3, '', 0.72).model('spanner', -BW * 0.1, 0.5, 0.15, 0.7, '', 0.7);
   for (let i = 0; i < 3; i++) s.rod(0.02, 0.025, i % 2 ? BRASS : '#23262a', BW * (0.12 + i * 0.07), 0.513, 0.17, 6);
   block(q, bx, bz, BW, 0.44);
   s.at(0, 0);
@@ -91,9 +89,9 @@ export const cookerShop: Plan = (q) => {
     for (const a of [-1, 1]) for (const b of [-1, 1]) s.box(0.035, 0.78, 0.035, '#8d9296', a * 0.32, 0.39, b * 0.2);
     stove(s, 0, 0.8, 0, 0, '#d3d8da');
     cooker(s, -0.16, 0.92, -0.03, 0.115, '#c3c8cb', 0.5 * m);
-    s.rod(0.13, 0.05, '#3a3a3c', 0.16, 0.945, -0.03, 10, 1.2).rod(0.125, 0.012, '#e0a72e', 0.16, 0.966, -0.03, 10);
+    s.afar(() => { s.rod(0.13, 0.05, '#3a3a3c', 0.16, 0.945, -0.03, 10, 1.2).rod(0.125, 0.012, '#e0a72e', 0.16, 0.966, -0.03, 10); }); s.model('kadhai', 0.16, 0.93, -0.03, 0.4, '', 0.78);
     for (const e of [-0.16, 0.16]) for (let i = 0; i < 9; i++) { const a = (i / 9) * TURN; f.glow.box(0.013, 0.035, 0.013, i % 2 ? '#4aa8ff' : '#8fd0ff', dx + e + Math.cos(a) * 0.07, 0.912, dz - 0.03 + Math.sin(a) * 0.07); }
-    s.rod(0.13, 0.42, '#c8281c', 0.1, 0.51, 0, 10).rod(0.13, 0.06, '#c8281c', 0.1, 0.735, 0, 10, 0.5);
+    s.fit('cylinder', 0.08, 0.295, 0, 0, 0.44, 0);
     steam(q, [[dx - 0.16, 1.16, dz - 0.03]]);
     block(q, dx, dz, 0.7, 0.48);
   }
@@ -108,11 +106,11 @@ export const cookerShop: Plan = (q) => {
     }
     for (const e of [-1, 1]) t.box(0.04, 1.2, 0.05, '#8d9296', e * (RL / 2 - 0.02), 0.6, 0.06).box(0.04, 0.05, 0.44, '#8d9296', e * (RL / 2 - 0.02), 0.32, 0.24);
     f.solid(m * (w / 2), zb, m * (w / 2 - 0.5), zb - RL);
-    if (h > 2.4) for (let i = 0; i < k; i++) t.box(0.5, 0.42, 0.012, i % 2 ? '#f6e3b0' : '#dcecf4', ((i + 0.5) / k - 0.5) * RL, 1.72, 0.01).rod(0.1, 0.012, '#4aa8ff', ((i + 0.5) / k - 0.5) * RL, 1.76, 0.016, 8, 1, HALF).box(0.3, 0.035, 0.014, step, ((i + 0.5) / k - 0.5) * RL, 1.57, 0.012);
+    if (h > 2.4) for (let i = 0; i < k; i++) t.model(`calendar${i % 4}`, ((i + 0.5) / k - 0.5) * RL, 1.98, 0.006);
   }
   s.at(0, 0);
   if (!tight && w > 3.2) {
-    for (let i = 0; i < (d > 3.6 ? 2 : 1); i++) { const [x, z] = [own * (w / 2 - 0.23), -d + 0.24 + i * 0.36]; s.rod(0.15, 0.46, '#c8281c', x, 0.29, z, 12).rod(0.15, 0.08, '#c8281c', x, 0.56, z, 12, 0.5).rod(0.12, 0.05, '#a81f18', x, 0.04, z, 10).rod(0.11, 0.07, '#a81f18', x, 0.635, z, 10).box(0.05, 0.07, 0.05, BRASS, x, 0.7, z); }
+    for (let i = 0; i < (d > 3.6 ? 2 : 1); i++) { const [x, z] = [own * (w / 2 - 0.23), -d + 0.24 + i * 0.36]; s.afar(() => { s.rod(0.15, 0.46, '#c8281c', x, 0.29, z, 12).rod(0.15, 0.08, '#c8281c', x, 0.56, z, 12, 0.5).rod(0.12, 0.05, '#a81f18', x, 0.04, z, 10).rod(0.11, 0.07, '#a81f18', x, 0.635, z, 10).box(0.05, 0.07, 0.05, BRASS, x, 0.7, z); }); s.model('cylinder', x, 0, z, i, '', 1.1); }
     f.solid(own * (w / 2), -d, own * (w / 2 - 0.4), -d + (d > 3.6 ? 0.78 : 0.42));
   }
   const bw = Math.min(SW - 0.1, 1.9, (h - 1.72) * 2);
@@ -128,16 +126,23 @@ export const cookerShop: Plan = (q) => {
 
 /** A big-bellied water pot with a narrow neck. */
 function kalash(s: Stock, x: number, y: number, z: number, R: number, c: string): void {
-  s.ball(R, c, x, y + R * 0.84, z, 0.86).rod(R * 0.52, R * 0.4, c, x, y + R * 1.76, z, 10, 0.86).rod(R * 0.7, R * 0.14, c, x, y + R * 2.0, z, 10, 0.8);
+  s.afar(() => {
+    s.ball(R, c, x, y + R * 0.84, z, 0.86).rod(R * 0.52, R * 0.4, c, x, y + R * 1.76, z, 10, 0.86).rod(R * 0.7, R * 0.14, c, x, y + R * 2.0, z, 10, 0.8);
+  });
+  s.fit(c === COPPER ? 'brasspot' : 'lota-brass', x, y, z, R * 2.05, R * 2.1, R * 2.05, x * 4);
 }
 /** A wide cooking pot with a rolled rim. */
-const degchi = (s: Stock, x: number, y: number, z: number, R: number, c: string): void => { s.rod(R * 0.9, R * 0.95, c, x, y + R * 0.475, z, 11, 1.1).rod(R * 1.12, R * 0.12, c, x, y + R * 0.98, z, 11); };
+const degchi = (s: Stock, x: number, y: number, z: number, R: number, c: string): void => { s.afar(() => s.rod(R * 0.9, R * 0.95, c, x, y + R * 0.475, z, 11, 1.1)).fit('handi-brass', x, y, z, R * 2.2, R * 1.3, R * 2.1, x * 3); };
 /** A tower of plastic buckets or tubs, one inside the other. */
 function tower(s: Stock, x: number, z: number, R: number, n: number, gap: number, first: number, colours: readonly string[]): void {
-  const seg = R > 0.2 ? 11 : 8;
-  s.rod(R * 0.8, first, colours[0], x, first / 2, z, seg, 1.2);
-  for (let i = 0; i < n; i++) s.rod(R * 0.97, gap * 0.72, colours[Math.floor(i / 2) % colours.length], x, first + (i + 0.36) * gap, z, seg, 1.04).rod(R * 1.09, gap * 0.28, colours[Math.floor(i / 2 + 0.5) % colours.length], x, first + (i + 0.86) * gap, z, seg);
-  for (const e of [-1, 1]) s.box(0.012, R * 0.9, 0.012, '#8d9296', x + e * R * 0.72, first + n * gap + R * 0.32, z, 0, 0, e * 0.62);
+  s.afar(() => {
+    const seg = R > 0.2 ? 11 : 8;
+    s.rod(R * 0.8, first, colours[0], x, first / 2, z, seg, 1.2);
+    for (let i = 0; i < n; i++) s.rod(R * 0.97, gap * 0.72, colours[Math.floor(i / 2) % colours.length], x, first + (i + 0.36) * gap, z, seg, 1.04).rod(R * 1.09, gap * 0.28, colours[Math.floor(i / 2 + 0.5) % colours.length], x, first + (i + 0.86) * gap, z, seg);
+    for (const e of [-1, 1]) s.box(0.012, R * 0.9, 0.012, '#8d9296', x + e * R * 0.72, first + n * gap + R * 0.32, z, 0, 0, e * 0.62);
+  });
+  const [k, step] = [Math.max(3, Math.round((n * gap) / 0.085)), 0.085];
+  for (let i = 0; i < k; i++) s.fit('bucket-new', x, i * step, z, R * 2.2, first * 1.05, R * 2.2, i * 0.4 + x, colours[Math.floor(i / 2) % colours.length]);
 }
 
 /** Brass, copper and plastic: bucket towers stand free in the room, ladles hang from a ring, brass is sold on a big hanging balance. */
@@ -157,16 +162,15 @@ export const brassYard: Plan = (q) => {
     const k = Math.floor(SW / 0.42);
     for (let i = 0; i < k; i++) {
       const x = ((i + 0.5) / k - 0.5) * SW;
-      if (i % 3 === 0) s.rod(0.08, 0.02, BRASS, x, 0.35, 0.87, 8).rod(0.02, 0.26, BRASS, x, 0.48, 0.87, 6).rod(0.075, 0.035, BRASS, x, 0.62, 0.87, 8, 1.4);
-      else if (i % 3 === 1) for (let j = 0; j < 4; j++) s.rod(0.15 - j * 0.012, 0.022, j % 2 ? '#d8a848' : BRASS, x, 0.354 + j * 0.026, 0.87, 11, 1.1);
-      else s.rod(0.075, 0.13, COPPER, x, 0.41, 0.87, 8, 1.15).rod(0.095, 0.05, COPPER, x, 0.49, 0.87, 8, 0.6).rod(0.066, 0.03, COPPER, x, 0.53, 0.87, 8, 1.2);
+      s.afar(() => s.rod(0.075, 0.13, COPPER, x, 0.41, 0.87, 8, 1.15));
+      if (i % 3 === 0) s.model('vase0', x, 0.34, 0.87, i, '', 0.62); else if (i % 3 === 1) s.model('pan-brass', x, 0.34, 0.85, 0.3, '', 0.9).model('pan-brass', x + 0.02, 0.385, 0.85, 0.1, '', 0.9); else s.model('lota-brass', x, 0.34, 0.87, i, '', 1.4);
     }
   }
   f.solid(-w / 2, -d, w / 2, -d + SD);
   const t = q.back();
   const discs = Math.floor((w - 0.4) / 0.72);
   const dy = Math.min(h - 0.36, n * 0.34 + 1.0);
-  for (let i = 0; i < discs; i++) { const [x, R, c] = [((i + 0.5) / discs - 0.5) * (w - 0.4), 0.25 - (i % 2) * 0.05, METAL[(i * 2 + 1) % 3]]; t.rod(R, 0.03, c, x, dy - (i % 2) * 0.1, 0.03, 12, 1.05, HALF).rod(R * 0.78, 0.01, '#e8c678', x, dy - (i % 2) * 0.1, 0.048, 12, 1, HALF); }
+  for (let i = 0; i < discs; i++) { const [x, R, c] = [((i + 0.5) / discs - 0.5) * (w - 0.4), 0.25 - (i % 2) * 0.05, METAL[(i * 2 + 1) % 3]]; t.rod(R, 0.03, c, x, dy - (i % 2) * 0.1, 0.03, 28, 1.05, HALF).rod(R * 0.78, 0.012, c, x, dy - (i % 2) * 0.1, 0.048, 28, 0.94, HALF).rod(R * 0.2, 0.02, c, x, dy - (i % 2) * 0.1, 0.055, 16, 0.7, HALF); }
 
   const [half, R] = wide ? [0.5, 0.21] : [0.34, 0.15];
   const [cx, cz] = [m * (w / 2 - half - R - (wide ? 0.2 : 0.06)), Math.max(-1.72, -d + SD + 1.0) > -1.36 ? -1.42 : Math.max(-1.72, -d + SD + 1.0)];
@@ -183,7 +187,7 @@ export const brassYard: Plan = (q) => {
   balance.position.set(cx, py, cz);
   let time = 0;
   f.tick((dt) => { time += dt; balance.rotation.z = Math.sin(time * 1.4) * 0.045; });
-  s.box(0.46, 0.3, 0.32, '#6d4a30', cx, 0.15, cz).box(0.48, 0.03, 0.34, '#8a5f3c', cx, 0.31, cz).box(0.08, 0.06, 0.012, BRASS, cx, 0.24, cz + 0.166);
+  s.afar(() => s.box(0.46, 0.3, 0.32, '#6d4a30', cx, 0.15, cz)).fit('stool', cx, 0, cz, 0.46, 0.325, 0.36, 0, '#6d4a30').model('cashbox', cx - 0.12, 0.325, cz + 0.04, 0, '', 0.7);
   for (let i = 0; i < 3; i++) s.rod(0.045 - i * 0.01, 0.07 - i * 0.012, '#33363a', cx + (i - 1) * 0.11 + 0.08, 0.36, cz - 0.09, 6);
   block(q, cx, cz, half * 2 + R * 1.6, 0.36);
   const kz = Math.max(cz - 0.72, -d + SD + 0.3);
@@ -201,7 +205,7 @@ export const brassYard: Plan = (q) => {
   else if (-2.3 > gap && wide) towers.push([own * (w / 2 - 0.3), -2.3, 'pail']);
   towers.forEach(([x, z, kind], i) => {
     if (kind === 'pail') { const k = Math.floor((top([1.5, 1.2, 1.3, 0.92][i]) - 0.28) / 0.115); tower(s, x, z, 0.17, k, 0.115, 0.28, mix(i)); block(q, x, z, 0.38, 0.38); }
-    else { const R2 = w < 3 ? 0.25 : 0.3; tower(s, x, z, R2, 5, 0.105, 0.24, mix(i + 1)); for (let k = 0; k < 6; k++) s.rod(0.045, 0.09, PLASTIC[k % 5], x + Math.cos(k * 1.05) * R2 * 0.55, 0.8, z + Math.sin(k * 1.05) * R2 * 0.55, 7, 1.2); block(q, x, z, R2 * 1.9, R2 * 1.9); }
+    else { const R2 = w < 3 ? 0.25 : 0.3; tower(s, x, z, R2, 5, 0.105, 0.24, mix(i + 1)); for (let k = 0; k < 6; k++) s.model('tumbler', x + Math.cos(k * 1.05) * R2 * 0.5, 0.78, z + Math.sin(k * 1.05) * R2 * 0.5, k, PLASTIC[k % 5], 1.2); block(q, x, z, R2 * 1.9, R2 * 1.9); }
   });
 
   const [lx, lz, ly] = [own * (wide ? 0.35 : 0.1), -Math.max(1.55, Math.min(d * 0.46, 1.9)), h - 0.34];
@@ -212,7 +216,7 @@ export const brassYard: Plan = (q) => {
     for (let i = 0; i < 3; i++) { const a = i * 2.09; s.box(0.012, 0.46, 0.012, '#5f666a', lx + Math.cos(a) * K * 0.5, ly + 0.16, lz + Math.sin(a) * K * 0.5, -a, 0, 0.9); }
     for (let i = 0; i < 12; i++) { const [a, c] = [(i / 12) * TURN + 0.13, i % 3 === 2 ? BRASS : STEEL]; const [x, z] = [lx + Math.cos(a) * K, lz + Math.sin(a) * K]; s.box(0.018, L, 0.01, c, x, ly - L / 2 - 0.02, z, HALF - a); if (i % 2) s.rod(0.045, 0.045, c, x, ly - L - 0.03, z, 7, 1.3); else s.rod(0.055, 0.012, c, x, ly - L - 0.05, z, 8, 1, HALF, 0, HALF - a); }
   }
-  if (wide && d > 3.6) { const g = q.side(m, Math.min(cz - 0.9, -d + SD + 0.7)); for (let i = 0; i < 3; i++) g.rod(0.17 - i * 0.02, 0.07, i % 2 ? '#3a3a3c' : COPPER, (i - 1) * 0.4, 1.62 - (i % 2) * 0.14, 0.04, 12, 1.25, HALF).box(0.03, 0.2, 0.02, '#23262a', (i - 1) * 0.4, 1.88 - (i % 2) * 0.14, 0.03); }
+  if (wide && d > 3.6) { const g = q.side(m, Math.min(cz - 0.9, -d + SD + 0.7)); for (let i = 0; i < 3; i++) g.model('pan-brass', (i - 1) * 0.4, 1.4 - (i % 2) * 0.14, 0.04, 0, '', 1.15, -HALF); }
   if (wide) board(q, 'brass', [['पीतल, प्रति किलो', 'Brass ₹680'], ['ताँबा, प्रति किलो', 'Copper ₹890'], ['पुराना बर्तन बदलें', 'Old for new'], ['प्लास्टिक बाल्टी', 'Bucket ₹180']], '#7a1f2a', '#f6dc94', Math.min(1.5, d - 1.6), own * (w / 2 - 0.03), 1.85, front ? -1.6 : -1.8, -own * HALF);
   for (const [x, z] of wide ? [[own * w * 0.2, -d * 0.36], [m * w * 0.16, -d * 0.66]] : [[0, -d * 0.5]]) { s.at(0, 0).box(0.008, 0.36, 0.008, '#1d1d1f', x, h - 0.18, z).rod(0.024, 0.06, '#23262a', x, h - 0.39, z, 7); f.glow.ball(0.05, '#ffe6a4', x, h - 0.465, z, [1, 1.15, 1], 8); f.lamp(x, h - 0.55, z, 8.5); }
   const home: [number, number, number] = [cx, kz, Math.PI];
@@ -222,7 +226,7 @@ export const brassYard: Plan = (q) => {
   if (wide && d > 3.8) f.person({ x: own * (w > 4.2 ? 1.12 : 0.5), z: w > 4.2 ? -1.72 : -2.2, turn: -own * 0.2, act: 'point', look: { woman: true, wear: 'saree', over: 'none', head: 'pallu' } });
   if (w > 4.2 && d > 4) {
     const man = f.person({ x: m * 0.1, z: -d + SD + 0.44, turn: 0, act: 'give', look: MEN[1] });
-    man.hold(new Stock().rod(0.09, 0.13, BRASS, 0, 0.02, 0, 10, 1.15).rod(0.112, 0.014, '#d8a848', 0, 0.09, 0, 10).mesh());
+    man.hold(new Stock().model('lota-brass', 0, -0.04, 0, 0, '', 1.5).mesh());
   }
   sell(q, { keeper, home, rest: seated ? 'sit' : 'stand', restY: 0.34, buyer: [cx - m * 0.15, cz + 0.68], goods: ['vase', 'diya', 'steel', 'bucket', 'kadhai'], way: 'weigh', hello: ['Brass goes by weight. Shall I weigh it?', 'पीतल तौल के भाव है! तौल दें?'], label: ['Brass by weight', 'पीतल तौल में लीजिए'], from: (i) => [Math.max(-w / 2 + 0.5, Math.min(w / 2 - 0.5, cx - m * (i % 3) * 0.38)), -d + SD + 0.3], desk: [cx, 0.33, cz + 0.06], r: 1.6 });
 };

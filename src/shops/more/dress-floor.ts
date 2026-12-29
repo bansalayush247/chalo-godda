@@ -1,328 +1,124 @@
-import { BRIGHT, CLOTHS, pick, STEEL, Stock, WOOD } from '../stock';
-import { basket, chair, sack } from '../parts';
-import { film, HALF, hoop, INK, leaves, legs, smoke, type Hand, type Prop } from './dress-hand';
-import type { Art } from './dress-sheet';
+import { BRIGHT, CLOTHS, pick, STEEL, WOOD } from '../stock';
+import { sack, stool, table, tower } from '../parts';
+import { big, film, HALF, smoke, type Prop } from './dress-hand';
 import { SMALL } from './dress-small';
 
 const CANE = '#c9a262';
-const JUTE = '#b89a66';
-const COVERS: Art[] = ['dawn', 'cricket', 'vase', 'train', 'fruit', 'snow', 'bloom', 'kites', 'sea', 'letters'];
-/** A box with something in it, tied up with rope. */
-function carton(s: Stock, y: number, z: number, W: number, H: number, D: number, c: string, turn: number): void {
-  s.box(W, H, D, c, 0, y + H / 2, z, turn).box(W + 0.004, 0.012, 0.05, '#e6d6b0', 0, y + H - 0.004, z, turn);
-  s.box(W + 0.012, 0.014, 0.014, '#6b4f2a', 0, y + H * 0.5, z + D / 2, turn).box(0.014, H + 0.01, D + 0.012, '#6b4f2a', 0, y + H / 2, z, turn);
-}
-/** Five kinds of potted plant. */
-const PLANTS: ((o: Hand) => void)[] = [
-  ({ s, r }) => { leaves(s, 0, 0.2, 0.34, 0.86, 0.17, 34, r, ['#4f7a35', '#6f9a48', '#3a5f2c'], 0.07); s.rod(0.012, 0.4, '#5d4a2c', 0, 0.45, 0.2, 5); },
-  ({ s }) => { for (let i = 0; i < 11; i++) { const a = i * 2.4; s.box(0.05, 0.42 + (i % 4) * 0.08, 0.012, i % 2 ? '#4a7a45' : '#7a9a4a', Math.cos(a) * 0.07, 0.5 + (i % 4) * 0.035, 0.2 + Math.sin(a) * 0.07, a, 0.08, 0.1 * Math.cos(a)); } },
-  ({ s, r }) => { leaves(s, 0, 0.2, 0.3, 0.56, 0.16, 18, r, ['#3f7a3a', '#5a9a48'], 0.08); for (let i = 0; i < 9; i++) { const [a, y] = [i * 2.4, 0.6 + (i % 3) * 0.05]; s.rod(0.045, 0.045, i % 3 ? '#f0a020' : '#e8651f', Math.cos(a) * 0.12, y, 0.2 + Math.sin(a) * 0.12, 7, 0.6).box(0.008, y - 0.28, 0.008, '#4a7a35', Math.cos(a) * 0.085, (y + 0.28) / 2, 0.2 + Math.sin(a) * 0.085, 0, Math.sin(a) * 0.2, Math.cos(a) * -0.2); } },
-  ({ s, r }) => { s.rod(0.03, 0.75, '#6d4f30', 0, 0.62, 0.2, 7); leaves(s, 0, 0.2, 0.34, 1.02, 0.13, 26, r, ['#6fae4a', '#8cc05a', '#4a8a3a'], 0.1); },
-  ({ s }) => { for (let i = 0; i < 8; i++) { const [a, c] = [(i / 8) * 6.283, i % 2 ? '#4f8a45' : '#3a7038']; const [x, z] = [Math.cos(a), Math.sin(a)]; s.box(0.06, 0.34, 0.012, c, x * 0.05, 0.5, 0.2 + z * 0.05, -a + HALF, 0.3).box(0.075, 0.24, 0.012, c, x * 0.14, 0.72, 0.2 + z * 0.1, -a + HALF, 0.75); } },
-];
 /** The things that stand on the floor along the walls. */
 export const FLOOR: Record<string, Prop> = {
   ...SMALL,
-  filter: { w: 0.42, h: 1.32, d: 0.42, t: 500, n: 1.2, draw: ({ s }) => {
-    legs(s, 0, 0.21, 0.34, 0.34, 0.62).box(0.38, 0.03, 0.38, STEEL, 0, 0.63, 0.21).box(0.34, 0.02, 0.34, '#8d9296', 0, 0.2, 0.21);
-    s.rod(0.15, 0.3, STEEL, 0, 0.795, 0.21, 14).rod(0.156, 0.02, '#8d9296', 0, 0.95, 0.21, 14).rod(0.15, 0.24, '#dfe3e6', 0, 1.08, 0.21, 14).rod(0.15, 0.05, STEEL, 0, 1.225, 0.21, 14, 0.4).ball(0.022, INK, 0, 1.26, 0.21).box(0.03, 0.03, 0.05, '#c9973e', 0, 0.7, 0.37)
-      .box(0.02, 0.05, 0.02, '#c9973e', 0, 0.72, 0.385).rod(0.034, 0.09, '#c8362c', 0.1, 0.255, 0.23, 8, 1.15).rod(0.12, 0.05, '#2d6aa8', -0.03, 0.235, 0.21, 10, 1.2);
+  filter: { w: 0.42, h: 1.08, d: 0.42, t: 90, n: 1.2, kin: 'water', draw: ({ s }) => { stool(s, 0, 0.21, 0.42); s.model('purifier', 0, 0.42, 0.23).model('tumbler', 0.13, 0.42, 0.32); } },
+  inverter: { w: 0.62, h: 0.66, d: 0.36, t: 20, n: 1.2, draw: ({ s, r }) => { big(s, 'inverter', '#2c2e32', 0, 0, 0.18, 0, pick(r, ['#c8362c', '#2d6aa8', '#3f8a52'])); } },
+  fan: { w: 0.48, h: 0.96, d: 0.42, t: 90, n: 1.1, kin: 'fan', draw: ({ s, r }) => { stool(s, 0, 0.2, 0.44); s.model('fan-table', 0, 0.44, 0.19, (r() - 0.5) * 0.5, pick(r, ['#2d6aa8', '#e8e2d2', '#3f8a52', '#a8283a'])); } },
+  crates: { w: 0.56, h: 1.1, d: 0.38, t: 60, only: 'food grain fuel mobile gift cycle photo', draw: ({ s, r }) => {
+    for (let k = 0; k < 3; k++) big(s, 'crate', '#b8503a', (k % 2) * 0.012, k * 0.29, 0.19, (k - 1) * 0.03);
+    for (let i = 0; i < 10; i++) if (r() > 0.15) s.model(`soda${Math.floor(r() * 3)}`, ((i % 5) - 2) * 0.092, 0.64, 0.12 + Math.floor(i / 5) * 0.13, i);
   } },
-  inverter: { w: 0.76, h: 0.78, d: 0.36, t: 300, draw: (o) => {
-    const { s } = o;
-    legs(s, 0, 0.18, 0.74, 0.34, 0.54, '#3a3f42').box(0.74, 0.025, 0.34, '#3a3f42', 0, 0.55, 0.18).box(0.74, 0.03, 0.34, '#6d5138', 0, 0.03, 0.18);
-    for (const e of [-1, 1]) s.box(0.31, 0.32, 0.24, '#e8e2d2', e * 0.18, 0.21, 0.18).box(0.312, 0.13, 0.242, e < 0 ? '#2d4a78' : '#a8283a', e * 0.18, 0.18, 0.18).box(0.31, 0.03, 0.24, INK, e * 0.18, 0.385, 0.18).box(0.03, 0.04, 0.03, '#c8202c', e * 0.18 - 0.1, 0.42, 0.18).box(0.03, 0.04, 0.03, '#17181a', e * 0.18 + 0.1, 0.42, 0.18).box(0.012, 0.13, 0.012, '#c8202c', e * 0.18 - 0.1, 0.49, 0.18);
-    s.box(0.5, 0.18, 0.26, '#d8dcdc', 0, 0.66, 0.16).box(0.22, 0.09, 0.008, INK, -0.1, 0.67, 0.292).box(0.07, 0.05, 0.02, '#c8362c', 0.17, 0.67, 0.295).box(0.4, 0.012, 0.27, '#5f666a', 0, 0.6, 0.16);
-    o.glow(0.03, 0.012, 0.004, '#5af08a', -0.16, 0.69, 0.298).glow(0.03, 0.012, 0.004, '#ffb040', -0.1, 0.69, 0.298);
+  cartons: { w: 0.6, h: 1.1, d: 0.48, t: 40, n: 1.3, not: 'jewel food', draw: ({ s, r }) => {
+    const from = Math.floor(r() * 4);
+    s.afar(() => s.box(0.54, 0.4, 0.4, '#c9a06a', 0, 0.2, 0.24).box(0.44, 0.64, 0.34, '#b98f5a', 0, 0.72, 0.23));
+    s.fit(`box${from}`, 0, 0, 0.24, 0.55, 0.4, 0.42).fit(`box${(from + 1) % 4}`, 0.01, 0.4, 0.23, 0.48, 0.35, 0.38, 0.06).fit(`box${(from + 2) % 4}`, -0.01, 0.75, 0.23, 0.4, 0.28, 0.33, -0.1);
   } },
-  fan: { w: 0.48, h: 1.3, d: 0.4, t: 700, kin: 'fan', draw: ({ s, r }) => {
-    const c = pick(r, ['#2d6aa8', '#e8e2d2', '#3f8a52', '#a8283a']);
-    s.rod(0.18, 0.045, c, 0, 0.022, 0.2, 14, 0.85).rod(0.018, 0.86, STEEL, 0, 0.47, 0.17, 7).rod(0.06, 0.13, c, 0, 1.05, 0.15, 10, 1, HALF).box(0.05, 0.1, 0.05, c, 0, 0.93, 0.17);
-    hoop(s, 0, 1.05, 0.3, 0.215, STEEL, 16); hoop(s, 0, 1.05, 0.22, 0.215, STEEL, 16);
-    for (let i = 0; i < 3; i++) s.box(0.1, 0.17, 0.008, '#c9d8e0', Math.sin(i * 2.094) * 0.1, 1.05 + Math.cos(i * 2.094) * 0.1, 0.25, 0, 0.18, -i * 2.094);
-    for (let i = 0; i < 6; i++) s.box(0.42, 0.006, 0.006, STEEL, 0, 1.05, 0.302, 0, 0, (i * Math.PI) / 6);
-    s.rod(0.045, 0.012, c, 0, 1.05, 0.31, 10, 1, HALF);
+  bundles: { w: 1, h: 0.9, d: 0.5, t: 60, only: 'cloth furniture', draw: ({ s, r }) => { big(s, 'roll', '#a88a5a', 0, 0, 0.25, 0, pick(r, CLOTHS)); s.model('roll', 0.02, 0.42, 0.25, 0.05, pick(r, CLOTHS), 0.9); } },
+  woven: { w: 1, h: 0.74, d: 0.4, t: 60, only: 'grain chai dhaba sweets', n: 1.6, draw: ({ s, r }) => { for (const e of [-1, 1]) big(s, `woven${Math.floor(r() * 3)}`, '#d8d0b8', e * 0.24, 0, 0.18, e * 0.1); } },
+  sewing: { w: 1.04, h: 1.1, d: 0.5, t: 20, only: 'tailor clothes saree gift', draw: ({ s }) => { big(s, 'sewing', '#6d4a30', 0, 0, 0.24); } },
+  matka: { w: 0.44, h: 0.92, d: 0.44, t: 90, only: 'food grain rough cloth barber books', n: 1.2, kin: 'water', draw: ({ s }) => { stool(s, 0, 0.22, 0.4); s.model('matka', 0, 0.4, 0.22, 1).model('tumbler', 0.02, 0.785, 0.22); } },
+  cooler: { w: 0.64, h: 1.06, d: 0.56, t: 20, n: 0.9, kin: 'cooler', draw: ({ s, r }) => { const c = pick(r, ['#8fa8b4', '#b8bcb0', '#7f94a8', '#e8e2d2']); big(s, 'cooler', c, 0, 0, 0.29, 0, c); } },
+  plant: { w: 0.56, h: 1.14, d: 0.52, t: 20, n: 1.8, kin: 'plant', draw: ({ s, r }) => { const tall = r() < 0.5; s.model(tall ? 'plant-tall' : 'plant-bushy', 0, 0, 0.26, r() * 6, '', tall ? 1.05 : 1); } },
+  trunks: { w: 0.92, h: 0.92, d: 0.52, t: 60, only: 'food grain cloth rough', draw: ({ s, r }) => {
+    big(s, 'trunk', '#4a6a7a', 0, 0, 0.27, 0, pick(r, ['#2f5f7a', '#3f6b4a', '#7a2f3a'])); s.model('trunk', 0.02, 0.41, 0.25, 0.04, pick(r, ['#8a5a3a', '#4a5a78', '#2f6b52']), 0.8);
+    for (let k = 0; k < 3; k++) s.fit('fold', 0.02, 0.735 + k * 0.055, 0.25, 0.5, 0.055, 0.32, k * 0.04, pick(r, CLOTHS));
   } },
-  fish: { w: 0.72, h: 1.22, d: 0.36, t: 940, n: 0.9, not: 'rough grain show', draw: (o) => {
-    const { s, r, q } = o;
-    legs(s, 0, 0.18, 0.7, 0.32, 0.64, INK).box(0.7, 0.03, 0.34, '#5d3f28', 0, 0.65, 0.18).box(0.7, 0.025, 0.3, '#5d3f28', 0, 0.18, 0.18);
-    s.box(0.68, 0.03, 0.32, INK, 0, 0.68, 0.18).box(0.68, 0.075, 0.32, INK, 0, 1.17, 0.18).box(0.64, 0.05, 0.28, '#c9a766', 0, 0.72, 0.18);
-    for (const x of [-0.33, 0.33]) for (const z of [0.03, 0.33]) s.box(0.02, 0.46, 0.02, INK, x, 0.92, z);
-    o.glow(0.64, 0.4, 0.006, '#3f9cc0', 0, 0.94, 0.035).glow(0.6, 0.012, 0.03, '#f4fbff', 0, 1.13, 0.1);
-    for (let i = 0; i < 9; i++) s.box(0.022, 0.12 + (i % 4) * 0.05, 0.006, i % 2 ? '#3f8a4a' : '#6fae4a', -0.28 + i * 0.07, 0.8 + (i % 4) * 0.025, 0.08 + (i % 3) * 0.05, i, 0, 0.12 * Math.sin(i * 2));
-    s.rod(0.05, 0.14, '#a8543a', 0.2, 0.81, 0.13, 6, 0.6).rod(0.06, 0.04, '#6f6a5f', -0.12, 0.76, 0.17, 6, 0.6);
-    const shoal = (b: Stock, x0: number, y0: number, z0: number, e: number): Stock => { for (let i = 0; i < 3; i++) { const [x, y, c] = [x0 + (i - 1) * 0.11, y0 + (i % 2) * 0.07 + (e > 0 ? 0 : 0.13), pick(r, ['#f08a2a', '#f4f1ea', '#e8502a', '#f0d04a'])]; b.ball(0.022, c, x, y, z0 + i * 0.02, 1, 1.7, 0.6).box(0.026, 0.034, 0.006, c, x - 0.045, y, z0 + i * 0.02, 0, 0, 0.78); } return b; };
-    if (!o.spare(2)) { for (const e of [-1, 1]) shoal(s, e * 0.13, 0.84, 0.17 + e * 0.04, e); return; }
-    const shoals = [-1, 1].map((e) => { const m = o.put(shoal(new Stock(), 0, 0, 0, e).mesh(), 0, 0.84, 0.17 + e * 0.04); m.castShadow = false; return { m, e, turn: m.rotation.y, x: m.position.x, z: m.position.z }; });
-    const [dx, dz] = [Math.cos(o.at.turn), -Math.sin(o.at.turn)];
-    let t = r() * 9;
-    q.f.tick((dt) => { t += dt * 0.55; for (const f of shoals) { const a = t * (f.e > 0 ? 1 : 0.7) + f.e; const go = Math.sin(a) * 0.13; f.m.position.x = f.x + dx * go; f.m.position.z = f.z + dz * go; f.m.rotation.y = f.turn + (Math.cos(a) > 0 ? 0 : Math.PI); } });
+  heater: { w: 0.56, h: 0.32, d: 0.3, t: 20, not: 'fuel dhaba bakery', n: 0.8, kin: 'heat', draw: (o) => {
+    o.s.model('heater', 0, 0, 0.12, 0, pick(o.r, ['#a8283a', '#c3c8cb', '#2d6aa8']));
+    for (const y of [0.13, 0.205]) o.lit.rod(0.009, 0.36, '#ff7a35', 0, y, 0.155, 8, 1, 0, HALF);
+    o.warm(0, 0.35, 0.4, 3);
   } },
-  crates: { w: 0.46, h: 0.98, d: 0.36, t: 800, only: 'food grain fuel mobile gift cycle photo', draw: ({ s, r }) => {
-    const c = pick(r, ['#c8362c', '#2d6aa8', '#e2a72e', '#3f8a52']);
-    for (let k = 0; k < 3; k++) { s.box(0.44, 0.27, 0.34, c, (k % 2) * 0.012, 0.135 + k * 0.29, 0.18); for (let i = 0; i < 3; i++) s.box(0.1, 0.09, 0.345, INK, (i - 1) * 0.13 + (k % 2) * 0.012, 0.17 + k * 0.29, 0.18); s.box(0.45, 0.03, 0.35, '#f4f1ea', (k % 2) * 0.012, 0.045 + k * 0.29, 0.18); }
-    for (let i = 0; i < 12; i++) if (r() > 0.2) s.rod(0.022, 0.12, pick(r, ['#5a3018', '#3f7a45', '#d9801e']), ((i % 4) - 1.5) * 0.1, 0.9, 0.09 + Math.floor(i / 4) * 0.095, 6, 0.55).rod(0.014, 0.02, STEEL, ((i % 4) - 1.5) * 0.1, 0.965, 0.09 + Math.floor(i / 4) * 0.095, 6);
+  brazier: { w: 0.5, h: 0.5, d: 0.5, t: 60, only: 'food grain rough barber tailor', n: 1.3, kin: 'heat', draw: (o) => {
+    const { s, r } = o; s.model('chulha', 0, 0, 0.25);
+    for (let i = 0; i < 12; i++) { const [a, k] = [i * 2.4, 0.09 * Math.sqrt((i + 0.5) / 12)]; s.model('coal', Math.cos(a) * k, 0.25, 0.25 + Math.sin(a) * k, r() * 6, '', 0.8, r()); }
+    for (let i = 0; i < 5; i++) o.lit.ball(0.014, i % 2 ? '#e8501e' : '#ff8a3a', Math.cos(i * 1.3) * 0.05, 0.255, 0.25 + Math.sin(i * 1.3) * 0.05);
+    smoke(o, 0, 0.32, 0.25, 0.9, 1.6); o.warm(0, 0.5, 0.35, 3.5);
   } },
-  cartons: { w: 0.6, h: 1.18, d: 0.48, t: 180, n: 1.3, not: 'jewel food', draw: ({ s, r }) => { carton(s, 0, 0.24, 0.56, 0.4, 0.42, '#c9a06a', 0); carton(s, 0.41, 0.23, 0.5, 0.36, 0.38, '#b98f5a', 0.05); carton(s, 0.78, 0.23, 0.42, 0.3, 0.34, '#d9b27a', -0.08); s.box(0.16, 0.1, 0.01, pick(r, BRIGHT), -0.14, 0.24, 0.452).box(0.12, 0.08, 0.01, INK, 0.12, 0.62, 0.425, 0.05); } },
-  bundles: { w: 0.8, h: 0.74, d: 0.5, t: 540, only: 'grain cloth rough books', draw: ({ s, r }) => {
-    for (const [x, y, z, k] of [[0, 0.19, 0.25, 0], [0.03, 0.55, 0.23, 1]]) { const c = k ? pick(r, CLOTHS) : JUTE; s.rod(0.19 - k * 0.02, 0.76, c, x, y, z, 12, 1, 0, HALF).rod(0.2 - k * 0.02, 0.6, k ? c : '#c9ab74', x, y, z, 12, 1, 0, HALF); for (const a of [-0.22, 0, 0.22]) s.rod(0.205 - k * 0.02, 0.018, '#6b4f2a', x + a, y, z, 12, 1, 0, HALF); s.box(0.7, 0.012, 0.012, '#6b4f2a', x, y + 0.2 - k * 0.02, z); }
+  genset: { w: 0.8, h: 0.58, d: 0.54, t: 20, not: 'jewel food cloth', n: 0.7, draw: ({ s }) => { big(s, 'genset', '#b8902c', 0, 0, 0.27); } },
+  gas: { w: 0.64, h: 0.6, d: 0.42, t: 20, only: 'food', n: 1.6, draw: ({ s }) => { big(s, 'cylinder', '#b82a26', 0, 0, 0.2); } },
+  drum: { w: 0.6, h: 0.9, d: 0.6, t: 20, not: 'jewel photo gift books saree show', draw: ({ s, r }) => { const c = pick(r, ['#2d6aa8', '#2d6aa8', '#1f7a6a', '#3a3f44']); big(s, 'drum', c, 0, 0, 0.29, r() * 6, c, 1.2).model('jug', 0.02, 0.755, 0.29, 1, pick(r, BRIGHT), 0.55); } },
+  freezer: { w: 1.14, h: 0.9, d: 0.66, t: 20, only: 'food grain fuel gift medicine', n: 0.9, kin: 'freezer', draw: ({ s, r }) => { big(s, 'freezer', '#d8dcdc', 0, 0, 0.33, 0, pick(r, ['#2d6aa8', '#c8362c', '#1f8f95'])); } },
+  chairs: { w: 0.64, h: 1.3, d: 0.62, t: 40, only: 'food fuel barber tailor medicine mobile gift furniture mart', draw: ({ s, r }) => {
+    const one = pick(r, ['#c8362c', '#2d6aa8', '#3f8a52', '#e8e2d2', '#7a3a22']);
+    s.afar(() => s.box(0.46, 1.1, 0.46, one, 0, 0.62, 0.32));
+    for (let k = 0; k < 6; k++) s.model('chair-plastic', 0, k * 0.085, 0.3 + k * 0.004, 0, one, 0.95);
   } },
-  sewing: { w: 0.82, h: 1.06, d: 0.46, t: 320, only: 'tailor clothes saree gift photo books', draw: ({ s, cards, r }) => {
-    const c = pick(r, CLOTHS); s.box(0.8, 0.035, 0.44, '#8f6a42', 0, 0.74, 0.23);
-    for (const x of [-0.34, 0.34]) s.box(0.045, 0.72, 0.045, INK, x, 0.36, 0.1).box(0.045, 0.72, 0.045, INK, x, 0.36, 0.36).box(0.04, 0.04, 0.3, INK, x, 0.2, 0.23);
-    s.box(0.4, 0.025, 0.22, INK, -0.05, 0.12, 0.25, 0, 0.12); hoop(s, 0.24, 0.36, 0.23, 0.15, INK, 14, 0.02);
-    s.box(0.56, 0.2, 0.28, c, -0.03, 0.86, 0.22).box(0.44, 0.09, 0.2, c, -0.03, 1, 0.22).box(0.58, 0.03, 0.3, '#e8c65a', -0.03, 0.78, 0.22);
-    cards.put('patch', -0.03, 0.88, 0.364, 0.5, 0.15);
+  weigh: { w: 0.6, h: 1.18, d: 0.66, t: 20, only: 'grain hardware mart sweets', n: 0.9, draw: ({ s }) => { big(s, 'weigher', '#5f7f9a', 0, 0, 0.3); } },
+  carrom: { w: 0.8, h: 0.72, d: 0.8, t: 90, only: 'food barber cycle tyre photo mobile fuel gift', n: 0.9, draw: ({ s }) => { table(s, 0, 0.4, 0.6, 0.6, '#7a5233', 0.6); s.model('carrom', 0, 0.62, 0.4); } },
+  chess: { w: 0.6, h: 0.72, d: 0.6, t: 90, only: 'fine barber chai', n: 0.7, draw: ({ s }) => { table(s, 0, 0.3, 0.54, 0.54, '#5d3f28', 0.55); s.model('chess', 0, 0.57, 0.3); } },
+  rocker: { w: 0.92, h: 0.82, d: 0.34, t: 20, only: 'clothes gift mart photo shoes furniture', draw: ({ s, r }) => { s.model('rocker', 0, 0, 0.17, 0, pick(r, ['#c8362c', '#e8e2d2', '#2d6aa8', '#8f5a32'])); } },
+  sacks: { w: 0.96, h: 0.64, d: 0.46, t: 400, only: 'kirana mill mart dhaba chai diner', draw: ({ s }) => { for (const [x, c] of [[-0.23, '#f0e8d0'], [0.23, '#d8a040']] as const) sack(s, x, 0.23, 0.2, 0.48, c); } },
+  telly: { w: 0.98, h: 1.2, d: 0.42, t: 60, not: 'electronics rough', n: 1.3, kin: 'tv', draw: (o) => {
+    big(o.s, 'drawers', '#6d4a30', 0, 0, 0.2, 0, '', [1.3, 1, 1.1]); o.s.model('tv-flat', 0, 0.55, 0.2, 0, '', 0.94);
+    film(o, 0, 0.88, 0.235, 0.86);
   } },
-  matka: { w: 0.44, h: 1, d: 0.44, t: 620, only: 'food grain rough cloth barber books', n: 1.2, draw: ({ s }) => {
-    for (let i = 0; i < 3; i++) { const a = i * 2.094 + 0.5; s.rod(0.012, 0.46, INK, Math.cos(a) * 0.15, 0.23, 0.22 + Math.sin(a) * 0.15, 5); }
-    hoop(s, 0, 0.44, 0.22, 0.15, INK, 12, 0.018, true);
-    s.ball(0.2, '#b5643c', 0, 0.6, 0.22, 0.95).rod(0.1, 0.07, '#a85632', 0, 0.8, 0.22, 12, 1.2).rod(0.196, 0.014, '#f1e8d4', 0, 0.64, 0.22, 14).rod(0.17, 0.012, '#f1e8d4', 0, 0.71, 0.22, 14).rod(0.13, 0.014, STEEL, 0, 0.845, 0.22, 12, 1.1).rod(0.036, 0.1, STEEL, 0.02, 0.9, 0.2, 8, 0.82)
-      .rod(0.007, 0.34, STEEL, -0.11, 0.83, 0.26, 5, 1, 0, 0.2).rod(0.035, 0.05, STEEL, -0.075, 0.67, 0.4, 8, 1.1).box(0.02, 0.02, 0.05, '#c9973e', 0, 0.5, 0.41);
+  papers: { w: 0.46, h: 0.5, d: 0.4, t: 20, only: 'books barber medicine kirana chai photo tailor', draw: ({ s, r }) => { for (let k = 0; k < 6; k++) s.model('papers', 0, k * 0.07, 0.19, (r() - 0.5) * 0.14, '', 1.2); } },
+  volumes: { w: 0.8, h: 0.62, d: 0.32, t: 20, only: 'books medicine photo', n: 1.2, draw: ({ s, r }) => { for (let i = 0; i < 3; i++) for (let k = 0; k < 4; k++) s.model(`bookpile${Math.floor(r() * 4)}`, (i - 1) * 0.24, k * 0.125, 0.16, (r() - 0.5) * 0.3); } },
+  ironing: { w: 1.12, h: 1.04, d: 0.46, t: 60, only: 'tailor clothes saree', n: 1.6, draw: ({ s, r }) => {
+    s.afar(() => s.box(1, 0.04, 0.38, '#c8b89a', 0, 0.87, 0.23)).model('ironing', 0, 0, 0.23, 0, pick(r, ['#e8d8b0', '#2d6aa8', '#c4577f'])).model('iron', 0.24, 0.89, 0.22, 0.6, '#2d4a78');
+    for (let k = 0; k < 4; k++) s.fit('shirt-folded', -0.24, 0.89 + k * 0.045, 0.22, 0.24, 0.05, 0.3, (r() - 0.5) * 0.1, pick(r, CLOTHS));
   } },
-  cooler: { w: 0.64, h: 1.12, d: 0.52, t: 320, n: 0.9, draw: ({ s, cards, r }) => {
-    const c = pick(r, ['#8fa8b4', '#b8bcb0', '#7f94a8']); s.box(0.58, 0.88, 0.44, c, 0, 0.54, 0.25);
-    for (const x of [-0.24, 0.24]) for (const z of [0.08, 0.42]) s.rod(0.045, 0.04, INK, x, 0.05, z, 8, 1, 0, HALF);
-    s.box(0.44, 0.36, 0.012, '#4f5c64', 0, 0.42, 0.472); for (let i = 0; i < 6; i++) s.box(0.44, 0.012, 0.02, '#dfe4e6', 0, 0.27 + i * 0.06, 0.478);
-    s.box(0.62, 0.02, 0.48, '#e8e2d2', 0, 1, 0.25).box(0.62, 0.3, 0.015, '#e8e2d2', 0, 0.86, 0.488).box(0.015, 0.3, 0.48, '#e8e2d2', -0.305, 0.86, 0.25).box(0.015, 0.3, 0.48, '#e8e2d2', 0.305, 0.86, 0.25);
-    cards.put('damask', 0, 0.86, 0.499, 0.6, 0.29, { color: pick(r, ['#f0b0a0', '#a8d0e8', '#f0d890', '#b8dca8']), part: [1, 0.48] });
-    s.rod(0.05, 0.1, '#c8362c', 0.12, 1.06, 0.24, 8, 1.2);
+  bags: { w: 0.72, h: 0.7, d: 0.5, t: 40, only: 'hardware', n: 2, draw: ({ s }) => { s.afar(() => s.box(0.64, 0.66, 0.42, '#b8b0a0', 0, 0.33, 0.25)); for (let k = 0; k < 4; k++) s.model('cement', (k % 2) * 0.03, k * 0.165, 0.25, (k % 2) * 0.06); } },
+  bicycle: { w: 1.84, h: 1.04, d: 0.6, t: 20, not: 'jewel cycle show', n: 1.4, draw: ({ s, r }) => { s.model('bicycle', 0, 0, 0.3, r() < 0.5 ? HALF : -HALF, pick(r, ['#23262a', '#2d6aa8', '#a8283a', '#3f7a5a'])); } },
+  scooties: { w: 0.62, h: 0.8, d: 1.04, t: 20, only: 'cycle gift', n: 0.9, draw: ({ s, r }) => { s.model('cycle-kid', 0, 0, 0.53, 0.1, pick(r, BRIGHT)); } },
+  ladder: { w: 0.86, h: 2.3, d: 0.6, t: 60, only: 'rough electronics mart books grain', n: 0.8, draw: ({ s }) => { s.model('ladder-steel', 0, 0, 0.5, 0, '', 0.87, -0.17); } },
+  steps: { w: 1.24, h: 1.74, d: 0.66, t: 20, only: 'hardware furniture utensils mart', n: 0.7, draw: ({ s }) => { s.model('ladder-wood', 0, 0, 0.33); } },
+  brooms: { w: 0.7, h: 1.36, d: 0.44, t: 20, n: 1.2, draw: ({ s, r }) => { s.model('broom', -0.12, 0, 0.3, 0, '', 0.98, -0.1).model('bucket-new', 0.17, 0, 0.2, 1, pick(r, BRIGHT)); } },
+  umbrellas: { w: 0.36, h: 0.98, d: 0.36, t: 30, not: 'rough', draw: ({ s, r }) => {
+    s.model('claypot-plant', 0, 0, 0.18, 0, '', [0.85, 1.3, 0.85]);
+    for (let i = 0; i < 4; i++) { const a = i * 1.6 + 0.4; s.model('brolly-shut', Math.cos(a) * 0.08, 0.92, 0.18 + Math.sin(a) * 0.08, a, pick(r, ['#1d1d1f', '#a8283a', '#2b3560', '#3f7a5a', '#8c3f86']), 0.98, -Math.sin(a) * 0.06, Math.cos(a) * -0.06); }
   } },
-  plant: { w: 0.48, h: 1.06, d: 0.44, t: 800, n: 1.8, draw: (o) => { const c = pick(o.r, ['#b5643c', '#e8e2d2', '#2d6aa8', '#3f7a5a', '#a8283a']); o.s.rod(0.13, 0.26, c, 0, 0.13, 0.2, 12, 1.25).rod(0.17, 0.035, c, 0, 0.27, 0.2, 12).rod(0.15, 0.01, '#4a3524', 0, 0.285, 0.2, 10).rod(0.17, 0.02, '#8a5a3a', 0, 0.01, 0.2, 12); pick(o.r, PLANTS)(o); } },
-  trunks: { w: 0.9, h: 0.98, d: 0.5, t: 280, only: 'food grain cloth rough', draw: ({ s, r }) => {
-    for (const [y, W, c] of [[0, 0.86, pick(r, ['#2f5f7a', '#3f6b4a', '#7a2f3a'])], [0.36, 0.76, pick(r, ['#8a5a3a', '#4a5a78', '#2f6b52'])]] as const) {
-      s.box(W, 0.33, 0.44, c, 0, y + 0.17, 0.24).box(W + 0.02, 0.02, 0.46, STEEL, 0, y + 0.24, 0.24);
-      for (const e of [-1, 1]) s.box(0.03, 0.34, 0.46, '#8d9296', e * (W / 2 - 0.02), y + 0.17, 0.24).box(0.07, 0.09, 0.02, STEEL, e * W * 0.25, y + 0.22, 0.47);
-      s.box(0.05, 0.07, 0.03, '#c9973e', 0, y + 0.18, 0.475).rod(0.05, 0.006, '#f0d04a', -W * 0.36 * 0.3, y + 0.1, 0.462, 6, 1, HALF);
-    }
-    for (let k = 0; k < 3; k++) s.box(0.62 - k * 0.03, 0.07, 0.38, pick(r, CLOTHS), 0.02, 0.75 + k * 0.074, 0.23, k * 0.04);
+  safe: { w: 0.66, h: 1.12, d: 0.66, t: 20, only: 'jewel saree mobile medicine kirana show electronics furniture', draw: ({ s }) => { big(s, 'safe', '#4f5f56', 0, 0, 0.36); tower(s, 'ledger', 0.03, 1, 0.33, 3, 0.03); } },
+  almirah: { w: 0.98, h: 2.2, d: 0.58, t: 40, only: 'cloth furniture photo books mart tailor jewel', n: 1.2, draw: ({ s, r }) => {
+    const c = pick(r, ['#5f7a6a', '#8a6a5a', '#5a6f8a', '#a89a7a']); big(s, r() < 0.4 ? 'almirah-mirror' : 'almirah', c, 0, 0, 0.3, 0, c);
+    s.fit(`box${Math.floor(r() * 4)}`, -0.2, 1.9, 0.27, 0.42, 0.26, 0.34, 0.05).fit(`box${Math.floor(r() * 4)}`, 0.24, 1.9, 0.27, 0.34, 0.2, 0.3, -0.08);
   } },
-  slippers: { w: 0.78, h: 0.52, d: 0.3, t: 480, only: 'saree clothes jewel tailor shoes medicine books barber', draw: ({ s, r }) => {
-    legs(s, 0, 0.15, 0.76, 0.28, 0.5, WOOD[1]);
-    for (let k = 0; k < 2; k++) {
-      s.box(0.74, 0.02, 0.28, WOOD[1], 0, 0.17 + k * 0.25, 0.15, 0, 0.16);
-      for (let i = 0; i < 4; i++) { const c = pick(r, ['#1d1b1a', '#7a4a28', '#b8322a', '#2d6aa8', '#c9a262', '#d14f7c']); for (const e of [-0.038, 0.038]) s.box(0.062, 0.022, 0.21, c, (i - 1.5) * 0.18 + e, 0.195 + k * 0.25, 0.15, 0, 0.16).box(0.062, 0.03, 0.05, i % 2 ? '#e8e2d2' : c, (i - 1.5) * 0.18 + e, 0.21 + k * 0.25, 0.18, 0, 0.16); }
-    }
+  cupboard: { w: 1.1, h: 2, d: 0.62, t: 20, only: 'furniture saree tailor books photo jewel', n: 0.9, draw: ({ s }) => { big(s, 'cupboard', '#6d4a30', 0, 0, 0.33); } },
+  fridge: { w: 0.64, h: 2, d: 0.68, t: 20, only: 'food medicine kirana mart gift fuel', n: 1.1, draw: ({ s, r }) => { const c = pick(r, ['#a8283a', '#e8e6de', '#5f7f9a', '#8fa8a0']); big(s, 'fridge-home', c, 0, 0, 0.34, 0, c).model(`vase${Math.floor(r() * 3)}`, 0.1, 1.54, 0.3, r() * 6, pick(r, BRIGHT), 0.85); } },
+  stove: { w: 0.72, h: 0.98, d: 0.48, t: 120, only: 'grain rough cloth photo electronics barber', draw: (o) => {
+    const { s, r } = o; table(s, 0, 0.24, 0.68, 0.44, pick(r, WOOD), 0.6);
+    s.model('stove', -0.08, 0.62, 0.22, 0.2).model('kettle', -0.08, 0.78, 0.22, 0.5, '', 0.72);
+    for (const [x, z] of [[0.22, 0.34], [0.27, 0.25], [0.2, 0.18]]) s.model('tumbler', x, 0.62, z);
+    smoke(o, -0.08, 0.98, 0.22, 0.5, 1.3);
   } },
-  heater: { w: 0.5, h: 0.52, d: 0.36, t: 260, not: 'fuel dhaba bakery', n: 0.8, kin: 'heat', draw: (o) => {
-    const { s } = o;
-    s.box(0.44, 0.36, 0.05, '#d3d8da', 0, 0.3, 0.12, 0, -0.16).box(0.48, 0.05, 0.12, '#a8283a', 0, 0.49, 0.1).box(0.48, 0.07, 0.24, '#a8283a', 0, 0.075, 0.17);
-    for (const e of [-1, 1]) s.box(0.035, 0.44, 0.12, '#a8283a', e * 0.225, 0.29, 0.15).box(0.05, 0.03, 0.3, INK, e * 0.19, 0.018, 0.18);
-    for (const y of [0.21, 0.36]) { o.glow(0.38, 0.022, 0.022, '#ff7a35', 0, y, 0.2).glow(0.38, 0.1, 0.004, '#c84a1e', 0, y, 0.155); }
-    for (let i = 0; i < 7; i++) s.box(0.006, 0.34, 0.006, STEEL, (i - 3) * 0.062, 0.29, 0.235);
-    s.rod(0.008, 0.2, INK, -0.12, 0.012, 0.11, 5, 1, HALF, 0.5); o.warm(0, 0.35, 0.4, 3);
+  tools: { w: 0.66, h: 0.62, d: 0.46, t: 20, only: 'rough electronics mobile fuel', n: 1.4, draw: ({ s, r }) => { s.model('toolbox', -0.12, 0, 0.2, HALF, pick(r, ['#c8362c', '#2d6aa8', '#e2a72e']), 1.1).model('footpump', 0.22, 0, 0.18, 0.4, pick(r, BRIGHT)); } },
+  pumpkins: { w: 0.86, h: 0.46, d: 0.52, t: 20, only: 'grain dhaba diner', n: 1.4, draw: ({ s, r }) => {
+    s.fit('jute-square', 0, -0.05, 0.26, 0.8, 0.08, 0.5);
+    for (const [x, z, k, y] of [[-0.24, 0.18, 1, 0], [0.08, 0.17, 0.9, 0], [0.31, 0.3, 0.75, 0], [-0.04, 0.38, 0.8, 0], [-0.07, 0.26, 0.7, 0.14]]) s.model('pumpkin', x, y + 0.01, z, r() * 6, pick(r, ['#d9822a', '#c8702a', '#8a9a3a', '#e09a3a']), k);
   } },
-  brazier: { w: 0.52, h: 0.42, d: 0.52, t: 700, only: 'food grain rough barber tailor', n: 1.3, kin: 'heat', draw: (o) => {
-    const { s, r } = o;
-    for (let i = 0; i < 3; i++) { const a = i * 2.094; s.rod(0.014, 0.2, INK, Math.cos(a) * 0.14, 0.1, 0.26 + Math.sin(a) * 0.14, 5); }
-    s.rod(0.15, 0.13, '#3a3a3c', 0, 0.22, 0.26, 12, 1.5).rod(0.225, 0.025, '#4a4644', 0, 0.285, 0.26, 12);
-    for (let i = 0; i < 15; i++) { const [a, k] = [i * 2.4, 0.17 * Math.sqrt((i + 0.5) / 15)]; const [x, z] = [Math.cos(a) * k, 0.26 + Math.sin(a) * k]; if (i % 5 < 3) o.glow(0.055, 0.04, 0.055, i % 2 ? '#e8501e' : '#ff8a3a', x, 0.305, z); else s.box(0.06, 0.05, 0.05, i % 2 ? '#1d1a18' : '#6f6a66', x, 0.312, z, r() * 3, r()); }
-    o.flame(0.04, 0.32, 0.25, 0.9).flame(-0.06, 0.32, 0.29, 0.7); smoke(o, 0, 0.36, 0.26, 0.9, 1.6); o.warm(0, 0.5, 0.35, 3.5);
+  poles: { w: 0.42, h: 2.32, d: 0.36, t: 400, only: 'hardware furniture tyre mill cycle kirana', n: 0.9, draw: ({ s }) => {
+    for (let i = 0; i < 8; i++) { const [x, z] = [(i - 3.5) * 0.045, 0.1 + (i % 3) * 0.05]; const [L, a, b] = [2.26 - (i % 3) * 0.08, -0.05, (i - 3.5) * 0.008]; s.rod(0.021, L, i % 2 ? CANE : '#a8a85a', x, L / 2, z + 0.03, 10, 0.85, a, b); for (let k = 1; k < 6; k++) s.rod(0.0225, 0.012, '#8a7a44', x - Math.sin(b) * (k * 0.38 - L / 2), k * 0.38, z + 0.03 + Math.sin(a) * (k * 0.38 - L / 2), 10); }
   } },
-  genset: { w: 0.64, h: 0.58, d: 0.44, t: 420, not: 'jewel food cloth', n: 0.7, draw: ({ s, r }) => {
-    const c = pick(r, ['#c8362c', '#e2a72e', '#2d6aa8']);
-    for (const x of [-0.29, 0.29]) for (const z of [0.05, 0.39]) s.rod(0.014, 0.54, INK, x, 0.278, z, 6);
-    for (const y of [0.016, 0.54]) for (const z of [0.05, 0.39]) s.rod(0.014, 0.58, INK, 0, y, z, 6, 1, 0, HALF);
-    s.box(0.52, 0.14, 0.32, c, 0, 0.45, 0.22).rod(0.04, 0.03, INK, 0.1, 0.535, 0.22, 10).box(0.24, 0.26, 0.28, '#4a4e50', -0.13, 0.23, 0.22).rod(0.11, 0.24, '#6d7073', 0.14, 0.22, 0.22, 12, 1, 0, HALF);
-    for (let i = 0; i < 5; i++) s.box(0.24, 0.01, 0.29, '#2c2e30', -0.13, 0.13 + i * 0.045, 0.22);
-    s.box(0.2, 0.12, 0.02, '#e8e2d2', 0.13, 0.28, 0.39).box(0.04, 0.04, 0.015, INK, 0.08, 0.28, 0.4).box(0.04, 0.04, 0.015, INK, 0.16, 0.28, 0.4);
+  charpai: { w: 1, h: 1.96, d: 0.56, t: 20, only: 'chai dhaba mill tyre cycle kirana furniture', n: 1.3, draw: ({ s }) => { s.afar(() => s.box(0.9, 1.8, 0.06, '#c9b48a', 0, 0.96, 0.42)).model('charpai', 0, 0.96, 0.04, 0, '', 1, HALF); } },
+  speakers: { w: 0.84, h: 1.3, d: 0.42, t: 60, only: 'photo electronics mobile gift show', n: 1.2, draw: ({ s }) => {
+    big(s, 'speaker', '#1f2124', -0.21, 0, 0.21, 0, '', 1.12); s.model('speaker', -0.21, 0.63, 0.21, 0, '', 1.12); big(s, 'speaker', '#1f2124', 0.21, 0, 0.21, 0, '', 1.12); s.model('radio', 0.21, 0.63, 0.22, -0.1, '', 0.85);
   } },
-  gas: { w: 0.72, h: 0.8, d: 0.36, t: 580, only: 'food', n: 1.6, draw: ({ s }) => {
-    for (const [x, c] of [[-0.18, '#c8302a'], [0.18, '#b82a26']] as const) { s.rod(0.13, 0.05, '#6d1a18', x, 0.03, 0.18, 12).rod(0.16, 0.46, c, x, 0.3, 0.18, 14).rod(0.16, 0.12, c, x, 0.59, 0.18, 14, 0.5).rod(0.09, 0.02, '#6d1a18', x, 0.78, 0.18, 12); for (const a of [-1, 1]) s.box(0.03, 0.13, 0.05, c, x + a * 0.075, 0.71, 0.18); s.rod(0.02, 0.08, '#c9973e', x, 0.69, 0.18, 8); }
-    s.rod(0.012, 0.36, '#d9752a', 0, 0.76, 0.18, 6, 1, 0, HALF);
+  water: { w: 0.62, h: 1.34, d: 0.46, t: 20, not: 'jewel grain rough', only: 'food medicine mobile show photo books fuel clothes electronics', n: 1.2, kin: 'water', draw: ({ s }) => { big(s, 'dispenser', '#e2e6e6', 0, 0, 0.26); } },
+  copier: { w: 0.94, h: 1.3, d: 0.8, t: 20, only: 'books photo mobile electronics', n: 1.8, draw: ({ s }) => { big(s, 'copier', '#c8ccc8', 0.13, 0, 0.43); } },
+  teddy: { w: 0.64, h: 1.12, d: 0.62, t: 40, only: 'gift clothes mart photo shoes bakery', n: 1.4, draw: ({ s, r }) => { s.model('chair-plastic', 0, 0, 0.3, 0, pick(r, ['#c8362c', '#2d6aa8', '#e8e2d2']), 0.95).model('bear', 0, 0.38, 0.33, 0, pick(r, ['#b5762f', '#e8d8c0', '#d98aa0', '#8a5a3a']), 2.3); } },
+  sports: { w: 0.56, h: 0.92, d: 0.44, t: 40, only: 'gift books clothes mart shoes barber photo', n: 1.2, kin: 'sport', draw: ({ s, r }) => {
+    s.model('hamper', -0.06, 0, 0.2, 0, pick(r, ['#c8362c', '#2d6aa8', '#c9a262'])).model('football', 0.2, 0, 0.32, 1, '', 0.9);
+    for (let i = 0; i < 3; i++) s.model('bat', -0.12 + i * 0.07, 0.03, 0.17 + (i % 2) * 0.06, i * 0.5, '', 1, -0.08, (i - 1) * 0.1);
   } },
-  drum: { w: 0.56, h: 1.06, d: 0.56, t: 460, not: 'jewel photo gift books saree', draw: ({ s, r }) => {
-    const c = pick(r, ['#2d6aa8', '#2d6aa8', '#1f7a6a', '#3a3f44']); s.rod(0.25, 0.86, c, 0, 0.43, 0.28, 16);
-    for (const y of [0.05, 0.3, 0.58, 0.83]) s.rod(0.262, 0.03, c, 0, y, 0.28, 16);
-    s.rod(0.24, 0.02, INK, 0, 0.87, 0.28, 16).rod(0.06, 0.1, pick(r, ['#c8362c', '#e2a72e', '#3f8a52']), 0.07, 0.93, 0.3, 10, 1.2).box(0.03, 0.03, 0.06, '#c9973e', 0, 0.16, 0.54);
-  } },
-  freezer: { w: 1, h: 0.94, d: 0.56, t: 520, only: 'food grain fuel gift medicine', n: 0.9, draw: (o) => {
-    const { s, r } = o; const c = pick(r, ['#2d6aa8', '#c8362c', '#1f8f95']);
-    s.box(0.96, 0.76, 0.52, '#f1f3f2', 0, 0.44, 0.27).box(0.97, 0.16, 0.525, c, 0, 0.7, 0.27).box(0.96, 0.05, 0.53, '#8d9296', 0, 0.84, 0.27).box(0.44, 0.02, 0.46, '#a8ccd8', -0.24, 0.872, 0.27).box(0.44, 0.02, 0.46, '#bcdce6', 0.22, 0.882, 0.27).box(0.03, 0.02, 0.3, INK, 0.02, 0.9, 0.27);
-    for (const [x, k] of [[-0.3, 0], [-0.08, 1], [0.14, 2], [0.33, 0]] as const) { const e = pick(r, ['#f0a0b0', '#8a4a2c', '#f0d04a', '#e8651f']); if (k === 1) s.box(0.1, 0.2, 0.012, e, x, 0.42, 0.535).box(0.03, 0.09, 0.01, '#d9b27a', x, 0.28, 0.535); else s.rod(0.065, 0.2, '#d9a050', x, 0.32, 0.535, 3, 1, Math.PI, 0).ball(0.075, e, x, 0.46, 0.53, 0.9, 1, 0.2); }
-    for (const x of [-0.42, 0.42]) s.rod(0.03, 0.05, INK, x, 0.03, 0.1, 8, 1, HALF).rod(0.03, 0.05, INK, x, 0.03, 0.44, 8, 1, HALF);
-  } },
-  stools: { w: 0.42, h: 1, d: 0.42, t: 200, only: 'food fuel barber tailor medicine mobile gift', draw: ({ s, r }) => {
-    const one = pick(r, ['#c8362c', '#2d6aa8', '#3f8a52']); const mix = r() < 0.5;
-    for (const a of [-1, 1]) for (const b of [-1, 1]) s.box(0.045, 0.44, 0.045, one, a * 0.14, 0.22, 0.21 + b * 0.14, 0, b * 0.05, a * -0.05);
-    for (let k = 0; k < 6; k++) { const c = mix ? BRIGHT[(k * 3) % 10] : one; s.box(0.3, 0.035, 0.3, c, 0, 0.45 + k * 0.1, 0.21).box(0.33, 0.06, 0.33, c, 0, 0.4 + k * 0.1, 0.21); }
-  } },
-  cane: { w: 0.86, h: 0.48, d: 0.42, t: 1160, n: 1.1, not: 'cycle tyre', draw: ({ s, r }) => {
-    for (const x of [-0.21, 0.21]) { s.rod(0.18, 0.2, CANE, x, 0.1, 0.21, 12, 0.7).rod(0.126, 0.2, CANE, x, 0.3, 0.21, 12, 1.42).rod(0.185, 0.05, pick(r, CLOTHS), x, 0.42, 0.21, 12); hoop(s, x, 0.2, 0.21, 0.13, '#7a5a2c', 10, 0.016, true); hoop(s, x, 0.02, 0.21, 0.18, '#7a5a2c', 12, 0.02, true); hoop(s, x, 0.38, 0.21, 0.178, '#7a5a2c', 12, 0.016, true); }
-  } },
-  weigh: { w: 0.44, h: 1.74, d: 0.5, t: 380, only: 'medicine sweets chai bakery gift fuel mart barber kirana', n: 0.9, draw: (o) => {
-    const { s, cards } = o;
-    s.box(0.4, 0.09, 0.46, '#c8362c', 0, 0.045, 0.24).box(0.3, 0.02, 0.26, INK, 0, 0.1, 0.32).box(0.32, 1.12, 0.14, '#e2a72e', 0, 0.65, 0.09).box(0.26, 1, 0.012, '#c8362c', 0, 0.65, 0.164).rod(0.2, 0.14, '#c8362c', 0, 1.42, 0.09, 18, 1, HALF).rod(0.165, 0.012, '#f8f5ea', 0, 1.42, 0.165, 18, 1, HALF).box(0.012, 0.13, 0.008, '#c8202c', 0.03, 1.46, 0.174, 0, 0, -0.5).box(0.14, 0.03, 0.01, INK, 0, 0.42, 0.172);
-    cards.put('round', 0, 0.86, 0.172, 0.24, 0.24);
-    for (let i = 0; i < 12; i++) { const a = (i / 12) * 6.283; o.glow(0.022, 0.022, 0.012, ['#ff5a4a', '#ffe06a', '#5af08a', '#6ab8ff'][i % 4], Math.cos(a) * 0.184, 1.42 + Math.sin(a) * 0.184, 0.166); }
-  } },
-  carrom: { w: 0.8, h: 0.78, d: 0.8, t: 920, only: 'food barber cycle tyre photo mobile fuel gift', n: 0.9, draw: ({ s, r }) => {
-    for (const a of [-1, 1]) for (const b of [-1, 1]) s.box(0.04, 0.72, 0.04, WOOD[0], a * 0.25, 0.35, 0.4 + b * 0.25, 0, b * 0.1, a * -0.1);
-    s.box(0.78, 0.05, 0.78, '#5d3f28', 0, 0.725, 0.4).box(0.68, 0.052, 0.68, '#e6c48a', 0, 0.726, 0.4);
-    for (const a of [-1, 1]) { for (const b of [-1, 1]) s.rod(0.03, 0.054, INK, a * 0.31, 0.727, 0.4 + b * 0.31, 10); s.box(0.46, 0.053, 0.008, '#a8283a', 0, 0.727, 0.4 + a * 0.25).box(0.008, 0.053, 0.46, '#a8283a', a * 0.25, 0.727, 0.4); }
-    hoop(s, 0, 0.754, 0.4, 0.09, '#a8283a', 12, 0.006, true);
-    for (let i = 0; i < 13; i++) { const [a, k] = [i * 2.4 + r(), i < 6 ? 0.06 : 0.08 + r() * 0.18]; s.rod(0.016, 0.012, i === 0 ? '#c8362c' : i % 2 ? '#f0e4c8' : INK, Math.cos(a) * k, 0.758, 0.4 + Math.sin(a) * k, 8); }
-    s.rod(0.022, 0.014, '#e8e2d2', 0.1, 0.759, 0.63, 10);
-  } },
-  horse: { w: 0.96, h: 0.8, d: 0.34, t: 400, only: 'clothes gift mart photo shoes saree furniture', draw: ({ s, r }) => {
-    const c = pick(r, ['#c8362c', '#e8e2d2', '#2d6aa8', '#8f5a32']);
-    for (const z of [0.06, 0.28]) for (let i = 0; i < 7; i++) { const a = (i - 3) * 0.2; s.box(0.125, 0.035, 0.035, '#e2a72e', Math.sin(a) * 0.62, 0.64 - Math.cos(a) * 0.62, z, 0, 0, a); }
-    for (const x of [-0.16, 0.16]) for (const z of [0.09, 0.25]) s.box(0.05, 0.32, 0.05, c, x, 0.2, z, 0, 0, x * -0.6);
-    s.ball(0.15, c, 0, 0.43, 0.17, 0.85, 1.7, 0.8).box(0.13, 0.34, 0.1, c, 0.25, 0.6, 0.17, 0, 0, -0.5).box(0.22, 0.11, 0.09, c, 0.36, 0.7, 0.17, 0, 0, -0.35).box(0.04, 0.3, 0.05, INK, 0.2, 0.66, 0.17, 0, 0, -0.5).box(0.05, 0.26, 0.05, INK, -0.29, 0.42, 0.17, 0, 0, -0.4).box(0.2, 0.04, 0.25, '#a8283a', -0.02, 0.56, 0.17).rod(0.012, 0.3, '#e2a72e', 0.26, 0.66, 0.17, 6, 1, HALF);
-  } },
-  sacks: { w: 0.96, h: 0.64, d: 0.46, t: 1100, only: 'kirana mill mart dhaba chai diner', draw: ({ s, r }) => {
-    for (const [x, c, y] of [[-0.23, '#b08a56', '#a88a5a'], [0.23, '#a8485a', '#c9b48a']] as const) { sack(s, x, 0.23, 0.2, 0.48, c, y); for (let i = 0; i < 5; i++) s.ball(0.045, c, x + Math.cos(i * 2.4) * 0.09, 0.53, 0.23 + Math.sin(i * 2.4) * 0.09, 0.85); }
-    if (r() < 0.5) s.box(0.18, 0.02, 0.12, '#e8e2d2', 0, 0.58, 0.36, 0, 0.9);
-  } },
-  telly: { w: 0.8, h: 1.1, d: 0.42, t: 140, not: 'electronics rough', n: 1.3, draw: (o) => {
-    const { s, r } = o;
-    legs(s, 0, 0.21, 0.78, 0.38, 0.58, WOOD[0]).box(0.78, 0.03, 0.38, WOOD[0], 0, 0.59, 0.21).box(0.78, 0.03, 0.38, WOOD[0], 0, 0.22, 0.21).box(0.34, 0.06, 0.24, INK, -0.1, 0.27, 0.22).box(0.12, 0.2, 0.16, pick(r, BRIGHT), 0.25, 0.34, 0.2);
-    s.box(0.72, 0.43, 0.05, INK, 0, 0.85, 0.2).box(0.2, 0.04, 0.16, INK, 0, 0.62, 0.2).box(0.04, 0.05, 0.04, INK, 0, 0.65, 0.2);
-    film(o, 0, 0.855, 0.228, 0.68);
-  } },
-  coop: { w: 0.7, h: 0.54, d: 0.7, t: 1220, only: 'kirana mill chai dhaba cycle tyre', n: 0.9, draw: ({ s, r }) => {
-    for (let i = 0; i < 12; i++) { const a = (i / 12) * 6.283; for (const [R0, y, t] of [[0.31, 0.12, 0.12], [0.25, 0.32, 0.62], [0.1, 0.45, 1.2]] as const) s.box(0.018, t > 1 ? 0.2 : 0.23, 0.01, CANE, Math.cos(a) * R0, y, 0.35 + Math.sin(a) * R0, -a + HALF, -t); }
-    hoop(s, 0, 0.03, 0.35, 0.32, '#8a6a34', 16, 0.02, true); hoop(s, 0, 0.23, 0.35, 0.3, '#8a6a34', 16, 0.014, true);
-    hoop(s, 0, 0.4, 0.35, 0.18, '#8a6a34', 12, 0.014, true);
-    const c = pick(r, ['#f4f1ea', '#a8542f', '#3a2f2a']);
-    s.ball(0.11, c, 0, 0.13, 0.35, 0.9, 1.3, 0.9).box(0.05, 0.13, 0.05, c, 0.12, 0.23, 0.35, 0, 0, -0.2).ball(0.035, c, 0.14, 0.31, 0.35).box(0.05, 0.03, 0.012, '#c8202c', 0.14, 0.35, 0.35).box(0.035, 0.015, 0.02, '#e2a72e', 0.185, 0.305, 0.35).box(0.02, 0.14, 0.09, c, -0.15, 0.2, 0.35, 0, 0, 0.5);
-  } },
-  papers: { w: 0.52, h: 0.6, d: 0.4, t: 220, only: 'books barber medicine kirana chai photo tailor', draw: ({ s, cards, r }) => {
-    let y = 0;
-    for (let k = 0; k < 4; k++) { const H = 0.12 + r() * 0.02; const t = (r() - 0.5) * 0.12; s.box(0.44, H, 0.32, k % 2 ? '#dcd4be' : '#cfc6ae', 0, y + H / 2, 0.2, t).box(0.446, 0.012, 0.326, '#8f8878', 0, y + H * 0.4, 0.2, t).box(0.446, H + 0.004, 0.012, '#6b4f2a', 0, y + H / 2, 0.2, t).box(0.012, H + 0.004, 0.326, '#6b4f2a', 0, y + H / 2, 0.2, t); y += H + 0.006; }
-    cards.put('sheet', 0, y + 0.004, 0.2, 0.42, 0.3, { face: 'floor' });
-  } },
-  mirror: { w: 0.58, h: 1.66, d: 0.4, t: 100, only: 'cloth jewel barber gift photo furniture', n: 1.5, draw: ({ s, r }) => {
-    const c = pick(r, ['#5d3f28', '#c9973e', '#e8e2d2', '#7a1f33']);
-    s.box(0.54, 1.56, 0.04, c, 0, 0.82, 0.18, 0, -0.13).box(0.46, 1.44, 0.045, '#c4dae2', 0, 0.82, 0.182, 0, -0.13);
-    for (const [x, y, L] of [[-0.08, 0.95, 0.75], [0.06, 0.62, 0.5]]) s.box(0.05, L, 0.047, '#e2eff4', x, y, 0.182 - (y - 0.82) * 0.13, 0, -0.13, -0.35);
-    for (const e of [-1, 1]) s.box(0.04, 0.05, 0.36, c, e * 0.22, 0.025, 0.2); s.box(0.03, 0.9, 0.03, c, 0, 0.45, 0.06, 0, 0.05);
-  } },
-  ironing: { w: 1.12, h: 1.02, d: 0.46, t: 280, only: 'tailor clothes saree', n: 1.6, draw: ({ s, r }) => {
-    legs(s, 0, 0.23, 1.06, 0.4, 0.8, WOOD[1], 0.05).box(1.1, 0.04, 0.44, WOOD[1], 0, 0.8, 0.23).box(1.06, 0.03, 0.42, '#f0e4c8', 0, 0.835, 0.23).box(1.06, 0.12, 0.012, '#f0e4c8', 0, 0.78, 0.45).box(0.4, 0.02, 0.32, pick(r, CLOTHS), 0.02, 0.86, 0.22);
-    s.box(0.12, 0.08, 0.2, '#c9973e', 0.24, 0.9, 0.22, 0.3).box(0.02, 0.05, 0.02, '#c9973e', 0.22, 0.96, 0.16, 0.3).box(0.02, 0.05, 0.02, '#c9973e', 0.26, 0.96, 0.29, 0.3).rod(0.014, 0.16, '#5d3f28', 0.24, 0.99, 0.225, 6, 1, HALF, 0, 0.3);
-    for (let k = 0; k < 4; k++) s.box(0.28, 0.035, 0.34, pick(r, CLOTHS), -0.36, 0.868 + k * 0.037, 0.22, (r() - 0.5) * 0.1);
-    s.box(0.9, 0.03, 0.34, WOOD[1], 0, 0.22, 0.23);
-    for (let k = 0; k < 3; k++) s.box(0.4, 0.08, 0.3, pick(r, CLOTHS), -0.15 + k * 0.02, 0.28 + k * 0.082, 0.23);
-  } },
-  bags: { w: 0.72, h: 0.66, d: 0.48, t: 160, only: 'hardware mill furniture tyre kirana', draw: ({ s, r }) => {
-    const c = pick(r, ['#c8362c', '#2d6aa8', '#3f8a52']);
-    for (let k = 0; k < 4; k++) { const [x, t] = [(k % 2) * 0.03 - 0.015, (r() - 0.5) * 0.12]; s.box(0.6, 0.15, 0.42, k % 2 ? '#c9c2b4' : '#b8b0a0', x, 0.08 + k * 0.16, 0.24, t).box(0.68, 0.09, 0.36, k % 2 ? '#c9c2b4' : '#b8b0a0', x, 0.08 + k * 0.16, 0.24, t).box(0.3, 0.09, 0.425, c, x, 0.08 + k * 0.16, 0.24, t); }
-  } },
-  bicycle: { w: 1.66, h: 1.08, d: 0.46, t: 1500, not: 'jewel cycle show', n: 1.5, draw: ({ s, r }) => {
-    const c = pick(r, ['#23262a', '#2d6aa8', '#a8283a', '#3f7a5a']);
-    for (const e of [-0.5, 0.5]) { hoop(s, e, 0.33, 0.2, 0.315, '#1d1d1f', 18, 0.032); hoop(s, e, 0.33, 0.2, 0.285, '#cfcabc', 18, 0.014); for (let i = 0; i < 4; i++) s.box(0.57, 0.005, 0.005, STEEL, e, 0.33, 0.2, 0, 0, (i * Math.PI) / 4); s.rod(0.03, 0.08, STEEL, e, 0.33, 0.2, 6, 1, HALF); }
-    for (const [ax, ay, bx, by] of [[-0.5, 0.33, -0.18, 0.82], [-0.5, 0.33, -0.05, 0.3], [-0.05, 0.3, -0.2, 0.92], [-0.05, 0.3, 0.36, 0.8], [-0.17, 0.78, 0.36, 0.83], [0.5, 0.33, 0.35, 1]]) s.rod(0.015, Math.hypot(bx - ax, by - ay), c, (ax + bx) / 2, (ay + by) / 2, 0.2, 6, 1, 0, Math.atan2(ax - bx, by - ay));
-    s.box(0.24, 0.055, 0.13, '#3a2a24', -0.21, 0.95, 0.2).box(0.03, 0.03, 0.4, STEEL, 0.34, 1.02, 0.22).box(0.03, 0.03, 0.1, INK, 0.31, 1.02, 0.06).box(0.03, 0.03, 0.1, INK, 0.31, 1.02, 0.4).box(0.32, 0.015, 0.14, STEEL, -0.58, 0.72, 0.2).box(0.012, 0.4, 0.012, STEEL, -0.62, 0.52, 0.26).rod(0.085, 0.012, STEEL, -0.05, 0.3, 0.24, 12, 1, HALF).box(0.09, 0.025, 0.06, INK, -0.05, 0.15, 0.29).box(0.09, 0.025, 0.06, INK, -0.05, 0.45, 0.13).box(0.42, 0.012, 0.012, INK, -0.28, 0.32, 0.24).rod(0.03, 0.03, STEEL, 0.24, 1.05, 0.33, 8);
-    if (r() < 0.5) { s.rod(0.11, 0.18, CANE, 0.56, 0.86, 0.2, 10, 1.25); for (let i = 0; i < 5; i++) s.box(0.04, 0.1, 0.012, '#4f8a45', 0.53 + (i % 3) * 0.03, 0.97, 0.16 + i * 0.02, i, 0.3); } else s.box(0.24, 0.2, 0.16, pick(r, CLOTHS), -0.58, 0.83, 0.2);
-  } },
-  ladder: { w: 0.52, h: 2.3, d: 0.62, t: 460, only: 'rough electronics mart books grain', n: 0.8, draw: ({ s }) => {
-    for (const x of [-0.2, 0.2]) s.rod(0.024, 2.32, CANE, x, 1.14, 0.31, 7, 0.85, -0.22);
-    for (let i = 0; i < 8; i++) { const y = 0.22 + i * 0.26; const z = 0.31 - (y - 1.14) * 0.224; s.rod(0.016, 0.44, '#a8824a', 0, y, z, 6, 1, 0, HALF).box(0.05, 0.05, 0.05, '#6b4f2a', -0.2, y, z).box(0.05, 0.05, 0.05, '#6b4f2a', 0.2, y, z); }
-  } },
-  brooms: { w: 0.5, h: 1.36, d: 0.34, t: 260, n: 1.2, draw: ({ s, r }) => {
-    s.rod(0.03, 0.5, '#5a7a4a', -0.14, 0.98, 0.105, 7, 0.7, -0.07).rod(0.1, 0.72, '#b8a468', -0.14, 0.42, 0.14, 9, 0.28, -0.06).rod(0.012, 1.24, WOOD[1], 0.1, 0.7, 0.12, 6, 1, -0.09);
-    for (let i = 0; i < 6; i++) s.box(0.03, 0.2, 0.02, '#e8e2d2', 0.06 + (i % 3) * 0.04, 0.12, 0.17 + Math.floor(i / 3) * 0.03, 0, 0.1);
-    const c = pick(r, BRIGHT);
-    s.rod(0.11, 0.2, c, 0.08, 0.1, 0.2, 12, 1.2).box(0.2, 0.02, 0.16, c, -0.13, 0.03, 0.25, 0, 0.2).box(0.025, 0.02, 0.16, c, -0.13, 0.09, 0.14, 0, 0.6);
-  } },
-  umbrellas: { w: 0.36, h: 0.98, d: 0.36, t: 400, not: 'rough', draw: ({ s, r }) => {
-    const c = pick(r, ['#8f6a42', '#c9973e', '#5f666a']);
-    s.rod(0.13, 0.42, c, 0, 0.21, 0.18, 12, 1.15).rod(0.152, 0.02, INK, 0, 0.42, 0.18, 12).rod(0.142, 0.03, INK, 0, 0.14, 0.18, 12);
-    for (let i = 0; i < 4; i++) { const [a, t] = [i * 1.6 + 0.4, 0.1]; const [x, z] = [Math.cos(a) * 0.06, Math.sin(a) * 0.06]; const u = pick(r, ['#1d1d1f', '#a8283a', '#2b3560', '#3f7a5a', '#8c3f86']); s.rod(0.034, 0.56, u, x, 0.52, 0.18 + z, 6, 0.3, z * t * 8, -x * t * 8).rod(0.01, 0.16, WOOD[0], x * 1.4, 0.86, 0.18 + z * 1.4, 5).box(0.05, 0.018, 0.018, WOOD[0], x * 1.4 + 0.02, 0.94, 0.18 + z * 1.4); }
-  } },
-  safe: { w: 0.54, h: 0.9, d: 0.48, t: 360, only: 'jewel saree mobile medicine kirana show electronics furniture', draw: (o) => {
-    const { s, r } = o;
-    s.box(0.44, 0.04, 0.36, INK, 0, 0.02, 0.23).box(0.5, 0.68, 0.42, '#4f5f56', 0, 0.37, 0.23).box(0.43, 0.6, 0.012, '#5f7066', 0, 0.37, 0.445).rod(0.02, 0.03, '#c9973e', -0.1, 0.42, 0.46, 8, 1, HALF);
-    hoop(s, 0.08, 0.4, 0.475, 0.065, '#c9ced1', 10, 0.016);
-    for (let i = 0; i < 2; i++) s.box(0.12, 0.012, 0.012, '#c9ced1', 0.08, 0.4, 0.475, 0, 0, i * HALF);
-    for (const y of [0.16, 0.58]) s.box(0.04, 0.08, 0.02, '#c9973e', -0.22, y, 0.45);
-    for (let k = 0; k < 3; k++) s.box(0.3, 0.045, 0.24, k === 1 ? '#8c1d18' : '#a8283a', 0.03, 0.735 + k * 0.047, 0.22, k * 0.08).box(0.305, 0.014, 0.05, '#e8c65a', 0.03, 0.735 + k * 0.047, 0.22, k * 0.08);
-    s.rod(0.05, 0.09, '#c9973e', -0.16, 0.755, 0.24, 9, 1.3);
-  } },
-  almirah: { w: 0.92, h: 2.12, d: 0.5, t: 140, only: 'cloth furniture photo books mart tailor jewel', n: 1.2, draw: ({ s, r }) => {
-    const c = pick(r, ['#5f7a6a', '#8a6a5a', '#5a6f8a', '#a89a7a']);
-    s.box(0.88, 1.74, 0.44, c, 0, 0.92, 0.23).box(0.86, 0.06, 0.42, INK, 0, 0.03, 0.23).box(0.008, 1.66, 0.012, INK, 0, 0.92, 0.452).box(0.32, 1.1, 0.012, '#c4dae2', 0.22, 1.08, 0.452).box(0.06, 0.8, 0.014, '#e2eff4', 0.16, 1.1, 0.453, 0, 0, -0.3).box(0.03, 0.14, 0.03, STEEL, -0.05, 0.95, 0.465).box(0.3, 0.012, 0.014, INK, -0.22, 1.5, 0.452).box(0.3, 0.012, 0.014, INK, -0.22, 0.4, 0.452);
-    s.box(0.5, 0.2, 0.34, pick(r, ['#7a2f3a', '#2b3560', '#6d4a30']), -0.14, 1.89, 0.23).box(0.12, 0.03, 0.03, INK, -0.14, 2.005, 0.23).box(0.28, 0.24, 0.3, '#c9a06a', 0.27, 1.915, 0.22);
-  } },
-  fridge: { w: 0.6, h: 1.58, d: 0.58, t: 280, only: 'food medicine kirana mart gift fuel', n: 1.1, draw: ({ s, r, cards }) => {
-    const c = pick(r, ['#a8283a', '#e8e6de', '#5f7f9a', '#8fa8a0']);
-    s.box(0.56, 1.24, 0.5, c, 0, 0.66, 0.27).box(0.565, 0.012, 0.505, INK, 0, 0.98, 0.27).box(0.03, 0.24, 0.035, STEEL, -0.22, 0.8, 0.535).box(0.03, 0.14, 0.035, STEEL, -0.22, 1.08, 0.535).box(0.5, 0.06, 0.44, INK, 0, 0.03, 0.27);
-    s.box(0.58, 0.012, 0.54, '#f4ecd6', 0, 1.286, 0.27).box(0.58, 0.07, 0.01, '#f4ecd6', 0, 1.255, 0.538).rod(0.05, 0.13, '#2d6aa8', 0.1, 1.355, 0.24, 9, 0.7);
-    for (let i = 0; i < 5; i++) s.rod(0.004, 0.12, '#3f7a3a', 0.1 + (i - 2) * 0.016, 1.45, 0.24, 4, 1, 0, (2 - i) * 0.16).box(0.045, 0.045, 0.045, ['#d14f7c', '#f0d04a', '#c8362c'][i % 3], 0.1 + (i - 2) * 0.034, 1.51, 0.24, i);
-    cards.put(pick(r, COVERS), 0.1, 0.72, 0.523, 0.14, 0.14, { roll: 0.08 }).put(pick(r, COVERS), -0.03, 0.55, 0.523, 0.12, 0.12, { roll: -0.1 });
-  } },
-  magazines: { w: 0.66, h: 1.24, d: 0.34, t: 180, only: 'books barber medicine photo gift fuel mart', n: 1.3, draw: ({ s, r, cards }) => {
-    for (const e of [-1, 1]) s.box(0.025, 1.2, 0.025, INK, e * 0.31, 0.6, 0.06, 0, 0.06).box(0.025, 0.025, 0.32, INK, e * 0.31, 0.015, 0.17);
-    for (let k = 0; k < 4; k++) { const [y, z] = [0.24 + k * 0.29, 0.25 - k * 0.055]; s.box(0.64, 0.02, 0.07, INK, 0, y - 0.12, z + 0.02).box(0.64, 0.24, 0.012, '#4a4e52', 0, y, z - 0.012, 0, -0.18); for (let i = 0; i < 3; i++) cards.put(pick(r, COVERS), (i - 1) * 0.205, y + 0.005, z + 0.012, 0.18, 0.22, { color: pick(r, ['#ffffff', '#ffe0d0', '#e0f0ff']) }); }
-  } },
-  stove: { w: 0.62, h: 0.84, d: 0.44, t: 880, only: 'grain rough cloth photo electronics barber', draw: (o) => {
-    const { s } = o; s.box(0.58, 0.42, 0.4, '#a07c50', 0, 0.21, 0.22);
-    for (let i = 0; i < 4; i++) s.box(0.585, 0.012, 0.405, '#6d5138', 0, 0.06 + i * 0.1, 0.22);
-    s.rod(0.11, 0.07, '#c9973e', -0.12, 0.465, 0.22, 12, 0.8).rod(0.05, 0.1, '#8a6a34', -0.12, 0.54, 0.22, 10);
-    for (let i = 0; i < 3; i++) s.rod(0.008, 0.18, INK, -0.12 + Math.cos(i * 2.094) * 0.1, 0.52, 0.22 + Math.sin(i * 2.094) * 0.1, 4);
-    for (let i = 0; i < 6; i++) o.glow(0.018, 0.03, 0.018, i % 2 ? '#5ab0ff' : '#ff9a3a', -0.12 + Math.cos(i * 1.05) * 0.045, 0.6, 0.22 + Math.sin(i * 1.05) * 0.045);
-    s.rod(0.13, 0.11, '#aab0b4', -0.12, 0.675, 0.22, 14, 1.1).rod(0.145, 0.015, '#d3d8da', -0.12, 0.74, 0.22, 14).ball(0.018, INK, -0.12, 0.76, 0.22).rod(0.055, 0.2, STEEL, 0.17, 0.52, 0.2, 10).rod(0.058, 0.012, '#8d9296', 0.17, 0.52, 0.2, 10).rod(0.03, 0.06, '#b5643c', 0.08, 0.45, 0.33, 7, 1.3);
-    smoke(o, -0.12, 0.76, 0.22, 0.5, 1.3);
-  } },
-  tools: { w: 0.66, h: 0.44, d: 0.42, t: 260, only: 'rough electronics mobile fuel', n: 1.4, draw: ({ s }) => {
-    s.box(0.44, 0.2, 0.22, '#c8362c', -0.08, 0.1, 0.14).box(0.44, 0.05, 0.1, '#a82a22', -0.08, 0.24, 0.05, 0, -0.9).box(0.44, 0.05, 0.1, '#a82a22', -0.08, 0.24, 0.23, 0, 0.9).box(0.3, 0.02, 0.02, INK, -0.08, 0.36, 0.14);
-    for (const e of [-1, 1]) s.box(0.02, 0.14, 0.02, INK, -0.08 + e * 0.14, 0.29, 0.14);
-    for (let i = 0; i < 5; i++) s.box(0.02, 0.016, 0.24, i % 2 ? STEEL : '#8d9296', -0.24 + i * 0.09, 0.21, 0.14, i * 0.5);
-    s.box(0.16, 0.05, 0.2, '#2d6aa8', 0.24, 0.025, 0.24).rod(0.05, 0.22, '#2d6aa8', 0.24, 0.14, 0.24, 9, 0.8).rod(0.025, 0.1, STEEL, 0.24, 0.3, 0.24, 8).rod(0.012, 0.26, INK, 0.24, 0.12, 0.28, 5, 1, HALF * 0.8);
-  } },
-  pumpkins: { w: 0.8, h: 0.36, d: 0.5, t: 600, only: 'grain dhaba diner', n: 1.4, draw: ({ s, r }) => {
-    s.box(0.76, 0.02, 0.46, JUTE, 0, 0.012, 0.25, 0.03);
-    for (const [x, z, k, y] of [[-0.23, 0.17, 0.15, 0], [0.05, 0.16, 0.13, 0], [0.27, 0.2, 0.11, 0], [-0.1, 0.35, 0.12, 0], [-0.08, 0.18, 0.1, 0.17]]) s.ball(k, pick(r, ['#d9822a', '#c8702a', '#8a9a3a', '#e09a3a']), x, y + k * 0.72 + 0.02, z, 0.72).box(0.02, 0.05, 0.02, '#5a6a30', x, y + k * 1.44 + 0.03, z, 0, 0.3);
-    for (let i = 0; i < 3; i++) s.rod(0.035, 0.34, '#8fb05a', 0.22, 0.055, 0.32 + i * 0.055, 8, 1, 0, HALF, i * 0.12);
-  } },
-  poles: { w: 0.42, h: 2.32, d: 0.36, t: 260, only: 'hardware furniture tyre mill cycle kirana', n: 0.9, draw: ({ s }) => {
-    for (let i = 0; i < 8; i++) { const [x, z] = [(i - 3.5) * 0.045, 0.1 + (i % 3) * 0.05]; s.rod(0.022, 2.26 - (i % 3) * 0.08, i % 2 ? CANE : '#a8a85a', x, 1.13 - (i % 3) * 0.04, z + 0.03, 7, 0.85, -0.05, (i - 3.5) * 0.008); }
-    for (const y of [0.7, 1.6]) s.box(0.38, 0.025, 0.17, '#6b4f2a', 0, y, 0.17 - y * 0.03);
-  } },
-  charpai: { w: 0.98, h: 1.92, d: 0.24, t: 320, only: 'chai dhaba mill tyre cycle kirana furniture', n: 1.3, draw: ({ s, cards }) => {
-    for (const x of [-0.42, 0.42]) s.rod(0.028, 1.84, WOOD[0], x, 0.94, 0.05, 8);
-    for (const y of [0.1, 1.76]) { s.rod(0.026, 0.84, WOOD[0], 0, y, 0.05, 8, 1, 0, HALF); for (const x of [-0.42, 0.42]) s.rod(0.035, 0.2, WOOD[1], x, y, 0.13, 8, 0.8, HALF); }
-    s.box(0.8, 1.62, 0.02, '#c9b48a', 0, 0.93, 0.05); cards.fill('weave', -0.4, 0.13, 0.064, 0.8, 1.6, 0.8, { color: '#f0e6d0' });
-    s.box(0.5, 0.42, 0.03, '#a8283a', 0.05, 1.6, 0.085).box(0.5, 0.05, 0.035, '#f0d04a', 0.05, 1.42, 0.085);
-  } },
-  speakers: { w: 0.8, h: 1.14, d: 0.42, t: 880, only: 'photo electronics mobile gift show', n: 1.2, draw: (o) => {
-    const { s, r } = o;
-    for (const [x, H] of [[-0.21, 1.1], [0.21, 0.74]] as const) { s.box(0.36, H, 0.38, '#1f2124', x, H / 2, 0.2).box(0.3, H - 0.08, 0.012, '#34383c', x, H / 2, 0.392); for (let y = 0.22; y < H - 0.1; y += 0.36) s.rod(0.13, 0.014, '#55595e', x, y, 0.4, 14, 1, HALF).rod(0.09, 0.016, '#17181a', x, y, 0.404, 12, 1, HALF).rod(0.035, 0.02, STEEL, x, y, 0.408, 8, 1, HALF); }
-    s.box(0.34, 0.12, 0.3, '#8d9296', 0.21, 0.81, 0.2).box(0.05, 0.05, 0.02, INK, 0.12, 0.81, 0.355).box(0.05, 0.05, 0.02, INK, 0.2, 0.81, 0.355);
-    for (let i = 0; i < 6; i++) o.glow(0.012, 0.012 + r() * 0.04, 0.004, i > 3 ? '#ff5a4a' : '#5af08a', 0.27 + i * 0.016, 0.81, 0.352);
-  } },
-  water: { w: 0.94, h: 1.12, d: 0.38, t: 700, not: 'jewel grain rough', only: 'food medicine mobile show photo books fuel clothes electronics', n: 1.2, draw: ({ s }) => {
-    s.box(0.34, 0.72, 0.32, '#eef0f0', -0.26, 0.36, 0.18).box(0.24, 0.16, 0.012, INK, -0.26, 0.56, 0.345).box(0.03, 0.04, 0.03, '#2d6aa8', -0.31, 0.58, 0.36).box(0.03, 0.04, 0.03, '#c8362c', -0.21, 0.58, 0.36);
-    for (const [x, y] of [[-0.26, 0.72], [0.08, 0], [0.34, 0]]) s.rod(0.06, 0.05, '#4a90c0', x, y + 0.03, 0.18, 8, 1.6).rod(0.125, 0.24, '#6fb0d8', x, y + 0.17, 0.18, 12).rod(0.13, 0.02, '#4a90c0', x, y + 0.17, 0.18, 12).rod(0.125, 0.06, '#6fb0d8', x, y + 0.32, 0.18, 12, 0.3).rod(0.03, 0.03, '#f4f1ea', x, y + 0.365, 0.18, 8);
-  } },
-  copier: { w: 0.68, h: 1.12, d: 0.54, t: 160, only: 'books photo mobile electronics', n: 1.8, draw: (o) => {
-    const { s } = o;
-    s.box(0.64, 0.86, 0.5, '#d8dad6', 0, 0.45, 0.27).box(0.66, 0.1, 0.52, '#8f959a', 0, 0.93, 0.27).box(0.62, 0.05, 0.42, '#5f666a', 0, 1.005, 0.23, 0, 0.05).box(0.56, 0.012, 0.01, INK, 0, 0.6, 0.525).box(0.56, 0.012, 0.01, INK, 0, 0.36, 0.525).box(0.2, 0.05, 0.012, '#b8bcb8', 0, 0.5, 0.526)
-      .box(0.2, 0.05, 0.012, '#b8bcb8', 0, 0.24, 0.526).box(0.3, 0.02, 0.1, '#8f959a', 0.1, 0.72, 0.5).box(0.22, 0.012, 0.08, '#fbfaf6', 0.1, 0.736, 0.5).box(0.24, 0.012, 0.1, INK, -0.18, 0.985, 0.48, 0, 0.3);
-    o.glow(0.09, 0.004, 0.05, '#8fd0f0', -0.22, 0.995, 0.48); s.box(0.24, 0.08, 0.3, '#fbfaf6', 0.14, 1.07, 0.22, 0.1);
-  } },
-  teddy: { w: 0.54, h: 1.04, d: 0.56, t: 680, only: 'gift clothes mart photo shoes bakery', n: 1.4, draw: ({ s, r }) => {
-    chair(s, 0, 0.29, Math.PI, pick(r, ['#c8362c', '#2d6aa8', '#e8e2d2']));
-    const c = pick(r, ['#b5762f', '#e8d8c0', '#d98aa0', '#8a5a3a']);
-    s.ball(0.16, c, 0, 0.6, 0.27, 1.1).ball(0.12, c, 0, 0.85, 0.27).ball(0.045, c, -0.09, 0.95, 0.27).ball(0.045, c, 0.09, 0.95, 0.27).ball(0.05, '#f4ecd6', 0, 0.83, 0.37, 0.8).ball(0.016, INK, 0, 0.845, 0.415);
-    for (const e of [-1, 1]) s.box(0.02, 0.02, 0.01, INK, e * 0.045, 0.885, 0.382).box(0.09, 0.2, 0.09, c, e * 0.18, 0.64, 0.31, 0, -0.5, e * 0.5).box(0.1, 0.1, 0.2, c, e * 0.1, 0.5, 0.42, e * -0.2);
-    s.box(0.12, 0.05, 0.03, '#c8202c', 0, 0.735, 0.4);
-  } },
-  sports: { w: 0.46, h: 0.98, d: 0.42, t: 580, only: 'gift books clothes mart shoes barber photo', n: 1.2, draw: ({ s, r }) => {
-    basket(s, -0.02, 0.2, 0.2, '#c8362c', r, 0); s.rod(0.17, 0.4, CANE, -0.02, 0.2, 0.2, 10, 1.15);
-    hoop(s, -0.02, 0.4, 0.2, 0.19, '#7a5a2c', 12, 0.018, true);
-    for (const [x, t] of [[-0.1, 0.12], [0.02, -0.06]]) s.box(0.1, 0.5, 0.035, '#e6cc96', x, 0.5, 0.18, 0, -0.1, t).rod(0.017, 0.26, '#2d4a78', x - t * 0.36, 0.84, 0.14, 7, 1, -0.1, t);
-    for (let i = 0; i < 3; i++) s.rod(0.013, 0.7, '#d9b27a', 0.08 + i * 0.03, 0.52, 0.24, 6, 1, 0, -0.08);
-    s.ball(0.1, '#f4f1ea', 0.12, 0.1, 0.32).box(0.07, 0.07, 0.01, INK, 0.12, 0.1, 0.415).ball(0.035, '#c8202c', -0.12, 0.44, 0.27);
-  } },
-  tabla: { w: 0.8, h: 0.4, d: 0.44, t: 800, only: 'gift saree chai photo books electronics furniture barber', n: 0.6, kin: 'music', draw: ({ s, r }) => {
-    const c = pick(r, CLOTHS); s.box(0.78, 0.02, 0.42, c, 0, 0.012, 0.22).box(0.78, 0.022, 0.03, '#f0d04a', 0, 0.012, 0.41);
-    for (const [x, k, H, b] of [[-0.24, 0.13, 0.22, '#c9973e'], [0.02, 0.1, 0.25, '#7a4a2a']] as const) {
-      hoop(s, x, 0.045, 0.22, k * 0.9, '#a8283a', 10, 0.035, true);
-      s.rod(k, H, b, x, 0.06 + H / 2, 0.22, 14, 0.86).rod(k * 0.88, 0.02, '#efe2c8', x, 0.07 + H, 0.22, 14).rod(k * 0.4, 0.022, INK, x, 0.071 + H, 0.22, 10);
-      for (let i = 0; i < 7; i++) s.box(0.02, H, 0.012, '#e8d8b8', x + Math.cos(i * 0.9) * k * 0.95, 0.06 + H / 2, 0.22 + Math.sin(i * 0.9) * k * 0.95, -i * 0.9 + HALF);
-    }
-    s.box(0.22, 0.03, 0.03, '#c9973e', 0.27, 0.045, 0.14).box(0.08, 0.04, 0.05, '#8a5a32', 0.27, 0.05, 0.3);
+  tabla: { w: 0.74, h: 0.34, d: 0.44, t: 20, only: 'gift saree chai photo books electronics furniture barber', n: 0.7, kin: 'music', draw: ({ s, r }) => { s.fit('jute-square', 0, -0.055, 0.22, 0.72, 0.08, 0.42, 0, pick(r, CLOTHS)).model('tabla', 0, 0.01, 0.2); } },
+  charkha: { w: 1.04, h: 1, d: 0.9, t: 20, only: 'tailor saree gift books furniture', n: 0.8, draw: ({ s }) => { s.model('charkha', 0, 0, 0.45, HALF); } },
+  grandfather: { w: 0.58, h: 1.94, d: 0.4, t: 30, only: 'jewel saree furniture photo gift diner', n: 1, kin: 'clock', draw: ({ s }) => { big(s, 'clock-tall', '#5d3f28', 0, 0, -0.1); } },
+  gramophone: { w: 0.66, h: 1.24, d: 0.5, t: 60, only: 'photo electronics gift furniture jewel saree barber', n: 0.8, draw: ({ s }) => { stool(s, 0, 0.25, 0.44); s.model('gramophone', -0.01, 0.44, 0.28); } },
+  trolley: { w: 0.52, h: 1.18, d: 0.6, t: 20, only: 'hardware mill mart kirana tyre fuel furniture', n: 1, draw: ({ s, r }) => { s.model('handtruck', 0, 0, 0.3).fit(`box${Math.floor(r() * 4)}`, 0, 0.05, 0.36, 0.38, 0.28, 0.26); } },
+  crutches: { w: 0.6, h: 1.24, d: 0.4, t: 20, only: 'medicine', n: 1.2, draw: ({ s }) => { s.model('crutches', -0.12, 0, 0.16, 0, '', 1, -0.06).model('crutches', 0.14, 0, 0.18, 0.2, '', 0.94, -0.08); } },
+  wheelchair: { w: 0.74, h: 0.96, d: 0.96, t: 20, only: 'medicine', n: 1.2, draw: ({ s }) => { s.model('wheelchair', 0, 0, 0.48, 0.1); } },
+  lounge: { w: 0.88, h: 1, d: 1, t: 20, only: 'fine show saree clothes barber', n: 0.9, draw: ({ s }) => { big(s, 'chair-lounge', '#8a6a4a', 0, 0, 0.5); } },
+  cushions: { w: 0.88, h: 0.44, d: 0.44, t: 20, only: 'furniture saree gift clothes', n: 0.8, draw: ({ s, r }) => { s.model('cushions', 0, 0, 0.2, 0, pick(r, CLOTHS)); } },
+  worklamp: { w: 0.34, h: 0.8, d: 0.34, t: 30, only: 'rough', n: 0.8, draw: ({ s }) => { s.model('lamp-work', 0, 0, 0.17, 0.3); } },
+  baskets: { w: 0.96, h: 0.6, d: 0.44, t: 20, only: 'grain utensils gift dhaba sweets furniture', n: 1.1, kin: 'craft', draw: ({ s, r }) => { s.model('wicker-deep', -0.24, 0, 0.2, 0.2, '', 1.15).model('hamper', 0.23, 0, 0.21, 0, pick(r, [CANE, '#c8362c', '#3f8a52'])).model('hamper', 0.23, 0.17, 0.21, 0.1, pick(r, BRIGHT), 0.94); } },
+  rack: { w: 0.92, h: 1.18, d: 0.38, t: 260, only: 'shoes saree clothes tailor barber medicine books', n: 1.1, draw: ({ s, r }) => {
+    for (const x of [-0.42, 0.42]) for (const z of [0.03, 0.33]) s.rod(0.009, 1.1, STEEL, x, 0.55, z, 6);
+    for (let k = 0; k < 4; k++) { const y = 0.12 + k * 0.29; s.box(0.86, 0.012, 0.31, STEEL, 0, y, 0.18); for (let i = 0; i < 4; i++) if (r() > 0.12) s.model(pick(r, ['pair-formal', 'pair-sport', 'pair-sandal', 'slippers', 'pair-heel']), (i - 1.5) * 0.21, y + 0.007, 0.18, (r() - 0.5) * 0.2, pick(r, ['#1d1b1a', '#7a4a28', '#b8322a', '#2d6aa8', '#e8e2d2'])); }
   } },
 };

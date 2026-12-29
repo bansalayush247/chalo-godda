@@ -1,10 +1,14 @@
 import * as THREE from 'three';
-import { Buffer, canvas, scrap, texture } from './city';
+import { Buffer, scrap } from './city';
+import { Air, outdoors, type Floor } from './indoor';
 import { CLIP, gleam, Human, Kit, solid, type Act, type Look, type Pose } from './models';
 import type { Play, Use } from './play';
+import type { Thing } from './shops/stock';
+import { mirrors } from './street/glass';
+import { paint, clear, setOf, single } from './street/props';
 import { crossing, inRing, rng, type Building, type Place, type Wall } from './world';
 
-export type Floor = 'cement' | 'tiles' | 'mosaic' | 'marble' | 'red' | 'mud' | 'wood' | 'carpet';
+export type { Floor };
 
 /**
  * Where a room is. Room coordinates: you enter at x = door, z = 0 and look along -z, with +x on your right.
@@ -34,40 +38,6 @@ export interface Kind {
 }
 export interface PersonSpec { x: number; z: number; /** 0 faces the back wall, Math.PI faces the door. */ turn?: number; look?: Partial<Look>; seed?: number; pose?: Pose; seatY?: number; act?: Act; y?: number }
 
-const FLOORS: Record<Floor, [string, (g: CanvasRenderingContext2D, r: () => number) => void]> = {
-  cement: ['#a9a297', (g, r) => { for (let i = 0; i < 9; i++) { g.strokeStyle = 'rgba(60,54,46,.25)'; g.beginPath(); g.moveTo(r() * 256, r() * 256); g.lineTo(r() * 256, r() * 256); g.stroke(); } }],
-  tiles: ['#d9d3c4', (g) => { g.strokeStyle = '#a59d8b'; g.lineWidth = 3; for (let i = 0; i <= 256; i += 64) { g.strokeRect(i, -2, 64, 260); g.strokeRect(-2, i, 260, 64); } }],
-  mosaic: ['#c9bfa9', (g, r) => { for (let i = 0; i < 900; i++) { g.fillStyle = ['#8f5a45', '#5d6b60', '#efe8d6', '#3f3a35', '#b89a6a'][i % 5]; g.fillRect(r() * 256, r() * 256, 3 + r() * 6, 2 + r() * 5); } }],
-  marble: ['#ece8df', (g, r) => { g.lineWidth = 1.5; for (let i = 0; i < 16; i++) { g.strokeStyle = `rgba(120,118,112,${0.12 + r() * 0.2})`; g.beginPath(); g.moveTo(r() * 256, r() * 256); g.bezierCurveTo(r() * 256, r() * 256, r() * 256, r() * 256, r() * 256, r() * 256); g.stroke(); } g.strokeStyle = '#b9b4a8'; g.strokeRect(0, 0, 128, 256); g.strokeRect(128, 0, 128, 256); }],
-  red: ['#8f3f2e', (g, r) => { for (let i = 0; i < 40; i++) { g.fillStyle = `rgba(40,12,8,${r() * 0.12})`; g.beginPath(); g.arc(r() * 256, r() * 256, 10 + r() * 40, 0, 7); g.fill(); } }],
-  mud: ['#a98560', (g, r) => { for (let i = 0; i < 260; i++) { g.fillStyle = `rgba(${r() < 0.5 ? '70,48,30' : '210,180,140'},${r() * 0.16})`; g.beginPath(); g.arc(r() * 256, r() * 256, 4 + r() * 16, 0, 7); g.fill(); } }],
-  wood: ['#8a6240', (g, r) => { for (let i = 0; i < 8; i++) { g.fillStyle = `rgba(40,22,10,${0.08 + r() * 0.2})`; g.fillRect(0, i * 32, 256, 30); g.fillStyle = '#4a3120'; g.fillRect(0, i * 32 + 30, 256, 2); } }],
-  carpet: ['#7d2f33', (g) => { g.strokeStyle = '#c79a4e'; g.lineWidth = 4; for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { g.strokeRect(i * 64 + 14, j * 64 + 14, 36, 36); g.strokeRect(i * 64 + 26, j * 64 + 26, 12, 12); } }],
-};
-const floors = new Map<Floor, THREE.MeshLambertMaterial>();
-function floorOf(kind: Floor): THREE.MeshLambertMaterial {
-  let m = floors.get(kind);
-  if (m) return m;
-  const [c, g] = canvas(256, 256);
-  const [base, draw] = FLOORS[kind];
-  const r = rng(kind.length * 977);
-  g.fillStyle = base;
-  g.fillRect(0, 0, 256, 256);
-  for (let i = 0; i < 1500; i++) { g.fillStyle = r() < 0.5 ? 'rgba(255,255,255,.07)' : 'rgba(30,20,10,.08)'; g.fillRect(r() * 256, r() * 256, 1 + r() * 3, 1 + r() * 3); }
-  draw(g, r);
-  floors.set(kind, (m = new THREE.MeshLambertMaterial({ map: texture(c), vertexColors: true })));
-  return m;
-}
-let plaster: THREE.MeshLambertMaterial | null = null;
-function lining(): THREE.MeshLambertMaterial {
-  if (plaster) return plaster;
-  const [c, g] = canvas(256, 256);
-  const r = rng(4411);
-  g.fillStyle = '#fbfaf6';
-  g.fillRect(0, 0, 256, 256);
-  for (let i = 0; i < 90; i++) { g.fillStyle = `rgba(90,78,60,${r() * 0.05})`; g.beginPath(); g.ellipse(r() * 256, r() * 256, 4 + r() * 34, 4 + r() * 60, 0, 0, 7); g.fill(); }
-  return (plaster = new THREE.MeshLambertMaterial({ map: texture(c), vertexColors: true, shadowSide: THREE.DoubleSide, emissive: '#fff0d8', emissiveIntensity: 0.07 }));
-}
 /** The sky as seen through room windows; follows the time of day. */
 export const daylight = new THREE.MeshBasicMaterial({ color: '#ffffff', clippingPlanes: CLIP });
 const ink = new THREE.MeshBasicMaterial({ color: '#1b1b1d', clippingPlanes: CLIP });
@@ -117,12 +87,18 @@ export class Room {
   readonly taken: [number, number, number, number][] = [];
   outside: THREE.Object3D[] = [];
   private sky = new Kit();
+  private readonly air = Air.take();
+  private shaded = false;
+  private things: Thing[] = [];
+  private close: THREE.InstancedMesh[] = [];
+  private glass: ReturnType<typeof mirrors> = [];
   private ticks: ((dt: number) => void)[] = [];
   private jobs: (() => void)[] = [];
   private undo: (() => void)[] = [];
   private style = { wall: '#dcd2ba', dado: '', ceiling: '#ece7da', floor: 'cement' as Floor, tint: '#ffffff', trim: '#5b4632' };
   private leaves: [THREE.Object3D, number][] = [];
   private swing = 0;
+  private near = false;
 
   constructor(readonly play: Play, readonly plan: Plan, kind: Kind, variant: number, also: Fitter[]) {
     const { world, city, scene } = play;
@@ -144,6 +120,7 @@ export class Room {
       this.undo.push(() => { scrap(shell); city.homes.hide(b.index, false); });
     }
     scene.add(this.group);
+    this.air.enter(plan.x, plan.y, plan.z, plan.ry, plan.door, plan.doorW, plan.doorH);
     const { w, d } = plan;
     this.undo.push(world.raise({ pts: this.ring(-w / 2 - 0.2, -d - 0.2, w / 2 + 0.2, 0.25), y: () => plan.y }), world.block(this.walls()));
     b.hollow = true;
@@ -153,7 +130,7 @@ export class Room {
     also.forEach((f) => f(this));
     this.line();
     if (!this.lamps.length) this.lamp(0, plan.h - 0.35, -d / 2);
-    for (const [k, m] of [[this.kit, solid], [this.glow, gleam], [this.sky, daylight]] as [Kit, THREE.Material][]) if (k.size) this.group.add(k.mesh(m));
+    for (const [k, m] of [[this.kit, solid], [this.glow, gleam], [this.sky, daylight]] as [Kit, THREE.Material][]) if (k.size) this.add(k.mesh(m));
   }
 
   /** Colours of the shell: dado is the darker band many Indian rooms have up to waist height. */
@@ -205,7 +182,55 @@ export class Room {
   /** Adds an object with its own material or movement. It is freed with the room. */
   add<T extends THREE.Object3D>(o: T): T {
     this.group.add(o);
+    o.traverse((n) => { if (n instanceof THREE.Mesh && n.material === solid) n.material = this.air.goods(); });
     return o;
+  }
+  /** Draws the modelled things in place of their simple shapes while the player is near. */
+  private detail(on: boolean): void {
+    for (const m of this.close.splice(0)) { m.removeFromParent(); m.dispose(); }
+    for (const m of this.glass.splice(0)) { m.removeFromParent(); m.geometry.dispose(); m.dispose(); }
+    const lots = new Map<THREE.Object3D, Map<string, Thing[]>>();
+    const put = (home: THREE.Object3D, t: Thing): void => { const lot = lots.get(home) ?? new Map<string, Thing[]>(); lots.set(home, lot); lot.get(t.name)?.push(t) ?? lot.set(t.name, [t]); };
+    for (const t of this.things) put(this.group, t);
+    this.group.traverse((o) => {
+      if (!(o instanceof THREE.Mesh) || !(o.geometry.userData.things as Thing[] | undefined)?.length) return;
+      const { things, plain } = o.geometry.userData as { things: Thing[]; plain: number };
+      o.geometry.setDrawRange(0, on ? plain : Infinity);
+      const home = o.parent === this.group && !o.position.lengthSq() && !o.rotation.y ? this.group : o;
+      for (const t of things) put(home, t);
+    });
+    if (!on) return;
+    const [q, turn] = [new THREE.Object3D(), new THREE.Euler(0, 0, 0, 'YXZ')];
+    lots.forEach((lot, home) => lot.forEach((all, name) => {
+      for (const end of ['', '-glass']) {
+        const g = single(name + end);
+        if (!g) continue;
+        const m = new THREE.InstancedMesh(g, end ? clear : this.air.models(setOf(name)), all.length);
+        all.forEach((t, i) => {
+          q.position.set(t.x, t.y, t.z);
+          q.quaternion.setFromEuler(turn.set(t.rx, t.ry, t.rz));
+          q.scale.set(...t.size);
+          q.updateMatrix();
+          m.setMatrixAt(i, q.matrix);
+          if (!end) m.setColorAt(i, paint(name, t.tint));
+        });
+        g.boundingSphere ?? g.computeBoundingSphere();
+        m.castShadow = !end && (g.boundingSphere as THREE.Sphere).radius > 0.17;
+        m.receiveShadow = !end;
+        m.renderOrder = end ? 1 : 0;
+        home.add(m);
+        this.close.push(m);
+        if (name === 'mirror' && !end && home === this.group) this.glass = mirrors(this.group, () => this.play.me.human.object, all.map((_, i) => { const at = new THREE.Matrix4(); m.getMatrixAt(i, at); return at; }));
+      }
+    }));
+  }
+  /** Shades the corners, the shelves and the floor under the furniture. */
+  private dim(): void {
+    this.shaded = true;
+    const { w, d, h, door, doorW, doorH } = this.plan;
+    const boxes: number[][] = [];
+    for (const o of this.group.children) if (o instanceof THREE.Mesh && o.geometry.userData.boxes && !o.position.lengthSq()) boxes.push(...(o.geometry.userData.boxes as number[][]));
+    this.air.fill(w, d, h, door, doorW, doorH, boxes);
   }
   /** Runs every frame while the player is close. */
   tick(fn: (dt: number) => void): void {
@@ -219,9 +244,13 @@ export class Room {
   onClose(fn: () => void): void {
     this.undo.push(fn);
   }
+  /** A modelled thing that is only drawn when the player is near; its front looks to +z. */
+  model(name: string, x: number, y: number, z: number, ry = 0, tint = '', size: [number, number, number] = [1, 1, 1], rx = 0): void {
+    this.things.push({ name, x, y, z, ry: ry + Math.PI, rx: -rx, rz: 0, size, tint });
+  }
   /** A tube light on a wall or ceiling, along x unless turned. */
   tube(x: number, y: number, z: number, turn = 0, power = 9): void {
-    this.glow.box(1.24, 0.05, 0.06, '#bdbab0', 0, 0.035, 0, [0, turn, 0], [x, y, z]);
+    this.model('tubelight', x, y + 0.045, z, turn, '', [1, 1, 1], Math.abs(z + this.plan.d) < 0.3 || Math.abs(z) < 0.3 ? 0 : Math.PI / 2);
     this.glow.cyl(0.018, 0.018, 1.16, '#fbfdff', 0, 0, 0, 6, [0, turn, Math.PI / 2], [x, y, z]);
     this.lamp(x, y - 0.1, z, power);
   }
@@ -230,6 +259,7 @@ export class Room {
     const k = new Kit().cyl(0.012, 0.012, 0.35, '#c9c5ba', 0, 0.2, 0, 6).cyl(0.1, 0.13, 0.12, color, 0, 0, 0, 12);
     for (let i = 0; i < 3; i++) k.box(0.13, 0.012, 0.58, color, 0, 0, -0.4, [0.12, (i * Math.PI * 2) / 3, 0]);
     const m = this.add(k.whole());
+    Object.assign(m.geometry.userData, { things: [{ name: 'fan-ceiling', x: 0, y: -0.06, z: 0, ry: 0, rx: 0, rz: 0, size: [1, 1, 1], tint: '' }], plain: 0 });
     m.position.set(x, this.plan.h - 0.42, z);
     if (speed) this.tick((dt) => { m.rotation.y += dt * speed; });
   }
@@ -326,13 +356,15 @@ export class Room {
     wall(door + doorW / 2, 0, door - doorW / 2, 0, doorH, h, [0, 0, -1]);
     quad(out, [[L, h, 0], [L, h, -d], [R, h, -d], [R, h, 0]], [0, -1, 0], s.ceiling, ([x, , z]) => [x / 2.6, z / 2.6]);
     quad(base, [[L, 0, 0.2], [R, 0, 0.2], [R, 0, -d], [L, 0, -d]], [0, 1, 0], s.tint, ([x, , z]) => [x / 2, z / 2]);
-    this.group.add(out.mesh(lining()), base.mesh(floorOf(s.floor), false));
+    this.group.add(out.mesh(this.air.lining('plaster')), base.mesh(this.air.lining(s.floor), false));
   }
   /** Frees the room and puts the building back as it was. */
   free(): void {
+    for (const m of [...this.close, ...this.glass]) m.dispose();
     this.undo.forEach((u) => u());
     this.people.forEach((h) => h.free());
     scrap(this.group);
+    Air.give(this.air);
   }
   update(dt: number, gap: number): void {
     const want = gap < 3.2 || this.play.me.room === this ? 1 : 0;
@@ -340,7 +372,9 @@ export class Room {
       this.swing += (want - this.swing) * Math.min(1, dt * 5);
       for (const [leaf, s] of this.leaves) leaf.rotation.y = -s * this.swing * 1.75;
     }
+    if (gap < 14 ? !this.near : gap > 17 && this.near) this.detail((this.near = !this.near));
     if (gap > 24) return;
+    if (!this.shaded) this.dim();
     this.jobs.shift()?.();
     for (const h of this.people) h.update(dt);
     for (const t of this.ticks) t(dt);
@@ -488,6 +522,7 @@ export class Rooms {
   }
   update(dt: number): void {
     const { me } = this.play;
+    outdoors.value = this.play.light;
     if ((this.wait -= dt) < 0) { this.wait = 0.35; this.scan(); }
     const next = this.queue.shift();
     if (next !== undefined) this.open(this.play.world.buildings[next]);

@@ -18,10 +18,30 @@ SURFACES = (
     "asphalt_02 asphalt_04 dirt_floor sandy_gravel gravel_road white_plaster_02 worn_mossy_plasterwall painted_plaster_wall "
     "damaged_plaster red_brick_03 painted_metal_shutter rusty_metal_shutter worn_corrugated_iron concrete_wall_008 "
     "dirty_concrete clay_roof_tiles_02 tree_bark_03 chinese_hackberry_bark palm_tree_bark wood_peeling_paint_weathered "
-    "hessian_230 weathered_planks blue_painted_planks wood_table_worn rusty_metal_02"
+    "hessian_230 weathered_planks blue_painted_planks wood_table_worn rusty_metal_02 "
+    "clay_floor_001 concrete_floor_worn_001 plywood terry_cloth wood_floor_worn"
 ).split()
 PLANTS = "tree_small_02 jacaranda_tree island_tree_01 pachira_aquatica_01 weed_plant_02 grass_medium_01 grass_medium_02".split()
-THINGS = "brass_pot_01 bananas food_apple_01 food_ginger_01 food_pomegranate_01 yellow_onion wicker_basket_01 plastic_crate_02 plastic_jerrycan power_box_01".split()
+THINGS = (
+    "brass_pot_01 bananas food_apple_01 food_ginger_01 food_pomegranate_01 yellow_onion wicker_basket_01 plastic_crate_02 "
+    "plastic_jerrycan power_box_01 BarberShopChair_01 Camera_01 Chandelier_01 Chandelier_03 Drill_01 Lantern_01 "
+    "SchoolChair_01 Sofa_01 Television_01 Ukulele_01 WoodenTable_01 adjustable_wrench alarm_clock_01 all_purpose_cleaner "
+    "bench_vice_01 bleach_bottle boombox brass_candleholders brass_diya_lantern brass_goblets brass_pan_01 brass_vase_01 "
+    "brass_vase_02 carved_wooden_elephant cassette_player ceiling_fan cement_bag ceramic_vase_01 chess_set circuit_board "
+    "classic_laptop combination_wrench croissant cross_pein_hammer dartboard desk_lamp_arm_01 filmstrip_projector_8mm "
+    "fishermans_hat football gamepad garden_hose_wall_mounted_01 hand_plane_no4 hand_truck handsaw_wood "
+    "hanging_industrial_lamp horse_statue_01 ladder_sectioned_01 lightbulb_led lubricant_spray magnifying_glass_01 "
+    "mantel_clock_01 measuring_tape_01 medical_box metal_jug metal_office_desk metal_stool_01 metal_tool_chest "
+    "metal_toolbox metal_trash_can mid_century_lounge_chair modern_ceiling_lamp_01 multi_cleaner_5_litre "
+    "multi_cleaner_bottle oil_tin old_military_compressor old_tyre painted_wooden_bench painted_wooden_cabinet "
+    "painted_wooden_chair_01 pipe_wrench planter_pot_clay plastic_bottle_gallon plastic_broom plastic_monobloc_chair_01 "
+    "plastic_thermos pliers portable_generator potted_plant_01 potted_plant_02 potted_plant_04 retro_multimeter "
+    "round_wooden_table_01 rubber_duck_toy rusted_wheel_rim_01 screwdriver security_camera_01 small_oil_can_01 "
+    "spinning_wheel_01 spray_paint_bottles stationery_supplies tea_set_01 television_02 throw_pillows_01 tire_pump "
+    "tool_cart vintage_crutches_01 vintage_electric_kettle vintage_grandfather_clock_01 vintage_microwave "
+    "vintage_oil_lamp vintage_stapler vintage_suitcase vintage_telephone_wall_clock watering_can_metal_01 wheelchair_01 "
+    "wicker_basket_02 wooden_crate_02 wooden_hammer_01 wooden_ladder wooden_stool_01"
+).split()
 HUMAN = (
     (
         "https://codeload.github.com/makehumancommunity/makehuman/tar.gz/a8bc2d54ff0ac92e78ff71431b1023eda42bf482",

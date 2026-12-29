@@ -20,7 +20,7 @@ export const paint = used(new THREE.MeshLambertMaterial({ vertexColors: true, cl
 /** Makes the cut hide a thing as a whole, by the middle given in mid, and never slice it open. */
 const uncut = <M extends THREE.Material>(m: M): M => {
   m.onBeforeCompile = (s) => {
-    s.vertexShader = `attribute vec3 mid;\n${s.vertexShader}`.replace('#include <clipping_planes_vertex>', '#if NUM_CLIPPING_PLANES > 0\n  vClipPosition = -(modelViewMatrix * vec4(mid, 1.0)).xyz;\n#endif');
+    s.vertexShader = `attribute vec4 mid;\n${s.vertexShader}`.replace('#include <clipping_planes_vertex>', '#if NUM_CLIPPING_PLANES > 0\n  vClipPosition = -(modelViewMatrix * vec4(mid.xyz, 1.0)).xyz;\n#endif');
   };
   return m;
 };
@@ -30,9 +30,34 @@ export const gleam = uncut(new THREE.MeshBasicMaterial({ vertexColors: true, cli
 export const glow = new THREE.MeshBasicMaterial({ vertexColors: true, clippingPlanes: CLIP });
 export type V3 = [number, number, number];
 
+/** What a thing is made of, in the order of the pictures in stuff.jpg. */
+export const STUFF = { paint: 0, wood: 1, steel: 2, cloth: 3, card: 4, stone: 5, brass: 6 } as const;
+export type Stuff = keyof typeof STUFF;
+const known = new Map<string, number>();
+/** Guesses from its colour what a thing is made of: browns are wood, plain greys steel, deep yellows brass. */
+export function stuffOf(color: string): number {
+  let k = known.get(color);
+  if (k !== undefined) return k;
+  const q = { h: 0, s: 0, l: 0 };
+  new THREE.Color(color).getHSL(q, THREE.SRGBColorSpace);
+  k = q.s < 0.12 && q.l > 0.42 && q.l < 0.84 ? STUFF.steel : q.h > 0.045 && q.h < 0.115 && q.s > 0.18 && q.s < 0.62 && q.l > 0.17 && q.l < 0.66 ? STUFF.wood : q.h > 0.095 && q.h < 0.135 && q.s > 0.45 && q.s < 0.72 && q.l > 0.42 && q.l < 0.68 ? STUFF.brass : STUFF.paint;
+  if (known.size > 4000) known.clear();
+  known.set(color, k);
+  return k;
+}
+/** Where a point lies on the face of a box, in metres from its middle along the longer side first, and half the measures of that face. */
+export function faceOf(nx: number, ny: number, x: number, y: number, z: number, w: number, h: number, d: number, out: Float32Array, o: number): void {
+  const [a, b, p, q] = Math.abs(nx) > 0.5 ? [z, y, d, h] : Math.abs(ny) > 0.5 ? [x, z, w, d] : [x, y, w, h];
+  const turn = q > p;
+  out[o] = turn ? b : a;
+  out[o + 1] = turn ? a : b;
+  out[o + 2] = (turn ? q : p) / 2;
+  out[o + 3] = (turn ? p : q) / 2;
+}
+
 interface Shape { p: Float32Array; n: Float32Array; uv: Float32Array; ix: ArrayLike<number> }
 /** Points and normals belong to one part alone; uv, index and a plain colour may be shared. */
-interface Part extends Shape { c: ArrayLike<number>; bone: number; ids?: Uint16Array; pull?: Float32Array; set?: number }
+interface Part extends Shape { c: ArrayLike<number>; bone: number; ids?: Uint16Array; pull?: Float32Array; set?: number; kind?: number; face?: Float32Array }
 
 const floats = (a: ArrayLike<number>): Float32Array => (a instanceof Float32Array ? a : Float32Array.from(a));
 
@@ -156,7 +181,7 @@ export class Kit {
   }
   private put(s: Shape, p: Float32Array, n: Float32Array, color: string, x: number, y: number, z: number, rot?: V3, at?: V3): this {
     place(p, n, x, y, z, rot, at);
-    this.parts.push({ p, n, uv: s.uv, ix: s.ix, c: rgb(color), bone: this.bone });
+    this.parts.push({ p, n, uv: s.uv, ix: s.ix, c: rgb(color), bone: this.bone, kind: stuffOf(color) });
     return this;
   }
   /** Adds any geometry and keeps it. rot turns it about its own origin (YXZ order), at then moves it. */
@@ -167,7 +192,11 @@ export class Kit {
   box(w: number, h: number, d: number, color: string, x: number, y: number, z: number, rot?: V3, at?: V3): this {
     const p = new Float32Array(BOX.p.length);
     for (let i = 0; i < p.length; i += 3) { p[i] = BOX.p[i] * w; p[i + 1] = BOX.p[i + 1] * h; p[i + 2] = BOX.p[i + 2] * d; }
-    return this.put(BOX, p, BOX.n.slice(), color, x, y, z, rot, at);
+    const face = new Float32Array((p.length / 3) * 4);
+    for (let i = 0; i < p.length; i += 3) faceOf(BOX.n[i], BOX.n[i + 1], p[i], p[i + 1], p[i + 2], w, h, d, face, (i / 3) * 4);
+    this.put(BOX, p, BOX.n.slice(), color, x, y, z, rot, at);
+    this.parts[this.parts.length - 1].face = face;
+    return this;
   }
   cyl(top: number, bottom: number, h: number, color: string, x: number, y: number, z: number, seg = 10, rot?: V3, at?: V3): this {
     const s = ROD((Math.floor(seg) << 2) | (top > 0 ? 2 : 0) | (bottom > 0 ? 1 : 0));
@@ -236,7 +265,7 @@ export class Kit {
     g.setIndex(Array.from(q.ix));
     fn(g);
     const { color, skinIndex, skinWeight } = g.attributes;
-    this.parts[this.parts.length - 1] = { ...shapeOf(g), c: floats(color.array), bone: q.bone, ids: (skinIndex?.array as Uint16Array | undefined) ?? q.ids, pull: (skinWeight?.array as Float32Array | undefined) ?? q.pull };
+    this.parts[this.parts.length - 1] = { ...shapeOf(g), c: floats(color.array), bone: q.bone, set: q.set, kind: q.kind, ids: (skinIndex?.array as Uint16Array | undefined) ?? q.ids, pull: (skinWeight?.array as Float32Array | undefined) ?? q.pull };
     return this;
   }
   /** Copies everything from another kit to a new spot. */
@@ -307,10 +336,19 @@ export class Kit {
     if (mids) {
       const boxes: Box[] = [];
       this.spans((x0, y0, z0, x1, y1, z1) => boxes.push([x0, y0, z0, x1, y1, z1]));
-      const [mid, at] = [new Float32Array(count * 3), middles(boxes, this.parts.map((q) => q.set ?? 0))];
+      const [mid, face, at] = [new Float32Array(count * 4), new Float32Array(count * 4), middles(boxes, this.parts.map((q) => q.set ?? 0))];
       let i = 0;
-      this.parts.forEach((q, k) => { for (const end = i + q.p.length; i < end; i += 3) mid.set(at[k], i); });
-      set('mid', mid, 3);
+      this.parts.forEach((q, k) => {
+        if (q.face) face.set(q.face, i * 4);
+        for (let j = 0; j < q.p.length; j += 3, i++) {
+          mid.set(at[k], i * 4);
+          mid[i * 4 + 3] = q.kind ?? 0;
+          if (!q.face) faceOf(q.n[j], q.n[j + 1], q.p[j], q.p[j + 1], q.p[j + 2], 99, 99, 99, face, i * 4);
+        }
+      });
+      set('mid', mid, 4);
+      set('face', face, 4);
+      g.userData.boxes = boxes;
     }
     g.setIndex(new THREE.BufferAttribute(ix, 1));
     return g;
@@ -318,7 +356,8 @@ export class Kit {
   /** A mesh that the cut hides as a whole, by its own origin. */
   whole(): THREE.Mesh {
     const m = this.mesh(solid);
-    (m.geometry.attributes.mid.array as Float32Array).fill(0);
+    const mid = m.geometry.attributes.mid.array as Float32Array;
+    for (let i = 0; i < mid.length; i++) if (i % 4 < 3) mid[i] = 0;
     return m;
   }
   mesh(material: THREE.Material = paint): THREE.Mesh {

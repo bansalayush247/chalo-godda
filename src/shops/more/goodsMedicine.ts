@@ -1,9 +1,10 @@
 import { glow } from '../../models';
+import { measures } from '../../street/props';
 import { sell } from '../deal';
-import { bench, calendar, chair, counter, rack, register, sack, scales, stool, type Fill, type Shop } from '../parts';
+import { bench, calendar, chair, cooler, counter, rack, register, sack, scales, stool, type Fill, type Shop } from '../parts';
 import { lane, split } from '../plans';
 import { pick, STEEL, Stock } from '../stock';
-import { board, BRASS, clamp, crates, DARK, face, flank, HALF, other, part, pendant, shell, sitter, solidAt, work, type Plan } from './goodsKit';
+import { board, BRASS, clamp, crates, face, flank, HALF, other, part, pendant, shell, sitter, solidAt, work, type Plan } from './goodsKit';
 
 const WALNUT = ['#5a3a26', '#65432c', '#523522', '#6e4a30'] as const;
 /** Small drawers with paper labels and brass knobs over a row of cupboards, against the wall under the pen. */
@@ -21,7 +22,16 @@ function drawers(q: Shop, s: Stock, W: number, D: number): void {
     shell(s, 0.03, 0.022, 0.026, BRASS, x, y - ch * 0.2, D + out + 0.01);
   }
 }
-const amber: Fill = (s, x, y, z, w, h, r) => { const [R, H, c] = [w * 0.35, h * (0.52 + r() * 0.14), pick(r, ['#7a4416', '#8a5420', '#2f4f72', '#6a3a14', '#d9d2bc'])]; s.rod(R, H, c, x, y + H / 2, z, 6, 1, 0, 0, Math.PI / 6).box(R * 0.9, h * 0.13, R * 0.9, '#3a2a1c', x, y + H + h * 0.06, z); face(s, R * 0.88, H * 0.42, R * 1.75, '#f0e4c6', x, y + H * 0.48, z); };
+/** Brown bottles and porcelain pots of the old kind. */
+const amber: Fill = (s, x, y, z, w, h, r) => {
+  const [R, H, c] = [w * 0.35, h * (0.52 + r() * 0.14), pick(r, ['#7a4416', '#8a5420', '#2f4f72', '#6a3a14', '#d9d2bc'])];
+  s.afar(() => s.rod(R, H, c, x, y + H / 2, z, 6, 1));
+  const name = pick(r, ['syrup0', 'jar3', 'syrup1', 'bottle0', 'jar5', 'syrup0', 'tin1', 'jar1']);
+  const [mw, mh] = measures(name);
+  const n = name.startsWith('jar') ? 1 : 2;
+  const k = Math.min((w * 0.94) / n / mw, (h * 0.88) / mh);
+  for (let i = 0; i < n; i++) s.model(name, x + ((i + 0.5) / n - 0.5) * w * 0.94, y, z, i * 0.1, '#5a3a22', k);
+};
 
 /** The old chemist: a dark wall of labelled drawers, brown jars above, patients on a bench under the clock. */
 const oldChemist: Plan = (q) => {
@@ -47,15 +57,14 @@ const oldChemist: Plan = (q) => {
   s.rod(0.016, L - 0.1, BRASS, 0, 0.17, D / 2 + 0.06, 6, 1, 0, HALF).box(L, 0.025, 0.02, BRASS, 0, 0.985, D / 2 + 0.03);
   s.rod(0.06, 0.015, '#3a2618', near, 1.008, 0.05, 12).ball(0.046, BRASS, near, 1.02, 0.05, 1.1).rod(0.008, 0.03, BRASS, near, 1.075, 0.05, 6);
   scales(s, -near * 0.62, 1, -0.06);
-  s.rod(0.06, 0.08, '#f0ece2', -near * 0.18, 1.04, -0.08, 10, 1.35).rod(0.012, 0.15, '#f0ece2', -near * 0.18 + 0.03, 1.12, -0.08, 6, 1.5, 0, -0.35);
+  s.fit('mortar', -near * 0.18, 1, -0.08, 0, 0.24, 0, 0.6, '#f0ece2');
   if (L > 1.6) for (let i = 0; i < 5; i++) s.box(0.09, 0.02, 0.13, i % 2 ? '#f0e4c6' : '#d8c8a0', near * 0.3, 1.012 + i * 0.018, 0.04, i * 0.3);
   const hz = l ? clamp(l.mid, -2.5, -2.05) : bar.kz;
   if (l) register(s.at(0, 0), l.x, 1, hz + 0.45, 1.4);
   if (cold) {
     const [t, x] = [q.back(o * (w / 2 - 0.35)), o * (w / 2 - 0.35)];
-    t.box(0.6, 1.56, 0.52, '#e6e0c8', 0, 0.84, 0.28).box(0.5, 0.05, 0.4, DARK, 0, 0.04, 0.28).box(0.03, 0.34, 0.05, STEEL, 0.25 * m, 0.72, 0.56).box(0.62, 0.05, 0.54, '#d2cbb0', 0, 1.63, 0.28);
-    f.glow.box(0.42, 0.92, 0.012, '#c9ebf5', x, 1.06, -d + 0.545);
-    for (let k = 0; k < 4; k++) { t.box(0.44, 0.012, 0.03, '#8d9296', 0, 0.66 + k * 0.22, 0.56); for (let i = 0; i < 6; i++) if (r() > 0.15) t.box(0.045, 0.1, 0.03, pick(r, ['#f4f1ea', '#7a3a1e', '#d9652a', '#2d6aa8']), -0.17 + i * 0.068, 0.72 + k * 0.22, 0.562); }
+    cooler(t, 0, 0.32, 0.62, '#e6e0c8', 1, ['syrup1', 'syrup0', 'pills1', 'syrup1']);
+    f.lamp(x, 1.2, -d + 0.9, 2);
     f.solid(o * w / 2, -d, o * (w / 2 - 0.66), -d + 0.58);
   }
   const { z0, L: free } = flank(q, 0.36, -d + (cold ? 0.62 : sd + 0.06));
@@ -90,13 +99,14 @@ function steps(q: Shop, s: Stock, W: number, y0: number, D: number): void {
   for (let k = 0; k < 6; k++) {
     const [deep, y] = [D * (1 - k / 6), y0 + k * 0.15];
     s.box(W, 0.15, deep, k % 2 ? '#8a6238' : '#7a5530', 0, y + 0.075, deep / 2);
-    for (let i = 0; i < n; i++) if (q.r() > 0.06) { const x = ((i + 0.5) / n - 0.5) * W; const z = deep - D / 12; shell(s, 0.046, 0.078, 0.044, q.r() < 0.3 ? '#a8622a' : '#dfe9e2', x, y + 0.189, z); shell(s, 0.028, 0.026, 0.028, k % 2 ? '#c23c30' : '#f7f4ec', x, y + 0.24, z); }
+    for (let i = 0; i < n; i++) if (q.r() > 0.06) { const [x, z, brown] = [((i + 0.5) / n - 0.5) * W, deep - D / 12, q.r() < 0.35]; s.afar(() => shell(s, 0.046, 0.078, 0.044, brown ? '#a8622a' : '#dfe9e2', x, y + 0.189, z)).model(brown ? 'syrup0' : 'syrup1', x, y + 0.15, z, i, '', brown ? 0.8 : 0.74); }
   }
 }
-const porcelain: Fill = (s, x, y, z, w, h) => {
+const porcelain: Fill = (s, x, y, z, w, h, _r, i) => {
   const [R, H] = [Math.min(w * 0.42, 0.14), h * 0.62];
-  s.rod(R, H, '#f1efe8', x, y + H / 2, z, 8, 0.86).box(R * 1.1, H * 0.13, R * 1.1, '#2f5f9a', x, y + H * 1.06, z);
-  for (let k = -2.5; k < 3; k++) { const a = (k * Math.PI) / 4; face(s, R * 0.74, H * 0.14, 0, '#2f5f9a', x + Math.sin(a) * R * 0.885, y + H * 0.58, z + Math.cos(a) * R * 0.885, a); }
+  if (i % 3 === 1) { s.afar(() => s.rod(R, H, '#c9b48a', x, y + H / 2, z, 8)).fit(`bigjar${i % 2 ? 0 : 2}`, x, y, z, 0, h * 0.9, 0, i, '#7a4a2c'); return; }
+  s.rod(R, H * 0.8, '#f1efe8', x, y + H * 0.4, z, 18, 0.98).rod(R * 0.98, H * 0.2, '#f1efe8', x, y + H * 0.9, z, 18, 0.62).rod(R * 0.66, H * 0.12, '#2f5f9a', x, y + H * 1.05, z, 18).rod(R * 0.16, H * 0.07, '#f1efe8', x, y + H * 1.14, z, 8);
+  for (let k = -2.5; k < 3; k++) { const a = (k * Math.PI) / 4; face(s, R * 0.76, H * 0.06, 0, '#2f5f9a', x + Math.sin(a) * R * 0.935, y + H * 0.66, z + Math.cos(a) * R * 0.935, a); face(s, R * 0.76, H * 0.03, 0, '#2f5f9a', x + Math.sin(a) * R * 0.935, y + H * 0.2, z + Math.cos(a) * R * 0.935, a); }
 };
 
 /** Homeopathy and ayurveda: the vaidya on his low stage, bottles in steps behind him, roots in sacks, herbs overhead. */
@@ -117,8 +127,9 @@ const vaidya: Plan = (q) => {
   const [kx, kz] = [half ? cx : -m * Math.min(0.32, W * 0.13), Math.max(z0 - 0.68, -d + 0.47)];
   s.at(kx, z0 - 0.18).box(0.78, 0.03, 0.3, '#8f4f2c', 0, 0.58, 0, 0, 0.06).box(0.03, 0.29, 0.28, '#6e3c22', -0.36, 0.42, 0).box(0.03, 0.29, 0.28, '#6e3c22', 0.36, 0.42, 0);
   s.box(0.2, 0.05, 0.11, '#2c2e30', -m * 0.26, 0.62, 0).box(0.14, 0.02, 0.06, '#c9b48a', -m * 0.26, 0.645, 0).rod(0.012, 0.14, '#3f4446', -m * 0.24, 0.68, 0.01, 6, 1, 0, 0.7);
-  for (let i = 0; i < 4; i++) s.rod(0.016, 0.06, i % 2 ? '#dfe9e2' : '#a8622a', m * (0.14 + i * 0.05), 0.625, 0.03, 6).box(0.02, 0.014, 0.02, '#c23c30', m * (0.14 + i * 0.05), 0.66, 0.03);
-  if (deep > 1.2) s.rod(0.11, 0.6, '#a8402c', m * 0.56, 0.39, kz - z0 + 0.1, 10, 1, HALF);
+  for (let i = 0; i < 4; i++) s.model(i % 2 ? 'syrup0' : 'syrup1', m * (0.14 + i * 0.06), 0.595, 0.03, i, '', 0.75);
+  s.fit('ledger', m * 0.02, 0.6, 0.06, 0.26, 0, 0, Math.PI);
+  if (deep > 1.2) s.fit('roll', m * 0.56, 0.28, kz - z0 + 0.1, 0.62, 0.24, 0.24, HALF, '#a8402c');
   s.at(0, 0);
   const pole = Math.min(h - 0.12, 2.85);
   s.rod(0.022, W, '#b89a5a', cx, pole, z0 - 0.05, 6, 1, 0, HALF);
@@ -135,7 +146,7 @@ const vaidya: Plan = (q) => {
     s.at(0, 0);
     if (d > 3.2) {
       const mz = -d + 1.42;
-      s.at(x, mz).rod(0.2, 0.42, '#4a4f52', 0, 0.21, 0, 12, 1.12).rod(0.17, 0.02, '#8a7a3a', 0, 0.425, 0, 12).rod(0.24, 0.05, '#3a3f42', 0, 0.025, 0, 12);
+      s.at(x, mz).afar(() => s.rod(0.2, 0.42, '#4a4f52', 0, 0.21, 0, 12, 1.12)).fit('mortar', 0, 0, 0, 0, 0.72, 0, 0.4, '#6a6f70');
       s.at(0, 0);
       f.solid(x - 0.24, mz - 0.24, x + 0.24, mz + 0.24);
       const boy = f.person({ x, z: mz - 0.52, turn: Math.PI, pose: 'squat', look: { woman: false, wear: 'dhoti', over: 'sweater', head: 'gamcha', neck: 'none' }, act: 'hammer' });
@@ -166,7 +177,7 @@ const vaidya: Plan = (q) => {
   sell(q, { keeper, home: [kx, kz, Math.PI], rest: 'floor', buyer: [o * Math.min(o * (kx - m * 0.25), w / 2 - 0.86), z0 + 0.46], goods: ['chyawan', 'balm', 'syrup', 'tablet', 'ors', 'tea', 'agar', 'gur'], way: 'mix', hello: ['Show me your tongue. How is your sleep?', 'ज़रा जीभ दिखाइए। नींद ठीक आती है?'], label: ['Ask the vaidya', 'वैद्य जी से दवा'], from: (i) => [kx - m * ((i % 4) / 3) * Math.min(0.8, W / 2 - 0.3 - Math.abs(kx - cx)), -d + (deep > 1.2 ? 0.55 : 0.52)], desk: [kx, 0.6, z0 - 0.18] });
 };
 
-const bins: Fill = (s, x, y, z, w, h, r) => { const c = pick(r, ['#2f62a8', '#2f62a8', '#e0b02c', '#c23c30']); shell(s, w * 0.9, h * 0.44, 0.2, c, x, y + h * 0.22, z); shell(s, w * 0.9, h * 0.34, 0.03, c, x, y + h * 0.5, z - 0.1); face(s, w * 0.4, 0.03, 0.206, '#f4f1ea', x, y + h * 0.2, z); for (const e of [-0.2, 0.18]) shell(s, w * 0.3, h * (0.3 + r() * 0.2), 0.12, pick(r, ['#f4f1ea', '#cfe3e6', '#e8b8a8', '#f4f1ea']), x + e * w, y + h * 0.42, z); };
+const bins: Fill = (s, x, y, z, w, h, r) => { const c = pick(r, ['#2f62a8', '#2f62a8', '#e0b02c', '#c23c30']); shell(s, w * 0.9, h * 0.44, 0.2, c, x, y + h * 0.22, z); shell(s, w * 0.9, h * 0.34, 0.03, c, x, y + h * 0.5, z - 0.1); face(s, w * 0.4, 0.03, 0.206, '#f4f1ea', x, y + h * 0.2, z); s.afar(() => shell(s, w * 0.6, h * 0.36, 0.12, '#f4f1ea', x, y + h * 0.42, z)).fit(`pills${Math.floor(r() * 6)}`, x, y + 0.02, z - 0.01, w * 0.8, Math.min(0.2, h * 0.78), 0.12); };
 /** Steel bars from the counter to the beam, with a framed hatch at hx. */
 function grille(q: Shop, z: number, y0: number, y1: number, hx: number, color: string): void {
   const { s, w } = q;
@@ -209,8 +220,8 @@ const nightHatch: Plan = (q) => {
   rack(q, q.back(), stock, 0.2, Math.min(h - 0.25, 2.3), sd, 8, '#8d9296', bins, 0.27, '#5f6a70');
   s.at(0, 0);
   const kz = -Math.min(d - sd - 0.2, -inner + 0.36);
-  s.at(hx, front - D / 2).box(0.2, 0.12, 0.16, '#d8d4c8', -m * 0.55, 1.04, -0.02).box(0.14, 0.05, 0.02, '#2a3a30', -m * 0.55, 1.12, -0.05);
-  for (let i = 0; i < 7; i++) s.box(0.1, 0.018, 0.13, i % 2 ? '#f4f1ea' : '#cfe3e6', m * 0.5, 0.995 + i * 0.019, -0.03, i * 0.4);
+  s.at(hx, front - D / 2).model('ledger', -m * 0.6, 0.985, 0, Math.PI + 0.1, '', 0.75).model('calculator', -m * 0.36, 0.985, -0.02, Math.PI);
+  s.fit('pills2', m * 0.52, 0.985, -0.03, 0.26, 0, 0, Math.PI).fit('syrup1', m * 0.72, 0.985, 0.02, 0, 0.13, 0).fit('syrup0', m * 0.79, 0.985, -0.04, 0, 0.13, 0);
   s.at(0, 0);
   const wide = w / 2 - 1.15 > 0.75;
   if (wide) {
@@ -218,7 +229,7 @@ const nightHatch: Plan = (q) => {
     crates(q, q.side(o, -0.82), 0, 3, 0.42, 0.36);
     if (front < -1.6) crates(q, q.side(o, -1.32), 0, 2, 0.42, 0.36);
     s.at(x + o * 0.02, -0.84).box(0.46, 0.26, 0.4, '#c39a63', 0, 0.13, 0).box(0.4, 0.02, 0.34, '#5a4326', 0, 0.262, 0).box(0.46, 0.012, 0.18, '#d0aa74', 0, 0.3, 0.27, 0, 0.5).box(0.46, 0.012, 0.18, '#d0aa74', 0, 0.3, -0.27, 0, -0.5);
-    for (let i = 0; i < 6; i++) s.box(0.1, 0.09, 0.08, i % 2 ? '#f4f1ea' : '#2f62a8', -0.13 + (i % 3) * 0.13, 0.29, i < 3 ? -0.08 : 0.08);
+    for (let i = 0; i < 4; i++) s.fit(`pills${i + 1}`, i % 2 ? 0.1 : -0.1, 0.23, i < 2 ? -0.08 : 0.08, 0.19, 0.12, 0.13);
     s.at(0, 0);
     solidAt(q, o, 0.86, -0.56, front < -1.6 ? -1.52 : -1.12);
     f.person({ x: x - o * 0.56, z: -0.86, turn: -o * HALF, pose: 'squat', act: 'stir', look: { woman: false, wear: 'shirt', over: 'sweater', head: 'cap' } });

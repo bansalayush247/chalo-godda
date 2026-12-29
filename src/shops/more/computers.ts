@@ -1,5 +1,5 @@
 import { sell } from '../deal';
-import { chair, rack, type Fill } from '../parts';
+import { chair, laid, rack, type Fill } from '../parts';
 import { light } from '../plans';
 import { BRIGHT, pick, STEEL, Stock } from '../stock';
 import { board, clamp, DARK, flank, HALF, other, part, solidAt, work, type Plan } from './goodsKit';
@@ -28,10 +28,10 @@ function laptop(s: Stock, g: Stock, x: number, y: number, z: number, c: string, 
 }
 /** Printers, laptop cartons, bottles of ink and routers, by turns. */
 const devices: Fill = (s, x, y, z, w, h, r, i) => {
-  if (i % 4 === 0) s.box(w * 0.9, h * 0.42, 0.24, pick(r, ['#2b2e34', '#e9ebee', '#4a525c']), x, y + h * 0.21, z).box(w * 0.66, h * 0.34, 0.01, '#fbfbf8', x, y + h * 0.54, z - 0.08, 0, -0.3).box(w * 0.5, 0.012, 0.08, '#fbfbf8', x, y + h * 0.14, z + 0.13);
-  else if (i % 4 === 1) for (let k = 0; k < 2; k++) s.box(w * 0.86, h * 0.36, 0.25, pick(r, ['#c9a06a', '#d9b27a', '#e8e2d2']), x, y + h * (0.18 + k * 0.38), z).box(w * 0.36, h * 0.22, 0.256, pick(r, ['#2d4a78', '#c8362c', '#1f8f95']), x - w * 0.14, y + h * (0.18 + k * 0.38), z);
-  else if (i % 4 === 2) INKS.forEach((c, k) => { s.rod(w * 0.09, h * 0.46, c, x + (k - 1.5) * w * 0.22, y + h * 0.23, z + 0.02, 7).rod(w * 0.045, h * 0.12, '#f4f4f2', x + (k - 1.5) * w * 0.22, y + h * 0.52, z + 0.02, 6); });
-  else { s.box(w * 0.74, h * 0.13, 0.15, '#17191d', x, y + h * 0.08, z).box(w * 0.05, h * 0.03, 0.156, '#4fe07a', x, y + h * 0.08, z); for (const e of [-1, 1]) s.box(0.013, h * 0.55, 0.013, '#17191d', x + e * w * 0.3, y + h * 0.36, z - 0.05, 0, 0, e * 0.14); }
+  if (i % 4 === 0) s.afar(() => s.box(w * 0.9, h * 0.6, 0.24, '#4a525c', x, y + h * 0.3, z)).fit('printer', x, y, z, w * 0.9, h * 0.72, 0.3, 0, pick(r, ['#2b2e34', '#e9ebee', '#4a525c']));
+  else if (i % 4 === 1) { const [a, b] = [Math.floor(r() * 4), Math.floor(r() * 4)]; s.afar(() => s.box(w * 0.86, h * 0.76, 0.25, '#c9a06a', x, y + h * 0.38, z)).fit(`box${a}`, x, y, z, w * 0.86, h * 0.4, 0.27).fit(`box${b}`, x - w * 0.04, y + h * 0.4, z, w * 0.74, h * 0.36, 0.25, 0.08); }
+  else if (i % 4 === 2) INKS.forEach((c, k) => { s.fit('lubricant', x + (k - 1.5) * w * 0.22, y, z + 0.03, 0, h * 0.52, 0, 0, c); });
+  else s.model('router', x - w * 0.2, y, z + 0.02, 0.1, '', Math.min(1, h / 0.22)).model(`parcel${i % 4}`, x + w * 0.17, y, z, -0.1, '', Math.min(1.5, (h * 0.85) / 0.17)).model(`parcel${(i + 2) % 4}`, x + w * 0.36, y, z - 0.03, 0, '', Math.min(1.5, (h * 0.85) / 0.17));
 };
 /** Keyboards, headphones, mice and coils of cable on a board at the wall under the pen. */
 function pegs(s: Stock, L: number, y: number, tone: string, r: () => number): void {
@@ -44,14 +44,13 @@ function pegs(s: Stock, L: number, y: number, tone: string, r: () => number): vo
       s.box(0.012, 0.012, 0.09, STEEL, x + e, y + 0.17, 0.07);
       if ((i + Number(e > 0)) % 2) hoop(s, 0.065, 0.011, pick(r, BRIGHT), x + e, y + 0.1, 0.07, { n: 9, seg: 0 });
       else s.box(0.14, 0.014, 0.02, '#23262a', x + e, y + 0.16, 0.07).box(0.035, 0.07, 0.05, pick(r, BRIGHT), x + e - 0.07, y + 0.1, 0.07).box(0.035, 0.07, 0.05, DARK, x + e + 0.07, y + 0.1, 0.07);
-      s.box(0.055, 0.03, 0.02, '#23262a', x + e, y - 0.1, 0.045).box(0.05, 0.085, 0.026, pick(r, ['#23262a', '#e9ebee', '#2d6aa8']), x + e, y - 0.18, 0.05).box(0.012, 0.02, 0.03, '#c8362c', x + e, y - 0.155, 0.05);
-      s.box(0.1, 0.13, 0.03, pick(r, BRIGHT), x + e, y - 0.38, 0.05).box(0.06, 0.06, 0.034, '#f4f1ea', x + e, y - 0.39, 0.05);
+      s.model(`parcel${(i * 2 + Number(e > 0)) % 4}`, x + e, y - 0.21, 0.065).model(`parcel${(i + Number(e > 0) * 2 + 1) % 4}`, x + e, y - 0.46, 0.065);
     }
   }
 }
 /** A computer lying open: green board, cooler, memory, a box of power and its wires. Room coordinates. */
 function opened(s: Stock, x: number, y: number, z: number): void {
-  s.at(x, z).box(0.46, 0.17, 0.42, '#23272e', 0, y + 0.085, 0).box(0.42, 0.01, 0.38, '#2f7a4a', 0, y + 0.176, 0).box(0.1, 0.03, 0.1, STEEL, -0.07, y + 0.196, -0.06).box(0.13, 0.05, 0.13, '#8d9296', 0.13, y + 0.205, 0.1).box(0.17, 0.02, 0.05, '#c9a24a', -0.08, y + 0.19, 0.12);
+  s.at(x, z).box(0.46, 0.17, 0.42, '#23272e', 0, y + 0.085, 0).fit('circuit', 0, y + 0.165, 0, 0.42, 0.045, 0.38).box(0.1, 0.03, 0.1, STEEL, -0.07, y + 0.196, -0.06).box(0.13, 0.05, 0.13, '#8d9296', 0.13, y + 0.205, 0.1).box(0.17, 0.02, 0.05, '#c9a24a', -0.08, y + 0.19, 0.12);
   for (const k of [0, 1]) s.box(0.014, 0.05, 0.15, k ? '#1d4f9a' : '#1f6b3f', 0.04 + k * 0.03, y + 0.205, -0.06);
   ['#c8362c', '#f0d04a', '#23262a'].forEach((c, k) => link(s, [0.1, y + 0.22, 0.08 + k * 0.02], [-0.1 + k * 0.05, y + 0.19, 0.02 + k * 0.03], 0.006, c));
   s.at(0, 0);
@@ -69,7 +68,7 @@ export const computers: Plan = (q) => {
   const back = q.back();
   back.box(w - 0.04, 0.86, sd - 0.02, tone, 0, 0.43, sd / 2);
   for (let i = 0; i < Math.floor(w / 0.6); i++) back.box(w / Math.floor(w / 0.6) - 0.06, 0.74, 0.012, '#f4f6f8', (i + 0.5 - Math.floor(w / 0.6) / 2) * (w / Math.floor(w / 0.6)), 0.43, sd - 0.005);
-  rack(q, back, w - 0.06, 0.9, top, sd, 3, '#f4f6f8', devices, 0.42, '#d5dde5');
+  rack(q, back, w - 0.06, 0.9, top, sd, 3, '#f4f6f8', devices, 0.42, '#d5dde5', true);
   f.solid(-w / 2, -d, w / 2, -d + sd);
   const sign = Math.min(w - 0.5, 1.9);
   board(q, 'computers', ['#12305a', '#ffffff', '#8fd0ff'], ['कंप्यूटर · प्रिंटर · मरम्मत', 'Computers, printers and repairs'], [], sign, [0, top + 0.05 + sign * 0.09, -d + 0.05]);
@@ -91,7 +90,7 @@ export const computers: Plan = (q) => {
     const printer = n - 1;
     for (let i = 0; i < n; i++) {
       if (n > 1 && i === (m > 0 ? printer : 0)) {
-        t.box(0.46, 0.2, 0.36, '#e9ebee', at(i), 0.86, 0.24).box(0.4, 0.02, 0.3, '#3a4048', at(i), 0.965, 0.22).box(0.34, 0.26, 0.008, '#fbfbf8', at(i), 1.08, 0.09, 0, -0.25).box(0.36, 0.05, 0.02, '#23262a', at(i), 0.82, 0.42);
+        t.afar(() => t.box(0.46, 0.2, 0.36, '#e9ebee', at(i), 0.86, 0.24)).model('printer', at(i), 0.76, 0.27, 0, '#e9ebee');
         g.box(0.05, 0.03, 0.01, '#5fe08a', at(i) + 0.15, 0.93, 0.425);
         const sheet = part(q, new Stock().box(0.24, 0.004, 0.3, '#fdfdfb', 0, 0, 0).box(0.16, 0.0045, 0.02, '#5a6470', 0, 0, 0.08).box(0.16, 0.0045, 0.02, '#5a6470', 0, 0, 0.03), 0, 0.83, mid + m * at(i));
         sheet.rotation.y = -m * HALF;
@@ -122,7 +121,9 @@ export const computers: Plan = (q) => {
     opened(s, bx, 0.836, bz + 0.14);
     spin(q, new Stock().box(0.08, 0.005, 0.016, '#d5e9f8', 0, 0, 0).box(0.016, 0.005, 0.08, '#d5e9f8', 0, 0, 0), [bx - 0.07, 1.055, bz + 0.08], 'y', 11);
     g.at(bx, bz).rod(0.05, 0.004, '#58b8ff', -0.07, 1.05, -0.06 + 0.14, 10).box(0.06, 0.03, 0.004, '#ffb35a', 0.1, 0.885, -0.34);
-    s.at(bx, bz).box(0.09, 0.04, 0.14, '#e0a030', 0.1, 0.85, -0.38).rod(0.012, 0.16, '#c8362c', -0.14, 0.84, -0.3, 5, 1, HALF).rod(0.012, 0.14, '#2d6aa8', -0.08, 0.84, -0.4, 5, 1, HALF).box(0.14, 0.03, 0.1, STEEL, -0.05, 0.845, -0.52);
+    s.at(bx, bz).box(0.09, 0.04, 0.14, '#e0a030', 0.1, 0.85, -0.38).model('meter', -0.12, 0.825, -0.5, 2.6);
+    laid(s, 'screwdriver', -0.14, 0.827, -0.3, 0.4, '#c8362c');
+    laid(s, 'pliers', 0.02, 0.827, -0.36, 1.2, '#2d6aa8');
     f.solid(bx - 0.28, bz - 0.6, bx + 0.28, bz + 0.6);
     work(q, f.person({ x: o * (w / 2 - 0.36), z: bz + 0.12, turn: o * HALF, look: { woman: false, wear: 'shirt', top: '#e9ecef', over: 'none', head: 'bare', face: 'glasses' } }), 'write');
   } else if (w > 2.9) opened(s, o * (w / 2 - 0.3), 0.922, dz);

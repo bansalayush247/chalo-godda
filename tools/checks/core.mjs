@@ -56,7 +56,7 @@ export default async ({ page, expect, shot, go }) => {
     return { tried, inside };
   });
   expect(walls.tried > 500 && walls.inside === 0, `walls are solid: walked at ${walls.tried} buildings, got inside ${walls.inside}`);
-  const boards = await at(() => { const { game } = window.godda; const live = [...game.city.signs.live.values()]; return { live: live.length, drawn: live.filter((o) => { let top = o; while (top.parent) top = top.parent; return top === game.scene; }).length }; });
+  const boards = await at(() => { const { game } = window.godda; game.city.signs.update(0, 0); const live = [...game.city.signs.live.values()]; return { live: live.length, drawn: live.filter((o) => { let top = o; while (top.parent) top = top.parent; return top === game.scene; }).length }; });
   expect(boards.live > 0 && boards.drawn === boards.live, `name boards are in the drawn scene: ${boards.drawn} of ${boards.live}`);
   const rides = await at(() => { const { world, game } = window.godda; const all = world.raw.places.filter((p) => game.rideable(p)); return { all: all.length, bad: all.filter((p) => !(world.route(0, 0, p.dx, p.dz).len > 0) || Math.hypot(world.nearest(p.dx, p.dz).x - p.dx, world.nearest(p.dx, p.dz).z - p.dz) > 9).map((p) => p.name) }; });
   expect(rides.all > 100 && !rides.bad.length, `all ${rides.all} ride places can be reached by street ${rides.bad.slice(0, 4)}`);

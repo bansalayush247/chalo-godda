@@ -1,20 +1,25 @@
 import * as THREE from 'three';
 import { sell } from '../deal';
-import { calendar, chair, register, type Shop, type Side } from '../parts';
+import { calendar, chair, looking, photos, register, type Shop, type Side } from '../parts';
 import { flame, steam } from '../plans';
 import { pick, STEEL, Stock } from '../stock';
 import { block, board, BRASS, dish, FRONT, HALF, MEN, pile, tubes, type Plan } from './foodKit';
 
 /** A rolled dosa on a banana leaf with two bowls and a tumbler. */
 function dosaLeaf(s: Stock, x: number, y: number, z: number, turn = 0): void {
+  s.afar(() => {
+    const [c, n] = [Math.cos(turn), Math.sin(turn)];
+    s.box(0.36, 0.012, 0.21, '#5a9440', x, y + 0.008, z, turn).rod(0.036, 0.29, '#d08c3c', x + n * 0.03, y + 0.046, z + c * 0.03, 6, 1, 0, HALF, turn);
+    s.rod(0.036, 0.034, '#c8662a', x - c * 0.08 - n * 0.06, y + 0.03, z + n * 0.08 - c * 0.06, 6, 1.15).rod(0.036, 0.034, '#eef0e0', x + c * 0.02 - n * 0.06, y + 0.03, z - n * 0.02 - c * 0.06, 6, 1.15);
+  });
   const [c, n] = [Math.cos(turn), Math.sin(turn)];
-  s.box(0.36, 0.012, 0.21, '#5a9440', x, y + 0.008, z, turn).rod(0.036, 0.29, '#d08c3c', x + n * 0.03, y + 0.046, z + c * 0.03, 6, 1, 0, HALF, turn);
-  s.rod(0.036, 0.034, '#c8662a', x - c * 0.08 - n * 0.06, y + 0.03, z + n * 0.08 - c * 0.06, 6, 1.15).rod(0.036, 0.034, '#eef0e0', x + c * 0.02 - n * 0.06, y + 0.03, z - n * 0.02 - c * 0.06, 6, 1.15);
+  s.model('thali', x - c * 0.03 - n * 0.02, y, z + n * 0.03 - c * 0.02, turn, '', 1.05);
+  for (let i = 0; i < 3; i++) s.rod(0.034 - i * 0.004, 0.3 - i * 0.012, ['#c07a30', '#d9a052', '#e8c98a'][i], x + n * (0.03 + i * 0.004), y + 0.05 + i * 0.003, z + c * (0.03 + i * 0.004), 14, 1, 0, HALF, turn);
 }
 
 /** South Indian diner: the griddle and its cook stand open at the street door, guests eat standing at high tables. */
 export const dosaFront: Plan = (q) => {
-  const { f, w, d, h, r, s, m } = q;
+  const { f, w, d, h, s, m } = q;
   f.look({ wall: '#f6e3a6', dado: '#2f6f4a', floor: 'tiles', ceiling: '#fdfaf0' });
   const [way, D, H] = [w < 3 ? 0.54 : 0.7, w < 3 ? 0.54 : 0.72, 0.84];
   const edge = w / 2 - way - D;
@@ -45,8 +50,8 @@ export const dosaFront: Plan = (q) => {
   const pots = Math.floor((L - G - 0.14) / 0.31);
   for (let i = 0; i < pots; i++) {
     const t = -L / 2 + 0.2 + i * 0.31;
-    if (pots > 2 && i === pots - 1) { s.rod(0.15, 0.3, '#b8bec2', m * t, H + 0.13, 0, 12).rod(0.156, 0.02, '#8d9296', m * t, H + 0.12, 0, 12).rod(0.15, 0.08, '#c9ced1', m * t, H + 0.32, 0, 12, 0.45).box(0.05, 0.03, 0.03, '#23262a', m * t, H + 0.375, 0); mist.push([cx, H + 0.38, mid + t]); continue; }
-    s.rod(0.125, 0.2, STEEL, m * t, H + 0.08, 0, 10, 1.12).rod(0.128, 0.02, ['#f8f3e4', '#c8662a', '#eef0e0', '#a8382a'][i % 4], m * t, H + 0.18, 0, 10).box(0.014, 0.3, 0.014, '#aab0b4', m * t + 0.05, H + 0.28, 0.02, 0, 0.25, -0.25);
+    if (pots > 2 && i === pots - 1) { s.model('steelpot', m * t, H - 0.02, 0, 0, '', 1.1); mist.push([cx, H + 0.38, mid + t]); continue; }
+    s.afar(() => s.rod(0.125, 0.2, STEEL, m * t, H + 0.08, 0, 10, 1.12)).fit('bucket', m * t, H - 0.02, 0, 0.27, 0.2, 0.27, 1).rod(0.115, 0.012, ['#f8f3e4', '#c8662a', '#eef0e0', '#a8382a'][i % 4], m * t, H + 0.13, 0, 14).box(0.014, 0.3, 0.014, '#aab0b4', m * t + 0.05, H + 0.28, 0.02, 0, 0.25, -0.25);
   }
   steam(q, mist);
   block(q, cx, mid, D, L);
@@ -55,7 +60,7 @@ export const dosaFront: Plan = (q) => {
   for (let i = 1; i < L / 0.25; i++) t.box(0.012, 1.0, 0.014, '#c3d0c6', i * 0.25 - L / 2, 1.42, 0.009);
   for (let i = 0; i < 4; i++) t.box(L, 0.012, 0.014, '#c3d0c6', 0, 1.02 + i * 0.25, 0.009);
   t.box(L * 0.94, 0.025, 0.24, STEEL, 0, 1.62, 0.13);
-  for (let i = 0; i < Math.floor(L / 0.34); i++) { const x = (i + 0.5) * 0.34 - L / 2 + 0.04; if (i % 3 === 2) for (let a = 0; a < 3; a++) t.rod(0.035, 0.1, '#b8a05a', x - 0.08 + a * 0.08, 1.685, 0.12, 6, 1.15); else pile(t, x, 1.635, 0.13, 0.11, 0.1 + (i % 2) * 0.05, i % 3 ? '#d3d8da' : '#5a9440'); }
+  for (let i = 0; i < Math.floor(L / 0.34); i++) { const x = (i + 0.5) * 0.34 - L / 2 + 0.04; if (i % 3 === 2) for (let a = 0; a < 3; a++) t.model('glasses', x - 0.09 + a * 0.09, 1.633, 0.12, a, '', 0.95); else pile(t, x, 1.635, 0.13, 0.11, 0.1 + (i % 2) * 0.05, i % 3 ? '#d3d8da' : '#5a9440'); }
   if (w > 3.6) { const y = Math.min(h - 0.42, 2.18); pen().box(G + 0.08, 0.05, D * 0.95, '#c9ced1', g, y, -0.04).box(G * 0.8, 0.05, D * 0.6, '#b8bec2', g, y + 0.05, -0.1).box(G * 0.55, 0.05, D * 0.35, '#aab0b4', g, y + 0.1, -0.14).rod(0.11, h - y - 0.1, '#aab0b4', g, (h + y + 0.1) / 2, -0.14, 10); }
 
   const back = d > 4.6 ? -d + 1.35 : d > 3.4 ? -d + 0.5 : -d;
@@ -68,8 +73,8 @@ export const dosaFront: Plan = (q) => {
   }
   s.at(0, 0);
   tables.forEach(([x, z], i) => {
-    s.rod(0.32, 0.035, '#dfe4e5', x, 1.04, z, 14).rod(0.03, 1, '#8d9296', x, 0.51, z, 6).rod(0.21, 0.035, '#4a4d50', x, 0.02, z, 10, 0.8);
-    if (i % (w > 6.5 ? 2 : 3) !== 1) { dosaLeaf(s, x + 0.05, 1.057, z + 0.06, i); s.rod(0.03, 0.09, '#b8a05a', x - 0.17, 1.1, z - 0.12, 6, 1.2); }
+    s.afar(() => { s.rod(0.32, 0.035, '#dfe4e5', x, 1.04, z, 14).rod(0.03, 1, '#8d9296', x, 0.51, z, 6).rod(0.21, 0.035, '#4a4d50', x, 0.02, z, 10, 0.8); }); s.fit('table-high', x, 0, z, 0.66, 1.058, 0.66, 0, '#dfe4e5');
+    if (i % (w > 6.5 ? 2 : 3) !== 1) { dosaLeaf(s, x + 0.05, 1.057, z + 0.06, i); s.model('tumbler', x - 0.2, 1.057, z - 0.12); }
     block(q, x, z, 0.46, 0.46);
   });
   const guest = (i: number, along: number, act: 'eat' | 'talk' | 'drink', look = MEN[i % MEN.length]): void => {
@@ -98,15 +103,14 @@ export const dosaFront: Plan = (q) => {
     const gems = Math.floor((bw - 0.06) / 0.31);
     for (let i = 0; i < gems; i++) s.box(0.2, 0.2, 0.012, '#2f6f4a', (i + 0.5 - gems / 2) * 0.31, 0.45, 0.222, 0, 0, HALF / 2);
     s.rod(0.15, 0.34, BRASS, -bw * 0.3, 1.05, 0, 12).rod(0.165, 0.03, '#e0b45a', -bw * 0.3, 1.23, 0, 12).rod(0.135, 0.2, BRASS, -bw * 0.3, 1.34, 0, 12).rod(0.135, 0.07, '#d9a94a', -bw * 0.3, 1.475, 0, 12, 0.3).rod(0.014, 0.1, '#e0b45a', -bw * 0.3, 0.98, 0.18, 5, 1, HALF);
-    for (let i = 0; i < 6; i++) s.rod(0.03, 0.085, STEEL, -bw * 0.12 + (i % 3) * 0.08, 0.925, i < 3 ? 0.02 : 0.12, 6, 1.25);
-    s.rod(0.2, 0.02, STEEL, bw * 0.32, 0.895, 0, 12);
-    for (let i = 0; i < 6; i++) s.rod(0.055, 0.035, '#b5722c', bw * 0.32 + Math.cos(i * 1.26) * (i < 5 ? 0.115 : 0), 0.925 + (i < 5 ? 0 : 0.035), Math.sin(i * 1.26) * (i < 5 ? 0.115 : 0), 6);
+    for (let i = 0; i < 6; i++) s.model('tumbler', -bw * 0.12 + (i % 3) * 0.08, 0.882, i < 3 ? 0.02 : 0.12, i, '', 1.05);
+    s.fit('plates', bw * 0.32, 0.882, 0, 0.4, 0.05, 0.4);
+    for (let i = 0; i < 6; i++) s.model('puri', bw * 0.32 + Math.cos(i * 1.26) * (i < 5 ? 0.105 : 0), 0.925 + (i < 5 ? 0 : 0.03), Math.sin(i * 1.26) * (i < 5 ? 0.105 : 0), i, '', 1.9);
     f.solid(bx - bw / 2, -d, bx + bw / 2, z + 0.25);
     if (deep) f.person({ x: bx - bw * 0.2, z: -d + 0.5, turn: Math.PI, act: 'stir', look: { woman: false, wear: 'shirt', over: 'apron', head: 'bare', neck: 'none', face: 'moustache' } });
     if (deep && w > 3.6) {
       const [px, pz] = [m * (w / 2 - 0.42), -d + 0.42];
-      s.at(0, 0).rod(0.21, 0.32, '#a3452f', px, 0.16, pz, 10, 1.2).rod(0.07, 1.0, '#8aa653', px, 0.8, pz, 7, 0.75);
-      for (let i = 0; i < 6; i++) { const a = -m * HALF + (i - 2.5) * 0.62; const c = i % 2 ? '#4f8a3a' : '#66a34a'; const [u, v] = [Math.sin(a), Math.cos(a)]; if (pz + v * 0.4 < -d + 0.1) continue; s.box(0.13, 0.015, 0.5, c, px + u * 0.16, 1.5, pz + v * 0.16, a, -1.05).box(0.2, 0.015, 0.46, c, px + u * 0.4, 1.75 - (i % 2) * 0.06, pz + v * 0.4, a, 0.35); }
+      s.at(0, 0).fit('plant', px, 0, pz, 0, 1.25, 0, 1);
       block(q, px, pz, 0.42, 0.42);
     }
   }
@@ -118,7 +122,7 @@ export const dosaFront: Plan = (q) => {
   const [hy, hz] = [Math.min(h - 0.05, 2.9), -d * (d > 6 ? 0.3 : 0.45) - 0.25];
   const gap = w > 6.5 ? 0.3 : 0.17;
   for (let i = 0; i < Math.floor((w - 0.1) / gap); i++) { const x = -w / 2 + 0.12 + i * gap; const y = hy - 0.05 - Math.abs(Math.sin((i / 6) * Math.PI)) * 0.13; if (i % 3) s.box(0.055, 0.2, 0.012, i % 2 ? '#4f8a3a' : '#5f9a44', x, y - 0.08, hz, 0, 0, (i % 2 ? 1 : -1) * 0.12); else s.rod(0.045, 0.07, '#f0951e', x, y - 0.03, hz, 6, 0.6); }
-  if (d > 3.4 && w > 3) q.side(-m as Side, -d * 0.42).box(1.16, 0.76, 0.02, '#a8743f', 0, 1.72, 0.012).box(1.08, 0.68, 0.024, '#9fd0e0', 0, 1.72, 0.012).box(1.08, 0.2, 0.028, '#2f8fa8', 0, 1.58, 0.012).box(1.08, 0.12, 0.03, '#e6cf98', 0, 1.44, 0.012).box(0.035, 0.42, 0.034, '#7a5a3a', 0.26, 1.66, 0.012, 0, 0, 0.16).box(0.42, 0.05, 0.036, '#3f8a4a', 0.23, 1.88, 0.012, 0, 0, 0.35).box(0.42, 0.05, 0.036, '#4f9a54', 0.23, 1.88, 0.012, 0, 0, -0.5).box(0.12, 0.12, 0.03, '#f4c04a', -0.3, 1.9, 0.012, 0, 0, 0.6);
+  if (d > 3.4 && w > 3) photos(q.side(-m as Side, -d * 0.42), 'view', 0, 1.72, 0.012, 2, 1, 2);
   tubes(q, -d * (d > 6 ? 0.3 : 0.45));
   if (d > 6) f.tube(0, h - 0.18, -d * 0.72);
   const zg = Math.min(-1.0, mid + at);
@@ -134,11 +138,14 @@ function aquarium(q: Shop, x: number, z: number, W: number): void {
   for (const e of [-1, 1]) for (const o of [-1, 1]) s.box(0.025, 0.55, 0.025, '#23262a', x + e * (W / 2 - 0.013), 1.0, z + o * 0.167);
   f.glow.box(W - 0.05, 0.46, 0.012, '#1f7fb0', x, 1.035, z - 0.16).box(W - 0.05, 0.16, 0.014, '#3fa8d4', x, 1.18, z - 0.159).box(W - 0.12, 0.015, 0.05, '#e6f8ff', x, 1.258, z + 0.08);
   const n = Math.round(W / 0.13);
-  for (let i = 0; i < n; i++) if (i % 4 !== 2) { const H = 0.16 + ((i * 7) % 5) * 0.045; s.box(0.035, H, 0.012, i % 2 ? '#3f9a4a' : '#2f7a3f', x + ((i + 0.5) / n - 0.5) * (W - 0.16), 0.8 + H / 2, z - 0.1, 0, 0, (i % 3) * 0.12 - 0.12); }
+  for (let i = 0; i < n; i++) if (i % 4 !== 2) { const H = 0.16 + ((i * 7) % 5) * 0.045; const at = x + ((i + 0.5) / n - 0.5) * (W - 0.22); s.afar(() => s.box(0.035, H, 0.012, '#2f7a3f', at, 0.8 + H / 2, z - 0.1)).model('plant-tall', at, 0.8 - H * 0.95, z - 0.06, i * 2.3, '', [0.26, H * 2, 0.26]); }
   s.rod(0.07, 0.09, '#b5643c', x + W * 0.3, 0.84, z - 0.05, 7, 0.7);
   for (let i = 0; i < 4; i++) f.glow.box(0.014, 0.014, 0.014, '#dff6ff', x + W * 0.36 + (i % 2) * 0.02, 0.88 + i * 0.09, z);
   const fish = new Stock();
-  for (let i = 0; i < 6; i++) { const [a, y, c] = [i * 1.05, (i % 3) * 0.1 - 0.1, ['#f07a1e', '#f4d03a', '#f4f1ea', '#e8452c'][i % 4]]; fish.at(Math.cos(a) * 0.11, Math.sin(a) * 0.11, -a, y).rod(0.026, 0.05, c, 0, 0, 0, 6, 0.3, HALF).box(0.008, 0.045, 0.016, c, 0, 0, -0.03); }
+  for (let i = 0; i < 9; i++) {
+    const [a, y, c, k] = [i * 0.7, ((i * 2) % 5) * 0.06 - 0.12, ['#f07a1e', '#f4d03a', '#e8e4da', '#e8452c'][i % 4], 0.7 + ((i * 3) % 4) * 0.13];
+    fish.at(Math.cos(a) * 0.11, Math.sin(a) * 0.11, -a, y).rod(0.013 * k, 0.032 * k, c, 0, 0, 0.016 * k, 12, 0.25, HALF).rod(0.013 * k, 0.034 * k, c, 0, 0, -0.017 * k, 12, 0.3, -HALF).box(0.0015, 0.024 * k, 0.018 * k, c, 0, 0, -0.04 * k, 0, 0.78).box(0.0015, 0.014 * k, 0.02 * k, c, 0, 0.014 * k, -0.004, 0, 0.4);
+  }
   const [bowl, shoal] = [new THREE.Group(), fish.mesh()];
   bowl.position.set(x, 1.03, z);
   bowl.scale.set((W / 2 - 0.14) / 0.12, 1, 0.95);
@@ -165,16 +172,16 @@ export const boothRoom: Plan = (q) => {
     const T = full ? Math.min(0.92, L - 1.1) : 0.5;
     s.at(0, 0).box(B, 1.12, 0.05, '#8a5f3c', x, 0.56, zb + 0.025).box(B, 0.05, 0.08, '#5d3f28', x, 1.14, zb + 0.025).box(B, 0.05, 0.08, '#5d3f28', x, 1.54, zb + 0.025);
     for (let i = 0; i < 5; i++) s.box(0.04, 0.37, 0.028, '#a07c50', x + ((i + 0.5) / 5 - 0.5) * B, 1.34, zb + 0.025);
-    for (const o of full ? [1, -1] : [-1]) { const c = o > 0 ? za - 0.27 : zb + 0.3; s.box(B - 0.05, 0.3, 0.4, '#4a3222', x, 0.17, c).box(B - 0.04, 0.13, 0.46, cushion, x, 0.39, c).box(B - 0.04, 0.5, 0.09, cushion, x, 0.74, c + o * 0.2); }
-    s.box(B - 0.1, 0.05, T, '#b07a44', x, 0.74, mid).box(B - 0.08, 0.03, T + 0.02, '#5d3f28', x, 0.715, mid).box(0.09, 0.7, 0.09, '#3a2a20', x, 0.35, mid);
+    for (const o of full ? [1, -1] : [-1]) { const c = o > 0 ? za - 0.27 : zb + 0.3; s.afar(() => s.box(B - 0.05, 0.3, 0.4, '#4a3222', x, 0.17, c).box(B - 0.04, 0.13, 0.46, cushion, x, 0.39, c).box(B - 0.04, 0.5, 0.09, cushion, x, 0.74, c + o * 0.2)).fit('booth', x, 0, c + o * 0.03, B - 0.04, 1.08, 0.5, o > 0 ? Math.PI : 0, cushion); }
+    s.afar(() => { s.box(B - 0.1, 0.05, T, '#b07a44', x, 0.74, mid).box(B - 0.08, 0.03, T + 0.02, '#5d3f28', x, 0.715, mid).box(0.09, 0.7, 0.09, '#3a2a20', x, 0.35, mid); }); s.fit('table-wood', x, 0, mid, B - 0.08, 0.765, T);
     for (const z of tables.some(([a, , b]) => a === x && Math.abs(b - za) < 0.05) ? [zb + 0.03] : [za - 0.03, zb + 0.03]) s.box(0.06, 1.95, 0.06, '#5d3f28', edge, 0.975, z);
     s.box(0.03, 0.05, L, '#5d3f28', edge, 1.93, zc).box(0.02, 0.17, L - 0.08, cloth, edge, 1.82, zc);
     for (let i = 0; i < 4; i++) s.box(0.035, 0.86, 0.09, i % 2 ? cloth : cushion, edge + (i % 2 ? 0.018 : -0.012), 1.4, zb + 0.12 + i * 0.085);
     s.box(0.07, 0.05, 0.3, cloth, edge, 1.16, zb + 0.25);
     s.box(0.01, h - 1.72, 0.01, '#23262a', x, (h + 1.72) / 2, mid).rod(0.16, 0.17, cloth, x, 1.66, mid, 10, 0.28);
     f.glow.cyl(0.13, 0.13, 0.012, '#ffdf9a', x, 1.572, mid, 8);
-    if (tables.length % 2 === 0) q.side(e, mid).box(0.56, 0.4, 0.02, BRASS, 0, 1.45, 0.012).box(0.5, 0.34, 0.024, pick(r, ['#e8b27a', '#9fc4d8', '#d8c48a']), 0, 1.45, 0.012).box(0.5, 0.12, 0.028, pick(r, ['#5f8a4a', '#6d7f5a', '#8a6a4a']), 0, 1.34, 0.012).box(0.07, 0.07, 0.028, '#f4e2a0', 0.12, 1.53, 0.012, 0, 0, 0.78);
-    s.at(0, 0).rod(0.035, 0.15, STEEL, x + 0.05, 0.84, mid - 0.16, 6).box(0.1, 0.07, 0.05, '#f4f1ea', x - 0.12, 0.8, mid - 0.18);
+    if (tables.length % 2 === 0) q.side(e, mid).model(`view${(tables.length * 3 + (e > 0 ? 1 : 4)) % 8}`, 0, 1.46, 0.012);
+    s.at(0, 0).model('jug', x + 0.05, 0.765, mid - 0.16, 1, '', 0.72).model('tumbler', x - 0.1, 0.765, mid - 0.18).model('tumbler', x + 0.2, 0.765, mid + 0.1);
     block(q, x, zc, B, L);
     tables.push([x, za, zb, full]);
   };
@@ -218,7 +225,7 @@ export const boothRoom: Plan = (q) => {
     for (let i = 0; i < 3; i++) dish(s, m * hu + (i - 1) * hw * 0.3, 1.045, zk + 0.18, ['#d9752f', '#c98a3a', '#4f7a35'][i]);
     f.glow.box(hw - 0.1, 0.03, 0.04, '#ffe6a8', m * hu, 1.74, zk - 0.06);
     q.back(m * hu).box(hw + 0.3, 1.0, 0.02, '#eef2ee', 0, 1.5, 0.012).box(hw, 0.03, 0.2, STEEL, 0, 1.6, 0.1).box(hw + 0.2, 0.9, 0.5, '#8d9296', 0, 0.45, 0.26);
-    for (let i = 0; i < 4; i++) { const x = (i - 1.5) * hw * 0.24; s.rod(0.12, 0.13, i % 2 ? '#b8bec2' : BRASS, x, 1.68, 0.12, 8, 1.1); if (i < 3) s.rod(0.16, 0.18, i % 2 ? '#3a3a3c' : '#aab0b4', (i - 1) * hw * 0.32, 0.99, 0.26, 10, 1.15); }
+    for (let i = 0; i < 4; i++) { const x = (i - 1.5) * hw * 0.24; s.model(i % 2 ? 'patilas' : 'handi-brass', x, 1.615, 0.12, i); if (i < 3) s.fit(i % 2 ? 'cooker' : 'handi', (i - 1) * hw * 0.32, 0.9, 0.26, 0.34, 0, 0, i); }
     steam(q, [[m * hu, 1.1, -d + 0.26], [m * hu + hw * 0.3, 1.1, -d + 0.26]]);
     f.solid(-w / 2, -d, w / 2, zk + 0.06);
     f.solid(m * hu - hw / 2, zk, m * hu + hw / 2, zk + 0.31);
@@ -229,9 +236,9 @@ export const boothRoom: Plan = (q) => {
   const rounds: [number, number][] = [];
   if (A >= 2.2 && zk < -4.05) rounds.push([-0.4 * m, -2.65]);
   rounds.forEach(([x, z]) => {
-    s.at(0, 0).rod(0.68, 0.045, '#b07a44', x, 0.74, z, 18).rod(0.66, 0.03, '#5d3f28', x, 0.705, z, 18).rod(0.05, 0.7, '#3a2a20', x, 0.36, z, 6).rod(0.32, 0.03, '#3a2a20', x, 0.02, z, 12).rod(0.27, 0.025, '#efe4cc', x, 0.785, z, 14);
-    for (let k = 0; k < 4; k++) s.rod(0.055, 0.055, ['#d9752f', '#d8a03a', '#4f7a35', '#f3efe2'][k], x + Math.cos(k * HALF) * 0.15, 0.825, z + Math.sin(k * HALF) * 0.15, 7, 1.2);
-    for (let k = 0; k < 5; k++) { const a = (k / 5) * Math.PI * 2 + 0.3; chair(s, x + Math.sin(a) * 0.95, z + Math.cos(a) * 0.95, a, k % 2 ? '#6d4a30' : '#7a5233'); if (k % 3 !== 2) s.rod(0.12, 0.014, '#f4f1ea', x + Math.sin(a) * 0.48, 0.77, z + Math.cos(a) * 0.48, 9, 1.1); }
+    s.afar(() => { s.at(0, 0).rod(0.68, 0.045, '#b07a44', x, 0.74, z, 18).rod(0.66, 0.03, '#5d3f28', x, 0.705, z, 18).rod(0.05, 0.7, '#3a2a20', x, 0.36, z, 6).rod(0.32, 0.03, '#3a2a20', x, 0.02, z, 12).rod(0.27, 0.025, '#efe4cc', x, 0.785, z, 14); }); s.fit('table-round', x, 0, z, 1.36, 0.765, 1.36);
+    for (let k = 0; k < 4; k++) s.fit(k % 2 ? 'handi' : 'handi-brass', x + Math.cos(k * HALF) * 0.15, 0.765, z + Math.sin(k * HALF) * 0.15, 0.17, 0, 0, k);
+    for (let k = 0; k < 5; k++) { const a = (k / 5) * Math.PI * 2 + 0.3; chair(s, x + Math.sin(a) * 0.95, z + Math.cos(a) * 0.95, a, k % 2 ? '#6d4a30' : '#7a5233'); if (k % 3 !== 2) s.model('thali', x + Math.sin(a) * 0.46, 0.765, z + Math.cos(a) * 0.46, a, '', 0.85); }
     f.glow.cyl(0.24, 0.24, 0.04, '#ffe9bf', x, h - 0.03, z, 12);
     block(q, x, z, 1.75, 1.75);
   });
@@ -258,8 +265,11 @@ export const boothRoom: Plan = (q) => {
 
 /** A steel plate with rice, bread and two bowls. */
 function thali(s: Stock, x: number, y: number, z: number, i: number): void {
-  s.rod(0.165, 0.014, '#d9dee0', x, y + 0.008, z, 11, 1.06).rod(0.055, 0.04, '#f8f4e8', x - 0.03, y + 0.034, z + 0.05, 6, 0.5).rod(0.062, 0.012, '#d9b27a', x + 0.075, y + 0.022, z + 0.03, 7);
-  for (let k = 0; k < 2; k++) s.rod(0.038, 0.034, ['#d8a03a', '#4f7a35', '#b8502f', '#f3efe2'][(i + k * 2 + 1) % 4], x + (k - 0.5) * 0.11, y + 0.03, z - 0.09, 6, 1.1);
+  s.afar(() => {
+    s.rod(0.165, 0.014, '#d9dee0', x, y + 0.008, z, 11, 1.06).rod(0.055, 0.04, '#f8f4e8', x - 0.03, y + 0.034, z + 0.05, 6, 0.5).rod(0.062, 0.012, '#d9b27a', x + 0.075, y + 0.022, z + 0.03, 7);
+    for (let k = 0; k < 2; k++) s.rod(0.038, 0.034, ['#d8a03a', '#4f7a35', '#b8502f', '#f3efe2'][(i + k * 2 + 1) % 4], x + (k - 0.5) * 0.11, y + 0.03, z - 0.09, 6, 1.1);
+  });
+  s.model('thali', x, y, z, i * 1.7, '', 1.04);
 }
 
 /** Thali hall: long shared tables with benches, big lidded pots at the back, a wash basin with a mirror. */
@@ -276,9 +286,9 @@ export const thaliHall: Plan = (q) => {
   const pots = Math.max(2, Math.floor((kw - 0.3) / 0.52));
   for (let i = 0; i < pots; i++) {
     const [x, c] = [-kw / 2 + 0.29 + i * 0.52, i % 3 === 1 ? BRASS : '#b8bec2'];
-    s.rod(0.21, 0.22, c, x, 0.98, 0, 12, 1.06).rod(0.222, 0.08, c, x, 1.13, 0, 12, 0.86);
+    s.afar(() => { s.rod(0.21, 0.22, c, x, 0.98, 0, 12, 1.06).rod(0.222, 0.08, c, x, 1.13, 0, 12, 0.86); }); s.fit(i % 3 === 1 ? 'handi-brass' : i % 3 ? 'patilas' : 'handi', x, 0.868, 0, 0.44, 0.3, 0.44, i);
     if (i === 1) s.rod(0.19, 0.08, '#f8f5ea', x, 1.18, 0, 10, 0.4).box(0.016, 0.34, 0.016, '#8d9296', x + 0.09, 1.3, 0.02, 0, 0.3, -0.4);
-    else s.rod(0.205, 0.07, '#d3d8da', x, 1.2, 0, 12, 0.35).box(0.06, 0.03, 0.03, '#23262a', x, 1.25, 0);
+    else s.fit('thalis', x, 1.155, 0, 0.4, 0.03, 0.4);
   }
   const spare = kw - 0.06 - pots * 0.52;
   if (spare > 0.24) pile(s, kw / 2 - spare / 2 - 0.02, 0.87, 0, 0.13, 0.24);
@@ -299,7 +309,7 @@ export const thaliHall: Plan = (q) => {
       s.box(0.28, 0.05, L, '#a8743f', x + e * 0.44, 0.445, z);
       for (let i = 0; i < places; i++) seats.push([x + e * 0.44, za - ((i + 0.5) / places) * L, e, x]);
     }
-    for (let i = 0; i < Math.max(1, Math.floor(L / 1.4)); i++) { const jz = za - 0.64 - i * 1.4; if (jz > zb + 0.1) s.rod(0.062, 0.17, STEEL, x, 0.85, jz, 8, 0.75).rod(0.05, 0.05, '#d3d8da', x, 0.955, jz, 8, 1.3).box(0.014, 0.13, 0.014, '#aab0b4', x, 0.87, jz - 0.085); }
+    for (let i = 0; i < Math.max(1, Math.floor(L / 1.4)); i++) { const jz = za - 0.64 - i * 1.4; if (jz > zb + 0.1) s.model('jug', x, 0.765, jz, i, '', 0.9); }
     const [lo, hi] = [Math.min(0, ...sides) * 0.58, Math.max(0, ...sides) * 0.58];
     f.solid(x + Math.min(lo, -0.23), zb, x + Math.max(hi, 0.23), za);
   };
@@ -324,7 +334,8 @@ export const thaliHall: Plan = (q) => {
   });
   if (deep) {
     const x = own * (w / 2 - 0.5);
-    q.back(x).box(0.8, 1.5, 0.012, '#eef4f2', 0, 1.25, 0.008).box(0.56, 0.66, 0.03, '#6d4a30', 0, 1.62, 0.02).box(0.48, 0.58, 0.034, '#bfdbe6', 0, 1.62, 0.022).box(0.1, 0.5, 0.036, '#dcecf2', -0.08, 1.62, 0.022, 0, 0, -0.2);
+    q.back(x).box(0.8, 1.5, 0.012, '#eef4f2', 0, 1.25, 0.008);
+    looking(s, 0, 1.62, 0.02, 0.5, 0.68);
     s.box(0.52, 0.16, 0.38, '#fbfbf8', 0, 0.8, 0.21).box(0.42, 0.02, 0.28, '#cfdadd', 0, 0.875, 0.22).rod(0.09, 0.72, '#f1f1ec', 0, 0.36, 0.17, 8, 1.2).rod(0.014, 0.16, STEEL, 0, 0.97, 0.06, 5).rod(0.014, 0.13, STEEL, 0, 1.04, 0.12, 5, 1, HALF).box(0.08, 0.03, 0.055, '#d14f7c', 0.19, 0.89, 0.08);
     s.box(0.34, 0.02, 0.03, '#8d9296', 0.0, 1.2, 0.05).box(0.2, 0.4, 0.02, '#d9553a', 0.24, 1.0, 0.05).box(0.2, 0.05, 0.024, '#f0e8d4', 0.24, 0.88, 0.05);
     block(q, x, -d + 0.2, 0.55, 0.4);
@@ -335,7 +346,7 @@ export const thaliHall: Plan = (q) => {
   }
   for (const x of w > 5 ? [-w * 0.25, w * 0.25] : [0]) f.fan(x, -d * 0.5, x > 0 ? 0.8 : 0.7, '#e8e4d8');
   for (const e of [-1, 1] as const) q.side(e, -d / 2).box(d - 0.1, 0.05, 0.012, '#b8502f', 0, 1.22, 0.006);
-  if (d > 4.4) { calendar(q.side(m, -d * 0.4), 0, 1.75, 0.012, r); q.side(own, -d * 0.36).box(0.9, 0.62, 0.02, '#6d4a30', 0, 1.75, 0.012).box(0.82, 0.54, 0.024, '#f0d9a8', 0, 1.75, 0.012).box(0.82, 0.2, 0.028, '#5f8a4a', 0, 1.58, 0.012).box(0.2, 0.2, 0.027, '#8a7a5a', -0.12, 1.7, 0.012, 0, 0, HALF / 2).box(0.3, 0.3, 0.026, '#a08c6a', 0.14, 1.68, 0.012, 0, 0, HALF / 2); }
+  if (d > 4.4) { calendar(q.side(m, -d * 0.4), 0, 1.75, 0.012, r); photos(q.side(own, -d * 0.36), 'view', 0, 1.75, 0.012, 1, 1, 5); }
   for (const [x, z] of w > 5 ? [[-w * 0.25, -d * 0.3], [w * 0.25, -d * 0.3], [0, -d * 0.68]] : [[0, -d * 0.36], ...(d > 4.5 ? [[0, -d * 0.74]] : [])]) f.tube(x, h - 0.14, z, HALF, 8);
   const served = deep || w - kw > 1.6;
   if (served) f.person({ x: kx + m * kw * 0.12, z: -d + (deep ? 0.5 : 0.36), turn: Math.PI, act: 'stir', look: { woman: false, wear: 'shirt', over: 'apron', head: 'gamcha', neck: 'none', face: 'moustache' } });

@@ -1,5 +1,5 @@
 import { sell } from '../deal';
-import { bench, counter, register, type Fill, type Shop, type Side } from '../parts';
+import { bench, counter, laid, register, type Fill, type Side } from '../parts';
 import { light } from '../plans';
 import { BRIGHT, pick, STEEL, Stock } from '../stock';
 import { block, blockAt, boards, clamp, cycleAt, HALF, hoop, link, spin, wheel, type Plan, type V3 } from './worksKit';
@@ -16,7 +16,7 @@ const cycleLoft: Plan = (q) => {
   const cell = 0.34;
   const cells = Math.floor((w - 0.2) / cell);
   for (let k = 0; k < 3; k++) for (let i = 0; i < cells; i++) t.box(cell - 0.03, 0.23, 0.02, (i + k) % 4 ? '#5f8a80' : '#d9a92f', (i + 0.5 - cells / 2) * cell, 0.16 + k * 0.265, D - 0.03).box(0.08, 0.03, 0.03, STEEL, (i + 0.5 - cells / 2) * cell, 0.19 + k * 0.265, D - 0.015);
-  for (let i = 0; i < Math.floor((w - 0.5) / 0.36); i++) { const x = (i + 0.5) * 0.36 - (Math.floor((w - 0.5) / 0.36) * 0.36) / 2; if (i % 3 === 0) hoop(t, 0.1, 0.02, '#23262a', x, 0.92, D * 0.5, { flat: true, n: 9, seg: 0 }); else if (i % 3 === 1) t.box(0.22, 0.12, 0.18, pick(r, BRIGHT), x, 0.945, D * 0.5, 0.2); else t.rod(0.045, 0.16, pick(r, ['#e2a72e', '#2d6aa8', '#c8362c']), x, 0.965, D * 0.5, 9).rod(0.015, 0.06, '#23262a', x, 1.07, D * 0.5, 6); }
+  for (let i = 0; i < Math.floor((w - 0.5) / 0.36); i++) { const x = (i + 0.5) * 0.36 - (Math.floor((w - 0.5) / 0.36) * 0.36) / 2; const name = ['', 'toolbox', 'oilcan', 'box1', '', 'lubricant', 'vice', 'oiltin'][i % 8]; if (!name) for (let e = 0; e < 3; e++) hoop(t, 0.1, 0.02, '#23262a', x, 0.905 + e * 0.035, D * 0.5, { flat: true }); else t.fit(name, x, 0.885, D * 0.5, name === 'lubricant' ? 0.08 : 0.22, 0, 0, name === 'toolbox' ? HALF : 0.2, '#c8362c'); }
   f.solid(-w / 2, -d, w / 2, -d + D + 0.04);
   const [k, turn, step] = [clamp((h - (deep ? 1.05 : 1.45)) / 1.72, 0.62, 0.96), deep ? 0.8 : 0.22, deep ? 0.74 : 0.98];
   const n = Math.max(1, Math.floor((w - 0.45) / step));
@@ -33,16 +33,14 @@ const cycleLoft: Plan = (q) => {
     const g = q.side(m, -0.66 - L / 2);
     g.box(L, 1.22, 0.025, '#f4efe0', 0, 1.66, 0.014).box(L, 0.05, 0.04, '#6d5138', 0, 2.27, 0.02);
     for (let i = 0; i < Math.floor(L / 0.2); i++) { const [x, c] = [(i + 0.5 - Math.floor(L / 0.2) / 2) * 0.2, i % 4 === 2 ? '#a88a3a' : '#4a4c50']; g.box(0.016, 0.5, 0.016, c, x - 0.028, 1.95, 0.05).box(0.016, 0.5, 0.016, c, x + 0.028, 1.95, 0.05).box(0.058, 0.016, 0.016, c, x, 1.7, 0.05); }
-    for (let i = 0; i < Math.floor(L / 0.3); i++) { const [x, c] = [(i + 0.5 - Math.floor(L / 0.3) / 2) * 0.3, ['#2a211c', '#7a3a22', '#1f1f22', '#8a2a32'][i % 4]]; g.box(0.2, 0.07, 0.13, c, x, 1.46, 0.13).box(0.085, 0.055, 0.15, c, x, 1.465, 0.25).box(0.03, 0.1, 0.03, STEEL, x, 1.39, 0.12); }
+    for (let i = 0; i < Math.floor(L / 0.3); i++) { const [x, c] = [(i + 0.5 - Math.floor(L / 0.3) / 2) * 0.3, ['#2a211c', '#7a3a22', '#1f1f22', '#8a2a32'][i % 4]]; g.model('saddle', x, 1.46, 0.17, 0, c).box(0.03, 0.1, 0.03, STEEL, x, 1.39, 0.12); }
     g.box(L * 0.9, 0.2, 0.012, '#c8202c', 0, 1.2, 0.03);
-    for (let i = 0; i < Math.min(14, Math.floor((L * 0.9) / 0.13)); i++) g.rod(0.045, 0.035, '#e3e7ea', (i + 0.5 - Math.min(14, Math.floor((L * 0.9) / 0.13)) / 2) * 0.13, 1.2 + (i % 2) * 0.05 - 0.025, 0.055, 7, 0.6, HALF);
+    for (let i = 0; i < Math.min(14, Math.floor((L * 0.9) / 0.13)); i++) g.rod(0.045, 0.035, '#e3e7ea', (i + 0.5 - Math.min(14, Math.floor((L * 0.9) / 0.13)) / 2) * 0.13, 1.2 + (i % 2) * 0.05 - 0.025, 0.055, 14, 0.6, HALF);
     const a = q.side(o, -0.66 - L / 2);
     const c = Math.floor(L / 0.52);
     for (let i = 0; i < c; i++) {
       const x = (i + 0.5 - c / 2) * 0.52;
-      hoop(a, 0.3, 0.014, '#dfe3e6', x, 1.98, 0.05 + (i % 2) * 0.04, { n: 12, seg: 0 });
-      for (let e = 0; e < 5; e++) a.box(0.59, 0.006, 0.006, '#b4babd', x, 1.98, 0.05 + (i % 2) * 0.04, 0, 0, e * 0.628);
-      a.rod(0.03, 0.09, STEEL, x, 1.98, 0.06, 6, 1, HALF);
+      wheel(a, 0.33, x, 1.98, 0.06 + (i % 2) * 0.05);
       for (let e = 0; e < 2; e++) hoop(a, 0.205 - e * 0.015, 0.022, ['#23262a', '#c8362c', '#23262a', '#2d6aa8', '#3f8a52'][(i + e) % 5], x + (e - 0.5) * 0.06, 1.36 - e * 0.02, 0.05 + e * 0.05, { n: 10, seg: 0 });
     }
   }
@@ -60,7 +58,8 @@ const cycleLoft: Plan = (q) => {
   s.at(kx, kz).rod(0.17, 0.05, '#8f6a42', 0, 0.42, 0, 12);
   for (let i = 0; i < 3; i++) link(s, [Math.cos(i * 2.09) * 0.1, 0.42, Math.sin(i * 2.09) * 0.1], [Math.cos(i * 2.09) * 0.18, 0, Math.sin(i * 2.09) * 0.18], 0.02, '#6d5138');
   s.at(tx + o * 0.32, tz + 0.36);
-  for (let i = 0; i < 4; i++) s.box(0.02, 0.014, 0.2, STEEL, (i - 1.5) * 0.09, 0.01, 0, i * 0.4);
+  for (let i = 0; i < 4; i++) s.model('spanner', (i - 1.5) * 0.11, 0, 0, i * 0.4, '', 0.8);
+  laid(s, 'pliers', -0.3, 0, 0.1, 0.8, '#c8362c');
   s.rod(0.09, 0.05, '#c9a24a', 0.28, 0.03, 0.05, 10, 1.15);
   if (w > 3.9 && d > 3.9) {
     s.at(0, 0);
@@ -68,7 +67,7 @@ const cycleLoft: Plan = (q) => {
     bench(s, x, z, 1.25, HALF);
     blockAt(q, x, z, 0.36, 1.28);
     f.person({ x: x + m * 0.02, z: z - 0.2, turn: o * HALF, pose: 'sit', seatY: 0.44, look: { woman: true, scale: 0.86, wear: 'salwar', over: 'sweater', head: 'bare', top: '#eef0f2', low: '#eef0f2', accent: '#23457f' } });
-    s.at(x, z + 0.38).box(0.26, 0.3, 0.13, '#23457f', 0, 0.62, 0, 0.3).box(0.2, 0.14, 0.15, '#c8362c', 0, 0.56, 0.01, 0.3);
+    s.at(x, z + 0.38).model('satchel', 0, 0.88, 0, 0.3, '#23457f', 0.95);
   }
   const sw = clamp(L, 1, 1.7);
   boards(q, [{ w: sw, h: sw * 0.21, x: o * (w / 2 - 0.02), y: Math.min(h - 0.24, 2.56), z: -0.62 - sw / 2, turn: -o * HALF, bg: '#2f5a50', fg: '#fff6d8', edge: '#d9a92f', rows: [['साइकिल मरम्मत', 0.5, 0.37, 0.46], ['Cycle repairs', 0.5, 0.78, 0.25]] }]);
@@ -81,22 +80,15 @@ const cycleLoft: Plan = (q) => {
 const PAINT = ['#e8303a', '#2f7ad8', '#f0b020', '#e85a9a', '#2fa86a', '#8a4ad0', '#ff7a2a'];
 /** A child's first cycle with stabilisers and a basket. */
 function smallCycle(s: Stock, y: number, color: string, other: string, k = 1): void {
-  for (const u of [-0.29, 0.29]) s.rod(0.187 * k, 0.042, '#1d1d1f', u * k, y + 0.19 * k, 0, 12, 1, HALF).rod(0.138 * k, 0.048, u < 0 ? other : '#f4f1ea', u * k, y + 0.19 * k, 0, 10, 1, HALF).box(0.24 * k, 0.018, 0.07, color, u * k, y + 0.395 * k, 0, 0, 0, u < 0 ? 0.25 : -0.25);
-  const bar = (a: V3, b: V3, R = 0.022, c = color): void => link(s, [a[0] * k, y + a[1] * k, a[2]], [b[0] * k, y + b[1] * k, b[2]], R, c, 4);
-  bar([-0.29, 0.19, 0], [-0.05, 0.2, 0]); bar([-0.05, 0.2, 0], [-0.13, 0.52, 0]); bar([-0.05, 0.2, 0], [0.2, 0.5, 0], 0.028); bar([0.29, 0.19, 0], [0.18, 0.62, 0], 0.018, STEEL);
-  s.box(0.17 * k, 0.05, 0.11, other, -0.14 * k, y + 0.55 * k, 0).box(0.03, 0.025, 0.36 * k, '#23262a', 0.17 * k, y + 0.64 * k, 0).box(0.13 * k, 0.12 * k, 0.18 * k, other, 0.29 * k, y + 0.55 * k, 0);
-  for (const e of [-1, 1]) s.rod(0.05 * k, 0.02, '#23262a', -0.3 * k, y + 0.055 * k, e * 0.13, 7, 1, HALF).box(0.03, 0.02, 0.09, e > 0 ? '#f0d04a' : '#e85a9a', 0.17 * k, y + 0.64 * k, e * 0.2 * k);
+  s.afar(() => { for (const u of [-0.29, 0.29]) s.rod(0.187 * k, 0.042, '#1d1d1f', u * k, y + 0.19 * k, 0, 12, 1, HALF); link(s, [-0.29 * k, y + 0.19 * k, 0], [0.2 * k, y + 0.5 * k, 0], 0.03, color, 4); s.box(0.17 * k, 0.05, 0.11, other, -0.14 * k, y + 0.55 * k, 0); });
+  s.model('cycle-kid', 0, y, 0, HALF, color, k * 0.95);
 }
 /** A tricycle with a bin behind the seat; the front wheel leads along +x. */
 function tricycle(s: Stock, color: string, other: string, k = 1): void {
-  s.rod(0.16 * k, 0.045, '#23262a', 0.26 * k, 0.16 * k, 0, 11, 1, HALF).rod(0.1 * k, 0.05, other, 0.26 * k, 0.16 * k, 0, 8, 1, HALF);
-  for (const e of [-1, 1]) s.rod(0.11 * k, 0.04, '#23262a', -0.24 * k, 0.11 * k, e * 0.2 * k, 9, 1, HALF).rod(0.065 * k, 0.045, other, -0.24 * k, 0.11 * k, e * 0.2 * k, 7, 1, HALF).box(0.03, 0.03, 0.09, '#23262a', 0.12 * k, 0.6 * k, e * 0.18 * k).box(0.07, 0.03, 0.06, '#23262a', 0.26 * k, 0.16 * k, e * 0.06);
-  s.box(0.06, 0.05, 0.44 * k, color, -0.24 * k, 0.15 * k, 0);
-  link(s, [-0.24 * k, 0.15 * k, 0], [0.13 * k, 0.38 * k, 0], 0.028, color);
-  link(s, [0.26 * k, 0.16 * k, 0], [0.12 * k, 0.6 * k, 0], 0.022, color);
-  s.box(0.24 * k, 0.05, 0.26 * k, other, -0.08 * k, 0.34 * k, 0).box(0.05, 0.2 * k, 0.26 * k, other, -0.2 * k, 0.44 * k, 0).box(0.2 * k, 0.14 * k, 0.3 * k, color, -0.33 * k, 0.27 * k, 0).box(0.03, 0.03, 0.32 * k, '#c3c8cb', 0.12 * k, 0.6 * k, 0);
+  s.afar(() => { s.rod(0.16 * k, 0.045, '#23262a', 0.26 * k, 0.16 * k, 0, 11, 1, HALF).box(0.24 * k, 0.05, 0.26 * k, other, -0.08 * k, 0.34 * k, 0); link(s, [-0.24 * k, 0.15 * k, 0], [0.13 * k, 0.38 * k, 0], 0.028, color); });
+  s.model('tricycle', 0, 0, 0, HALF, color, k * 1.08);
 }
-const locks: Fill = (s, x, y, z, w, h, r, i) => { const c = pick(r, BRIGHT); if (i % 3 === 0) s.box(w * 0.4, 0.07, 0.05, '#c9a24a', x, y + 0.04, z).box(0.012, 0.07, 0.012, STEEL, x - w * 0.13, y + 0.1, z).box(0.012, 0.07, 0.012, STEEL, x + w * 0.13, y + 0.1, z).box(w * 0.32, 0.012, 0.012, STEEL, x, y + 0.135, z); else if (i % 3 === 1) s.rod(0.045, 0.06, '#23262a', x, y + 0.06, z, 8, 1, HALF).rod(0.036, 0.065, '#fdf4c0', x, y + 0.06, z, 8, 1, HALF); else s.box(w * 0.6, h * 0.4, 0.14, c, x, y + h * 0.2, z).box(w * 0.4, h * 0.2, 0.145, '#f4f1ea', x, y + h * 0.2, z); };
+const locks: Fill = (s, x, y, z, w, h, r, i) => { const c = pick(r, BRIGHT); s.afar(() => s.box(w * 0.6, h * 0.4, 0.14, c, x, y + h * 0.2, z)); if (i % 3 === 0) for (const e of [-0.27, 0, 0.27]) s.model('padlock', x + e * w, y, z, e, '', 1.2); else if (i % 3 === 1) s.fit('helmet', x, y, z, Math.min(w * 0.9, h * 1.2), 0, 0, 0.3, c); else s.fit('saddle', x, y + 0.03, z, w * 0.8, 0, 0, 0, '#23262a'); };
 /** Children's cycles: rows of them on red steps, tricycles, cartons half opened, flags overhead, a child trying one out. */
 const cycleKids: Plan = (q) => {
   const { f, w, d, h, r, s, m } = q;
@@ -118,13 +110,13 @@ const cycleKids: Plan = (q) => {
   block(q, x0, -d, x1, steps + 0.02);
   const cx = m * (w / 2 - cw / 2 - 0.03);
   counter(q, s.at(cx, front - 0.2), cw, 0.4, 0.94, 'glass', pick(r, ['#2f7ad8', '#e8603a']), locks);
-  s.box(0.2, 0.16, 0.24, PAINT[1], m * (cw / 2 - 0.16), 1.03, 0).ball(0.13, PAINT[(f.plan.seed + 3) % 7], o * (cw / 2 - 0.18), 1.02, 0, 0.8);
+  s.model('toycar', m * (cw / 2 - 0.16), 0.95, 0, 0.5, PAINT[1], 1.2).model('helmet', o * (cw / 2 - 0.18), 0.95, 0, 0.3, PAINT[(f.plan.seed + 3) % 7], 0.9);
   blockAt(q, cx, front - 0.2, cw, 0.4);
   register(s, o * 0.02, 0.96, 0.04);
   s.at(0, 0);
   const kz = Math.max(front - 0.85, big ? steps + 0.34 : -d + 0.34);
   const g = q.side(m, front - 0.75);
-  if (big) { g.box(0.9, 0.03, 0.22, '#f4f1ea', 0, 1.5, 0.11).box(0.9, 0.03, 0.22, '#f4f1ea', 0, 1.95, 0.11); for (let i = 0; i < 4; i++) { g.ball(0.1, PAINT[(i + 1) % 7], (i - 1.5) * 0.22, 1.6, 0.12, 0.85).box(0.16, 0.2, 0.14, PAINT[(i + 4) % 7], (i - 1.5) * 0.22, 2.07, 0.11).box(0.1, 0.08, 0.145, '#f4f1ea', (i - 1.5) * 0.22, 2.08, 0.11); } }
+  if (big) { g.box(0.9, 0.03, 0.22, '#f4f1ea', 0, 1.5, 0.11).box(0.9, 0.03, 0.22, '#f4f1ea', 0, 1.95, 0.11); for (let i = 0; i < 4; i++) { g.fit('helmet', (i - 1.5) * 0.22, 1.515, 0.12, 0.21, 0, 0, 0.2, PAINT[(i + 1) % 7]).fit(['bear', 'toycar', 'duck', 'box3'][i], (i - 1.5) * 0.22, 1.965, 0.11, 0.17, 0, 0, 0.2, PAINT[(i + 4) % 7]); } }
   const play = w > 4.1 && d > 3.7;
   const [ax, az] = [o * (w / 2 - 0.62), -1.75];
   const free = steps - -0.62;
@@ -147,7 +139,7 @@ const cycleKids: Plan = (q) => {
   }
   if (!play && w > 2.9) {
     const t = q.side(o, Math.max(-1.15, steps + 0.5));
-    t.box(0.92, 0.6, 0.18, '#c9a06a', 0, 0.3, 0.12, 0, -0.05).box(0.5, 0.24, 0.185, '#c8302a', 0, 0.32, 0.125, 0, -0.05).box(0.92, 0.2, 0.012, '#d9b27a', 0, 0.66, 0.26, 0, 0.9).box(0.2, 0.16, 0.012, '#d9b27a', -0.5, 0.6, 0.12, 0, 0, 0.5);
+    t.afar(() => t.box(0.92, 0.6, 0.18, '#c9a06a', 0, 0.3, 0.12)).fit('box1', 0, 0, 0.13, 0.92, 0.6, 0.2).box(0.92, 0.2, 0.012, '#d9b27a', 0, 0.66, 0.26, 0, 0.9).box(0.2, 0.16, 0.012, '#d9b27a', -0.5, 0.6, 0.12, 0, 0, 0.5);
     hoop(t, 0.15, 0.022, '#1d1d1f', 0.2, 0.66, 0.12, { n: 11, seg: 0 });
     block(q, o * (w / 2), Math.max(-1.15, steps + 0.5) - 0.46, o * (w / 2 - 0.26), Math.max(-1.15, steps + 0.5) + 0.46);
   } else if (play) {
@@ -177,7 +169,7 @@ const cycleKids: Plan = (q) => {
   const run = Math.max(6, Math.round(w / 0.34));
   flags([-w / 2 + 0.05, top, -0.75], [w / 2 - 0.05, top, -d * 0.55], run, 0);
   flags([w / 2 - 0.05, top, -0.75], [-w / 2 + 0.05, top, -d * 0.55], run, 3);
-  for (let i = 0; i < 4; i++) s.ball(0.125, PAINT[(i * 2 + 1) % 7], o * (w / 2 - 0.2 - (i % 2) * 0.17), top - 0.18 - i * 0.13, -d + 0.17 + (i % 2) * 0.1, 1.15);
+  for (let i = 0; i < 5; i++) s.model('balloon', o * (w / 2 - 0.2 - (i % 2) * 0.2), top - 0.18 - i * 0.14, -d + 0.2 + (i % 2) * 0.12, i, PAINT[(i * 2 + 1) % 7]);
   const bw = Math.min(2.4, w - 0.9);
   boards(q, [{ w: bw, h: bw * 0.19, x: 0, y: Math.min(h - 0.62, 2.04), z: -d + 0.025, bg: '#ffffff', fg: '#c8202c', edge: '#2f7ad8', rows: [['बच्चों की साइकिल', 0.5, 0.38, 0.48], ["Children's cycles", 0.5, 0.79, 0.26, '#23457f']] }]);
   light(q, -d * 0.42, 11);

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { grain } from '../kit';
+import { furnishMirror } from '../indoor';
 import { reflect } from './surfaces';
 
 /** A hazy winter sky over the plain: thin clouds, a pale rim and a sun that glows through the dust. */
@@ -11,6 +12,7 @@ export class Sky {
   private last = -1;
   constructor(renderer: THREE.WebGLRenderer) {
     this.maker = new THREE.PMREMGenerator(renderer);
+    furnishMirror(renderer);
     const uniforms = { rim: { value: new THREE.Color() }, sun: { value: new THREE.Vector3(0, 1, 0) }, day: { value: 1 }, gold: { value: 0 }, time: { value: 0 }, grainMap: grain, ground: { value: 0 } };
     const material = new THREE.ShaderMaterial({
       uniforms, side: THREE.BackSide, depthWrite: false, fog: false,

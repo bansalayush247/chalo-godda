@@ -61,9 +61,9 @@ export function tubes(q: Shop, z = -q.d * 0.45, power = 9): void {
   if (w > 3.4 && (w > 5 || d > 4.6)) f.tube(m * w * 0.3, h - 0.3, -d + 0.12, 0, power * 0.7);
 }
 /** A steel plate with rice and one dish. */
-export const dish = (s: Stock, x: number, y: number, z: number, food: string): void => { s.rod(0.14, 0.014, '#d9dee0', x, y + 0.008, z, 10, 1.08).rod(0.052, 0.036, '#f6f2e6', x - 0.045, y + 0.03, z, 6, 0.5).rod(0.036, 0.026, food, x + 0.055, y + 0.026, z + 0.03, 6); };
+export const dish = (s: Stock, x: number, y: number, z: number, food: string): void => { s.afar(() => s.rod(0.14, 0.014, '#d9dee0', x, y + 0.008, z, 10, 1.08).rod(0.052, 0.036, '#f6f2e6', x - 0.045, y + 0.03, z, 6, 0.5).rod(0.036, 0.026, food, x + 0.055, y + 0.026, z + 0.03, 6)).model('thali', x, y, z, x * 5 + z * 3, '', 0.92); };
 /** A pile of plates or trays: a drum with a wider plate on top. */
-export const pile = (s: Stock, x: number, y: number, z: number, R: number, H: number, c: string = STEEL): void => { s.rod(R * 0.94, H, '#9aa1a5', x, y + H / 2, z, 10).rod(R, 0.016, c, x, y + H, z, 10, 1.05); };
+export const pile = (s: Stock, x: number, y: number, z: number, R: number, H: number, c: string = STEEL): void => { s.afar(() => s.rod(R * 0.94, H, '#9aa1a5', x, y + H / 2, z, 10).rod(R, 0.016, c, x, y + H, z, 10, 1.05)).fit('thalis', x, y, z, R * 2, H, R * 2, x * 9); };
 /** Plainly dressed men; light to draw, so a room can afford one more of them. */
 export const MEN: Partial<Look>[] = [
   { woman: false, wear: 'shirt', over: 'sweater', head: 'bare', neck: 'none', face: 'moustache' }, { woman: false, wear: 'kurta', over: 'vest', head: 'bare', neck: 'none', face: 'clean' }, { woman: false, wear: 'shirt', over: 'jacket', head: 'bare', neck: 'none', face: 'clean' },

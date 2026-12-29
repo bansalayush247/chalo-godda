@@ -1,10 +1,12 @@
 import * as THREE from 'three';
-import { gleam, middles, solid as inner, span, type Span } from '../kit';
+import { faceOf, gleam, middles, solid as inner, span, STUFF, stuffOf, type Span, type Stuff } from '../kit';
 import { paint } from '../models';
+import { measures } from '../street/props';
 
-interface Solid { p: ArrayLike<number>; n: ArrayLike<number>; i: ArrayLike<number> }
-const solid = (g: THREE.BufferGeometry): Solid => ({ p: g.attributes.position.array, n: g.attributes.normal.array, i: (g.index as THREE.BufferAttribute).array });
-const BOX = solid(new THREE.BoxGeometry(1, 1, 1));
+/** A unit shape; without u its sides are flat like those of a box. */
+interface Solid { p: ArrayLike<number>; n: ArrayLike<number>; u?: ArrayLike<number>; i: ArrayLike<number> }
+const solid = (g: THREE.BufferGeometry): Solid => ({ p: g.attributes.position.array, n: g.attributes.normal.array, u: g.attributes.uv.array, i: (g.index as THREE.BufferAttribute).array });
+const BOX: Solid = { ...solid(new THREE.BoxGeometry(1, 1, 1)), u: undefined };
 const BALL = solid(new THREE.SphereGeometry(1, 8, 6));
 const RODS = new Map<number, Solid>();
 const rodOf = (seg: number): Solid => {
@@ -18,6 +20,8 @@ const tint = (c: string): [number, number, number] => {
   if (!t) { const q = new THREE.Color(c); TINTS.set(c, (t = [q.r, q.g, q.b])); }
   return t;
 };
+/** A modelled thing in a room, drawn when the player is near. */
+export interface Thing { name: string; x: number; y: number; z: number; ry: number; rx: number; rz: number; size: [number, number, number]; tint: string }
 const grow = (a: Float32Array<ArrayBuffer>, n: number): Float32Array<ArrayBuffer> => { const b = new Float32Array(Math.max(n, a.length * 2)); b.set(a); return b; };
 
 /** Writes many small boxes, rods and balls straight into one mesh; far quicker than merging geometries. */
@@ -25,7 +29,13 @@ export class Stock {
   private p = new Float32Array(9000);
   private n = new Float32Array(9000);
   private c = new Float32Array(9000);
+  private f = new Float32Array(12000);
+  private kinds: number[] = [];
+  private made = -1;
   private ix: number[] = [];
+  private away: number[] = [];
+  private far = false;
+  private things: Thing[] = [];
   private first: number[] = [];
   private sets: number[] = [];
   private set = 0;
@@ -36,7 +46,10 @@ export class Stock {
     return this.v;
   }
   get triangles(): number {
-    return this.ix.length / 3;
+    return (this.ix.length + this.away.length) / 3;
+  }
+  get modelled(): readonly Thing[] {
+    return this.things;
   }
   /** The box around every part. */
   spans(each: Span): void {
@@ -53,9 +66,35 @@ export class Stock {
     const { pen } = this;
     return { x: pen.x + x * pen.c + z * pen.s, y: pen.y + y, z: pen.z - x * pen.s + z * pen.c, turn: pen.turn };
   }
+  /** Puts down a modelled thing whose front looks at the +z side of the pen. */
+  model(name: string, x: number, y: number, z: number, ry = 0, tint = '', size: number | [number, number, number] = 1, rx = 0, rz = 0): this {
+    const at = this.where(x, y, z);
+    this.things.push({ name, x: at.x, y: at.y, z: at.z, ry: ry + at.turn + Math.PI, rx: -rx, rz: -rz, size: typeof size === 'number' ? [size, size, size] : size, tint });
+    return this;
+  }
+  /** The same, stretched to a width, height and depth in metres; a 0 keeps the proportions. */
+  fit(name: string, x: number, y: number, z: number, w: number, h: number, d: number, ry = 0, tint = ''): this {
+    const m = measures(name);
+    const [a, b, c] = [w / m[0], h / m[1], d / m[2]];
+    const k = a || b || c;
+    return this.model(name, x, y, z, ry, tint, [a || k, b || k, c || k]);
+  }
+  /** Simple shapes that stand in for modelled things when seen from the street. */
+  afar(draw: () => void): this {
+    const was = this.far;
+    this.far = true;
+    draw();
+    this.far = was;
+    return this;
+  }
+  /** What the next parts are made of; without a name their colour tells. */
+  of(stuff?: Stuff): this {
+    this.made = stuff ? STUFF[stuff] : -1;
+    return this;
+  }
   private put(q: Solid, w: number, h: number, d: number, color: string, x: number, y: number, z: number, ry: number, rx: number, rz: number, top: number): this {
     const N = q.p.length / 3;
-    if ((this.v + N) * 3 > this.p.length) { const need = (this.v + N) * 3; [this.p, this.n, this.c] = [grow(this.p, need), grow(this.n, need), grow(this.c, need)]; }
+    if ((this.v + N) * 3 > this.p.length) { const need = (this.v + N) * 3; [this.p, this.n, this.c, this.f] = [grow(this.p, need), grow(this.n, need), grow(this.c, need), grow(this.f, (need / 3) * 4)]; }
     const { pen } = this;
     const [r, g, b] = tint(color);
     const [sy, cy, sx, cx, sz, cz] = [Math.sin(ry + pen.turn), Math.cos(ry + pen.turn), Math.sin(rx), Math.cos(rx), Math.sin(rz), Math.cos(rz)];
@@ -71,13 +110,19 @@ export class Stock {
       this.n[o] = a0 * nx + a1 * ny + a2 * nz;
       this.n[o + 1] = b0 * nx + b1 * ny + b2 * nz;
       this.n[o + 2] = c0 * nx + c1 * ny + c2 * nz;
+      const at = (o / 3) * 4;
+      if (!q.u) faceOf(nx, ny, px, py, pz, w, h, d, this.f, at);
+      else if (Math.abs(ny) > 0.99) this.f.set([px, pz, 9, 9], at);
+      else this.f.set([py, q.u[(i / 3) * 2] * 6.28 * w, q === BALL ? 9 : h / 2, 9], at);
       this.c[o] = r;
       this.c[o + 1] = g;
       this.c[o + 2] = b;
     }
-    for (let i = 0; i < q.i.length; i++) this.ix.push(this.v + q.i[i]);
+    const ix = this.far ? this.away : this.ix;
+    for (let i = 0; i < q.i.length; i++) ix.push(this.v + q.i[i]);
     this.first.push(this.v);
     this.sets.push(this.set);
+    this.kinds.push(this.made < 0 ? stuffOf(color) : this.made);
     this.v += N;
     return this;
   }
@@ -97,13 +142,15 @@ export class Stock {
     g.setAttribute('position', new THREE.BufferAttribute(this.p.slice(0, this.v * 3), 3));
     g.setAttribute('normal', new THREE.BufferAttribute(this.n.slice(0, this.v * 3), 3));
     g.setAttribute('color', new THREE.BufferAttribute(this.c.slice(0, this.v * 3), 3));
-    g.setIndex(this.ix);
+    g.setIndex([...this.ix, ...this.away]);
+    Object.assign(g.userData, { things: this.things, plain: this.ix.length });
     if (material === inner || material === gleam) {
       const boxes: [number, number, number, number, number, number][] = [];
       this.spans((x0, y0, z0, x1, y1, z1) => boxes.push([x0, y0, z0, x1, y1, z1]));
-      const mid = new Float32Array(this.v * 3);
-      middles(boxes, this.sets).forEach((at, k) => { for (let i = this.first[k]; i < (this.first[k + 1] ?? this.v); i++) mid.set(at, i * 3); });
-      g.setAttribute('mid', new THREE.BufferAttribute(mid, 3));
+      const mid = new Float32Array(this.v * 4);
+      middles(boxes, this.sets).forEach((at, k) => { for (let i = this.first[k]; i < (this.first[k + 1] ?? this.v); i++) { mid.set(at, i * 4); mid[i * 4 + 3] = this.kinds[k]; } });
+      g.setAttribute('mid', new THREE.BufferAttribute(mid, 4)).setAttribute('face', new THREE.BufferAttribute(this.f.slice(0, this.v * 4), 4));
+      g.userData.boxes = boxes;
     }
     const m = new THREE.Mesh(g, material);
     m.castShadow = m.receiveShadow = material === paint || material === inner;

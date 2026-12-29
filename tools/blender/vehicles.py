@@ -684,11 +684,9 @@ def thin(ob, share):
     return c
 
 
-def make(out, px=1024, samples=24, only=None):
+def make(out, px=1024, samples=24, makes=MAKES, name_of="vehicles"):
     models = {}
-    for name, build in MAKES.items():
-        if only and name not in only:
-            continue
+    for name, build in makes.items():
         kit.reset()
         kit.LEAN = True
         build()
@@ -699,4 +697,4 @@ def make(out, px=1024, samples=24, only=None):
         models[f"{name}-far"] = numbers(thin(body, min(1, 1500 / faces)), uv)
         kit.LEAN = False
         print("MADE", name, faces, len(models[name]["position"]), len(models[f"{name}-far"]["index"]) // 3)
-    pack.write(out, "vehicles", models)
+    pack.write(out, name_of, models)

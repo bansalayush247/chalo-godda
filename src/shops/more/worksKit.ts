@@ -10,26 +10,28 @@ export type V3 = [number, number, number];
 export const HALF = Math.PI / 2;
 export const clamp = (v: number, lo: number, hi: number): number => Math.max(lo, Math.min(hi, v));
 
-/** A round pipe in the pen's x-y plane, or flat on the floor: inner tubes, tyres, rims. seg 0 makes it square. */
+const RINGS = new Map<string, { p: ArrayLike<number>; n: ArrayLike<number>; u: ArrayLike<number>; i: ArrayLike<number> }>();
+/** A round pipe in the pen's x-y plane, or flat on the floor: inner tubes, rims, coils of hose. */
 export function hoop(s: Stock, R: number, r: number, color: string, x: number, y: number, z: number, o: { flat?: boolean; ry?: number; n?: number; seg?: number } = {}): void {
-  const { flat = false, ry = 0, n = 12, seg = 5 } = o;
-  const L = ((2 * Math.PI * (R + r * 0.6)) / n) * 1.04;
-  for (let i = 0; i < n; i++) {
-    const a = (i / n) * Math.PI * 2;
-    const [c, v] = [Math.cos(a) * R, Math.sin(a) * R];
-    const at: V3 = flat ? [x + c, y, z + v] : [x + c * Math.cos(ry), y + v, z - c * Math.sin(ry)];
-    const [gy, gx, gz] = flat ? [-a, HALF, 0] : [ry, 0, a];
-    if (seg) s.rod(r, L, color, ...at, seg, 1, gx, gz, gy);
-    else s.box(r * 2, L, r * 2, color, ...at, gy, gx, gz);
+  const thick = Math.max(0.02, Math.round((r / R) * 50) / 50);
+  const [seg, n] = [thick > 0.09 ? 9 : 5, R < 0.12 ? 16 : 28];
+  const key = `${thick}/${n}`;
+  let q = RINGS.get(key);
+  if (!q) {
+    const { attributes: a, index } = new THREE.TorusGeometry(1, thick, seg, n);
+    RINGS.set(key, (q = { p: a.position.array, n: a.normal.array, u: a.uv.array, i: (index as THREE.BufferAttribute).array }));
   }
+  s['put'](q, R, R, R, color, x, y, z, o.ry ?? 0, o.flat ? HALF : 0, 0, 1);
 }
 /** A wheel with rim, spokes and hub, standing in the pen's x-y plane. */
 export function wheel(s: Stock, R: number, x: number, y: number, z: number, o: { r?: number; ry?: number; tyre?: string; rim?: string; spokes?: number } = {}): void {
   const { r = 0.02, ry = 0, tyre = '#1d1d1f', rim = '#c9ced1', spokes = 4 } = o;
-  hoop(s, R - r, r, tyre, x, y, z, { n: 14, seg: 0, ry });
-  if (r > 0.03) hoop(s, R - r * 2.1, 0.014, rim, x, y, z, { n: 12, seg: 0, ry });
-  for (let i = 0; i < spokes; i++) s.box((R - r) * 1.9, 0.007, 0.007, rim, x, y, z, ry, 0, (i * Math.PI) / spokes + 0.2);
-  s.rod(R * 0.1, 0.08, STEEL, x, y, z, 6, 1, HALF, 0, ry);
+  s.afar(() => {
+    hoop(s, R - r, r, tyre, x, y, z, { ry });
+    for (let i = 0; i < spokes; i++) s.box((R - r) * 1.9, 0.007, 0.007, rim, x, y, z, ry, 0, (i * Math.PI) / spokes + 0.2);
+  });
+  if (r > 0.03) s.model('tyre-car', x, y - R, z, ry, '', R / 0.3);
+  else s.model('wheel-cycle', x, y, z, ry, '', R / 0.33);
 }
 /** A straight pipe between two points. */
 export function link(s: Stock, a: V3, b: V3, r: number, color: string, seg = 5): void {
@@ -116,15 +118,18 @@ export function boards(q: Shop, all: Board[], lit = false): void {
 /** A cycle in the pen's x-y plane, front wheel towards +x. a turns it in that plane, so HALF hangs it by the front wheel. */
 export function cycleAt(s: Stock, x: number, y: number, z: number, color: string, o: { k?: number; a?: number; flip?: Side } = {}): void {
   const { k = 1, a = 0, flip = 1 } = o;
-  const [sn, cs] = [Math.sin(a), Math.cos(a)];
-  const P = (u: number, v: number): [number, number] => [x + flip * (u * cs - v * sn) * k, y + (u * sn + v * cs) * k];
-  const bar = (u: number, v: number, u1: number, v1: number, c = color): void => {
-    const [[ax, ay], [bx, by]] = [P(u, v), P(u1, v1)];
-    s.rod(0.018 * k, Math.hypot(bx - ax, by - ay), c, (ax + bx) / 2, (ay + by) / 2, z, 5, 1, 0, Math.atan2(ax - bx, by - ay));
-  };
-  const part = (u: number, v: number, w: number, h: number, d: number, c: string): void => { const [px, py] = P(u, v); s.box(w * k, h * k, d * k, c, px, py, z, 0, 0, a * flip); };
-  for (const u of [-0.52, 0.52]) wheel(s, 0.33 * k, ...P(u, 0.33), z);
-  bar(-0.52, 0.33, -0.2, 0.8); bar(-0.52, 0.33, -0.06, 0.3); bar(-0.06, 0.3, -0.22, 0.92); bar(-0.06, 0.3, 0.36, 0.78); bar(-0.18, 0.78, 0.36, 0.82); bar(0.52, 0.33, 0.33, 1, STEEL);
-  part(-0.23, 0.95, 0.27, 0.07, 0.13, '#2a211c'); part(0.31, 1.02, 0.05, 0.035, 0.5, '#23262a'); part(-0.6, 0.73, 0.32, 0.025, 0.14, STEEL); part(0.42, 0.85, 0.06, 0.06, 0.06, '#f4e6a8');
-  s.rod(0.09 * k, 0.02, '#5f666a', ...P(-0.06, 0.3), z + 0.03, 9, 1, HALF);
+  s.afar(() => {
+    const [sn, cs] = [Math.sin(a), Math.cos(a)];
+    const P = (u: number, v: number): [number, number] => [x + flip * (u * cs - v * sn) * k, y + (u * sn + v * cs) * k];
+    const bar = (u: number, v: number, u1: number, v1: number, c = color): void => {
+      const [[ax, ay], [bx, by]] = [P(u, v), P(u1, v1)];
+      s.rod(0.018 * k, Math.hypot(bx - ax, by - ay), c, (ax + bx) / 2, (ay + by) / 2, z, 5, 1, 0, Math.atan2(ax - bx, by - ay));
+    };
+    const part = (u: number, v: number, w: number, h: number, d: number, c: string): void => { const [px, py] = P(u, v); s.box(w * k, h * k, d * k, c, px, py, z, 0, 0, a * flip); };
+    for (const u of [-0.52, 0.52]) hoop(s, 0.31 * k, 0.02, '#1d1d1f', ...P(u, 0.33), z);
+    bar(-0.52, 0.33, -0.2, 0.8); bar(-0.52, 0.33, -0.06, 0.3); bar(-0.06, 0.3, -0.22, 0.92); bar(-0.06, 0.3, 0.36, 0.78); bar(-0.18, 0.78, 0.36, 0.82); bar(0.52, 0.33, 0.33, 1, STEEL);
+    part(-0.23, 0.95, 0.27, 0.07, 0.13, '#2a211c'); part(0.31, 1.02, 0.05, 0.035, 0.5, '#23262a'); part(-0.6, 0.73, 0.32, 0.025, 0.14, STEEL); part(0.42, 0.85, 0.06, 0.06, 0.06, '#f4e6a8');
+    s.rod(0.09 * k, 0.02, '#5f666a', ...P(-0.06, 0.3), z + 0.03, 9, 1, HALF);
+  });
+  s.model('bicycle', x, y, z, flip * HALF, color, k * 0.98, -a);
 }

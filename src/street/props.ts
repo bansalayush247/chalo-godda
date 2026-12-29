@@ -3,7 +3,10 @@ import { CLIP } from '../kit';
 import { models } from './models';
 import { picture, shines } from './surfaces';
 
-interface Shape { p: ArrayLike<number>; n: ArrayLike<number>; uv: ArrayLike<number> | null; c: ArrayLike<number> | null; ix: ArrayLike<number> }
+/** The things of one set share one picture. */
+export const SETS = ['stalls', 'wares', 'fittings', 'machines', 'decor'] as const;
+export type SetName = (typeof SETS)[number];
+interface Shape { p: ArrayLike<number>; n: ArrayLike<number>; uv: ArrayLike<number> | null; c: ArrayLike<number> | null; ix: ArrayLike<number>; of?: SetName }
 interface Pile { at: number; parts: [string, ...number[]][] }
 type Scale = number | [number, number, number];
 
@@ -19,29 +22,74 @@ export async function coat(name: string): Promise<THREE.MeshStandardMaterial> {
 
 const clear = shines(new THREE.MeshStandardMaterial({ color: '#dfe9ea', roughness: 0.05, transparent: true, opacity: 0.2, side: THREE.DoubleSide, clippingPlanes: CLIP, depthWrite: false }), 2.4);
 const shapes = new Map<string, Shape>();
-let look: THREE.MeshStandardMaterial;
+const looks = new Map<SetName, THREE.MeshStandardMaterial>();
+/** The pictures of a set, for materials that need more than the plain look. */
+export const lookOf = (set: SetName): THREE.MeshStandardMaterial => looks.get(set) as THREE.MeshStandardMaterial;
 
-/** Reads the things from which the stalls are set up. */
+/** Reads the things from which stalls and shops are set up. */
 export async function loadProps(): Promise<void> {
+  await Promise.all(SETS.map(load));
+}
+async function load(of: SetName): Promise<void> {
   const file = async (name: string): Promise<Response> => {
     const r = await fetch(`./street/${name}`);
     if (!r.ok) throw new Error(`${name} is missing`);
     return r;
   };
-  const [set, list, light, m] = await Promise.all([models('stalls'), file('stalls-piles.json').then((r) => r.json() as Promise<Record<string, Pile>>), file('stalls-piles.bin').then((r) => r.arrayBuffer()), coat('stalls')]);
-  look = m;
+  const piled = of === 'stalls';
+  const [set, list, light, m] = await Promise.all([models(of), piled ? file(`${of}-piles.json`).then((r) => r.json() as Promise<Record<string, Pile>>) : {}, piled ? file(`${of}-piles.bin`).then((r) => r.arrayBuffer()) : new ArrayBuffer(0), coat(of)]);
+  looks.set(of, m);
   for (const [name, g] of set) {
     const get = (k: string): ArrayLike<number> | null => (g.attributes[k] as THREE.BufferAttribute | undefined)?.array ?? null;
-    shapes.set(name, { p: get('position') ?? [], n: get('normal') ?? [], uv: get('uv'), c: get('color'), ix: (g.index as THREE.BufferAttribute).array });
+    if (/^(chair-wood|sack-open)/.test(name)) (get('color') as Uint8Array).forEach((_, i, c) => { if (i % 4 === 0) c[i] = 255; });
+    shapes.set(name, { p: get('position') ?? [], n: get('normal') ?? [], uv: get('uv'), c: get('color'), ix: (g.index as THREE.BufferAttribute).array, of });
   }
-  for (const [name, pile] of Object.entries(list)) shapes.set(name, heap(pile, name.endsWith('-far'), new Uint8Array(light)));
+  for (const [name, pile] of Object.entries(list as Record<string, Pile>)) shapes.set(name, { ...heap(pile, name.endsWith('-far'), new Uint8Array(light)), of });
 }
 
+const plate = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
+/** A sheet of clear glass, one metre each way. */
+shapes.set('pane-glass', { p: plate.attributes.position.array, n: Array.from({ length: 24 }, (_, i) => [0, 1, 2, 3].map((k) => (k < 3 ? plate.attributes.normal.array[i * 3 + k] * 127 : 0))).flat(), uv: null, c: null, ix: (plate.index as THREE.BufferAttribute).array });
 const shape = (name: string): Shape => {
   const s = shapes.get(name);
   if (!s) throw new Error(`nothing is called ${name}`);
   return s;
 };
+
+type Corner = [number, number, number];
+const ends = new Map<string, [Corner, Corner]>();
+/** The lowest and the highest corner of a thing. */
+export function bounds(name: string): [Corner, Corner] {
+  let m = ends.get(name);
+  if (m) return m;
+  const [lo, hi]: [Corner, Corner] = [[9, 9, 9], [-9, -9, -9]];
+  for (const end of ['', '-glass']) shapes.get(name + end) && Array.from(shape(name + end).p).forEach((v, i) => { lo[i % 3] = Math.min(lo[i % 3], v); hi[i % 3] = Math.max(hi[i % 3], v); });
+  if (lo[0] > hi[0]) throw new Error(`nothing is called ${name}`);
+  ends.set(name, (m = [lo, hi]));
+  return m;
+}
+/** Width, height and depth of a thing. */
+export function measures(name: string): Corner {
+  const [lo, hi] = bounds(name);
+  return [hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]];
+}
+const drawn = new Map<string, THREE.BufferGeometry | null>();
+/** One thing as it is drawn many times over; shared by all rooms, so never thrown away. */
+export function single(name: string): THREE.BufferGeometry | null {
+  let g = drawn.get(name);
+  if (g !== undefined) return g;
+  const s = shapes.get(name);
+  g = s ? new THREE.BufferGeometry() : null;
+  if (s && g) {
+    g.setAttribute('position', new THREE.BufferAttribute(Float32Array.from(s.p), 3)).setAttribute('normal', new THREE.BufferAttribute(Int8Array.from(s.n), 4, true)).setIndex(new THREE.BufferAttribute(Uint32Array.from(s.ix), 1));
+    if (s.uv && s.c) g.setAttribute('uv', new THREE.BufferAttribute(Float32Array.from(s.uv), 2)).setAttribute('color', new THREE.BufferAttribute(Uint8Array.from(s.c), 4, true));
+    g.userData.shared = true;
+  }
+  drawn.set(name, g);
+  return g;
+}
+export const setOf = (name: string): SetName => shape(name).of ?? 'stalls';
+export { clear };
 
 function heap({ at, parts }: Pile, far: boolean, light: Uint8Array): Shape {
   const used = parts.map(([name]) => shape(far ? `${name}-far` : name));
@@ -68,8 +116,12 @@ function heap({ at, parts }: Pile, far: boolean, light: Uint8Array): Shape {
 
 interface Put { name: string; m: THREE.Matrix4; tint: THREE.Color }
 const PLAIN = new THREE.Color('#ffffff');
+/** Dry jute is paler than the photograph the sacks were made from. */
+const JUTE = new THREE.Color(2.1, 1.95, 1.7);
+/** The colour the painted parts of a thing get. */
+export const paint = (name: string, tint: string): THREE.Color => (tint ? new THREE.Color(tint) : name === 'sack-open' ? JUTE : PLAIN);
 
-/** Puts things together into one mesh for close by and one for afar. */
+/** Puts things of one set together into one mesh for close by and one for afar. */
 export class Scene {
   private list: Put[] = [];
   get size(): number {
@@ -79,7 +131,7 @@ export class Scene {
   put(name: string, x = 0, y = 0, z = 0, ry = 0, tint = '', size: Scale = 1, rx = 0, rz = 0): this {
     const [a, b, c] = typeof size === 'number' ? [size, size, size] : size;
     const m = new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz, 'YXZ')), new THREE.Vector3(a, b, c));
-    this.list.push({ name, m, tint: tint ? new THREE.Color(tint) : PLAIN });
+    this.list.push({ name, m, tint: paint(name, tint) });
     return this;
   }
   private join(end: '' | '-far' | '-glass'): THREE.BufferGeometry | null {
@@ -113,7 +165,7 @@ export class Scene {
     (['', '-far'] as const).forEach((end, i) => {
       const g = this.join(end);
       if (!g) return;
-      const m = new THREE.Mesh(g, look);
+      const m = new THREE.Mesh(g, lookOf(setOf(this.list[0].name)));
       m.castShadow = m.receiveShadow = true;
       lod.addLevel(m, i * far, 0.08);
     });

@@ -1,8 +1,8 @@
 import { sell } from '../deal';
-import { calendar, chair, register, type Shop, type Side } from '../parts';
+import { calendar, chair, laid, register, stool, tools, type Side } from '../parts';
 import { light } from '../plans';
 import { BRIGHT, pick, STEEL, Stock } from '../stock';
-import { block, blockAt, boards, bulb, clamp, HALF, hoop, link, spin, type Plan } from './worksKit';
+import { block, blockAt, boards, bulb, clamp, HALF, link, spin, type Plan } from './worksKit';
 
 const PINE = ['#c89a5a', '#b5834a', '#d8b070', '#a8733e', '#c08a4e'];
 /** A bed without its legs, lying on two trestles; some slats are still missing. */
@@ -16,7 +16,7 @@ function bedFrame(s: Stock, x: number, z: number, L: number, wood: string): void
   s.box(1.38, 0.98, 0.055, wood, 0, 0.98, -L / 2).box(1.12, 0.6, 0.02, '#e2bf84', 0, 1.02, -L / 2 + 0.03).box(1.5, 0.08, 0.09, '#a8733e', 0, 1.49, -L / 2).box(1.38, 0.42, 0.055, wood, 0, 0.7, L / 2).box(1.5, 0.06, 0.08, '#a8733e', 0, 0.93, L / 2);
   for (let i = 0; i < 6; i++) s.box(0.09, 0.27, 0.025, '#a8733e', Math.sin((i / 6) * 6.283) * 0.14, 1.03 + Math.cos((i / 6) * 6.283) * 0.14, -L / 2 + 0.045, 0, 0, -(i / 6) * 6.283);
   s.rod(0.07, 0.03, '#d8a85a', 0, 1.03, -L / 2 + 0.06, 10, 1, HALF);
-  for (const e of [-1, 1]) for (const k of [-1, 1]) s.rod(0.045, k < 0 ? 1.14 : 0.6, '#a8733e', e * 0.7, k < 0 ? 0.98 : 0.66, (k * L) / 2, 8).ball(0.06, '#a8733e', e * 0.7, k < 0 ? 1.6 : 1.01, (k * L) / 2);
+  for (const e of [-1, 1]) for (const k of [-1, 1]) s.rod(0.045, k < 0 ? 1.14 : 0.6, '#a8733e', e * 0.7, k < 0 ? 0.98 : 0.66, (k * L) / 2, 16).ball(0.06, '#a8733e', e * 0.7, k < 0 ? 1.6 : 1.01, (k * L) / 2);
   const n = Math.floor(L / 0.21);
   for (let i = 1; i < n - 2; i++) s.box(1.24, 0.028, 0.1, PINE[i % 5], (i % 3 - 1) * 0.012, 0.735, -L / 2 + (i + 0.5) * 0.21, i === n - 3 ? 0.16 : 0);
 }
@@ -40,11 +40,13 @@ const carpenter: Plan = (q) => {
   const [bx, bz] = [o * (w / 2 - bw / 2 - 0.03), -clamp(d * 0.42, 1.5, 2.35)];
   s.at(bx, bz).box(bw, 0.1, 0.52, '#8f6238', 0, 0.76, 0).box(bw - 0.2, 0.05, 0.4, '#6d4a2c', 0, 0.2, 0).box(bw * 0.82, 0.045, 0.2, '#e8c88c', 0, 0.835, 0.03);
   for (const a of [-1, 1]) for (const b of [-1, 1]) s.box(0.1, 0.72, 0.1, '#6d4a2c', a * (bw / 2 - 0.1), 0.36, b * 0.18);
-  s.box(0.12, 0.2, 0.05, '#6d4a2c', m * (bw / 2 - 0.2), 0.7, 0.32).rod(0.016, 0.2, STEEL, m * (bw / 2 - 0.2), 0.68, 0.38, 6, 1, HALF).rod(0.01, 0.2, '#c9a24a', m * (bw / 2 - 0.2), 0.68, 0.46, 5, 1, 0, HALF);
-  s.box(0.04, 0.03, 0.24, '#8a5a32', -m * (bw / 2 - 0.14), 0.825, -0.12, 0.5).box(0.1, 0.05, 0.05, '#4b4f52', -m * (bw / 2 - 0.2), 0.835, -0.02, 0.5).rod(0.05, 0.12, '#e8e2d2', -m * (bw / 2 - 0.4), 0.87, -0.16, 8);
+  s.model('vice', m * (bw / 2 - 0.2), 0.81, 0.1, 0, '#2458a8');
+  laid(s, 'hammer', -m * (bw / 2 - 0.16), 0.81, -0.06, 0.5);
+  laid(s, 'saw', -m * (bw / 2 - 0.45), 0.81, 0.2, 0.2, '#8a5a32', 0.8);
+  s.model('paintcan', -m * (bw / 2 - 0.4), 0.81, -0.16, 0, '#e8e2d2', 0.7).model('tape', -m * (bw / 2 - 0.62), 0.81, -0.19, 0.5);
   for (let i = 0; i < 5; i++) s.box(0.02, 0.24, 0.02, i % 2 ? '#c8362c' : '#f0d04a', -bw * 0.2 + i * 0.06, 0.835, -0.19, HALF + i * 0.12, HALF);
   blockAt(q, bx, bz, bw, 0.56);
-  const plane = f.add(new Stock().box(0.24, 0.05, 0.075, '#6d3f22', 0, 0.025, 0).box(0.03, 0.08, 0.05, '#c3c8cb', 0.01, 0.075, 0, 0, 0, 0.5).box(0.05, 0.06, 0.03, '#3f2616', -0.08, 0.075, 0).ball(0.022, '#3f2616', 0.085, 0.065, 0).mesh());
+  const plane = f.add(new Stock().model('plane', 0, 0, 0, 0, '#2458a8', 1.1).mesh());
   let time = r() * 4;
   const slide = bw * 0.26;
   f.tick((dt) => { time += dt; plane.position.set(bx + Math.sin(time * 3.5) * slide, 0.858, bz + 0.03); });
@@ -68,7 +70,7 @@ const carpenter: Plan = (q) => {
   const g = q.side(o, bz - 0.05);
   const room = Math.min(1.5, d - 1.1);
   g.box(room, 0.72, 0.02, '#7a5233', 0, 1.62, 0.012);
-  for (let i = 0; i < Math.floor(room / 0.13); i++) { const [x, k] = [(i + 0.5) * 0.13 - room / 2, i % 4]; if (k === 0) g.box(0.1, 0.42, 0.008, '#c3c8cb', x, 1.55, 0.035, 0, 0, 0.12).box(0.11, 0.12, 0.03, '#8a5a32', x + 0.02, 1.81, 0.035); else if (k === 1) g.rod(0.014, 0.12, '#c8362c', x, 1.76, 0.04, 6).box(0.018, 0.2, 0.01, STEEL, x, 1.6, 0.04); else if (k === 2) g.box(0.026, 0.3, 0.026, '#8a5a32', x, 1.6, 0.04).box(0.1, 0.045, 0.04, '#4b4f52', x, 1.77, 0.045); else g.box(0.02, 0.34, 0.012, '#e2bf84', x, 1.64, 0.035).box(0.12, 0.02, 0.012, '#e2bf84', x + 0.05, 1.8, 0.035); }
+  tools(g, 0, 1.62, 0.02, room - 0.06);
   g.box(0.9, 0.025, 0.012, STEEL, 0, 2.16, 0.05).box(0.96, 0.03, 0.03, '#a8733e', 0, 2.42, 0.05).box(0.035, 0.34, 0.035, '#a8733e', -0.46, 2.28, 0.05).box(0.035, 0.34, 0.035, '#a8733e', 0.46, 2.28, 0.05).box(0.03, 0.34, 0.03, '#a8733e', 0, 2.28, 0.05);
   const spare = w > 3.6 ? Math.min(2, Math.floor((-bz - 0.95) / 0.55)) : 0;
   for (let i = 0; i < spare; i++) chair(q.side(o, -0.92 - i * 0.55), 0, 0.33, Math.PI, PINE[i * 3]);
@@ -99,12 +101,15 @@ const carpenter: Plan = (q) => {
 
 /** A moulded plastic chair with arms; without legs when it sits inside a stack. */
 function plastic(s: Stock, x: number, y: number, z: number, turn: number, c: string, legs: boolean): void {
-  const p = (lx: number, lz: number): [number, number] => [x + lx * Math.cos(turn) + lz * Math.sin(turn), z - lx * Math.sin(turn) + lz * Math.cos(turn)];
-  const put = (w: number, h: number, d: number, lx: number, ly: number, lz: number, rx = 0): void => { const [a, b] = p(lx, lz); s.box(w, h, d, c, a, y + ly, b, turn, rx); };
-  put(0.44, 0.03, 0.42, 0, 0.42, 0);
-  put(0.46, 0.4, 0.025, 0, 0.66, 0.21, 0.16);
-  for (const e of [-0.24, 0.24]) { put(0.05, 0.025, 0.4, e, 0.62, 0); put(0.04, 0.22, 0.035, e, 0.52, -0.17); }
-  if (legs) for (const e of [-0.2, 0.2]) for (const b of [-0.18, 0.18]) put(0.05, 0.42, 0.05, e, 0.21, b);
+  s.afar(() => {
+    const p = (lx: number, lz: number): [number, number] => [x + lx * Math.cos(turn) + lz * Math.sin(turn), z - lx * Math.sin(turn) + lz * Math.cos(turn)];
+    const put = (w: number, h: number, d: number, lx: number, ly: number, lz: number, rx = 0): void => { const [a, b] = p(lx, lz); s.box(w, h, d, c, a, y + ly, b, turn, rx); };
+    put(0.44, 0.03, 0.42, 0, 0.42, 0);
+    put(0.46, 0.4, 0.025, 0, 0.66, 0.21, 0.16);
+    for (const e of [-0.24, 0.24]) { put(0.05, 0.025, 0.4, e, 0.62, 0); put(0.04, 0.22, 0.035, e, 0.52, -0.17); }
+    if (legs) for (const e of [-0.2, 0.2]) for (const b of [-0.18, 0.18]) put(0.05, 0.42, 0.05, e, 0.21, b);
+  });
+  s.model('chair-plastic', x, y, z, turn + Math.PI, c, 0.9);
 }
 const PAINTS = ['#8d9aa0', '#6f8f72', '#8a4a4a', '#4f6f92', '#b5a07a', '#6f5a7a'];
 /** Steel cupboards in a row, towers of plastic chairs, rolled mattresses, painted trunks, a folding bed. */
@@ -117,10 +122,8 @@ const steelPlastic: Plan = (q) => {
   for (let i = 0; i < n; i++) {
     const [t, c] = [q.side(m, z0 - (i + 0.5) * 0.86), PAINTS[(i + (f.plan.seed % 6)) % 6]];
     const H = Math.min(h - 0.3, 1.95);
-    t.box(0.84, H, 0.46, c, 0, H / 2 + 0.05, 0.24).box(0.8, 0.06, 0.4, '#23262a', 0, 0.03, 0.24).box(0.012, H - 0.12, 0.012, '#23262a', 0, H / 2 + 0.05, 0.472).box(0.86, 0.04, 0.5, c, 0, H + 0.06, 0.25);
-    for (const e of [-1, 1]) t.box(0.03, 0.16, 0.035, STEEL, e * 0.07, 1.02, 0.485).box(0.33, 0.012, 0.008, '#e8ecee', e * 0.21, H - 0.1, 0.473).box(0.33, 0.012, 0.008, '#e8ecee', e * 0.21, 0.24, 0.473);
-    if (i % 2 === 0) t.box(0.3, 1.05, 0.01, '#cfe2ea', 0.21, 1.25, 0.474).box(0.05, 0.9, 0.012, '#f4fafc', 0.16, 1.25, 0.474, 0, 0, -0.12);
-    if (h > 2.6 && i % 3 !== 1) t.box(0.6, Math.min(0.32, h - H - 0.15), 0.38, pick(r, ['#c9a06a', '#2f7a5a', '#a8302a']), 0, H + 0.08 + Math.min(0.32, h - H - 0.15) / 2, 0.24).box(0.2, 0.1, 0.39, '#f4ecd6', 0, H + 0.24, 0.24);
+    t.afar(() => t.box(0.84, H, 0.46, c, 0, H / 2 + 0.05, 0.24).box(0.8, 0.06, 0.4, '#23262a', 0, 0.03, 0.24).box(0.012, H - 0.12, 0.012, '#23262a', 0, H / 2 + 0.05, 0.472)).fit(i % 2 ? 'almirah' : 'almirah-mirror', 0, 0, 0.27, 0.84, H + 0.06, 0.5, 0, c);
+    if (h > 2.6 && i % 3 !== 1) t.fit(['box0', 'suitcase', 'box2'][i % 3], 0, H + 0.065, 0.26, 0.6, Math.min(0.32, h - H - 0.15), 0.38, 0, pick(r, ['#c9a06a', '#2f7a5a', '#a8302a']));
   }
   block(q, m * (w / 2), z0 - n * 0.86, m * (w / 2 - 0.5), z0);
   const far = -d + 0.02;
@@ -133,14 +136,12 @@ const steelPlastic: Plan = (q) => {
     s.at(mid, far + L / 2 + 0.03);
     for (let k = 0; k < Math.min(4, base); k++) for (let i = 0; i < base - k; i++) {
       const [x, y, c] = [(i - (base - k - 1) / 2) * R * 2.02, R + k * R * 1.76, cloth[(i * 2 + k * 3 + (f.plan.seed % 5)) % 6]];
-      s.rod(R, L - r() * 0.08, c, x, y, 0, 12, 1, HALF).rod(R * 0.93, L, '#f0e8d4', x, y, 0.004, 12, 1, HALF).rod(R * 1.014, 0.035, '#f4f1ea', x, y, 0.2, 12, 1, HALF);
-      hoop(s, R * 0.62, 0.007, '#b8a888', x, y, L / 2 + 0.006, { n: 9, seg: 0 });
-      hoop(s, R * 0.3, 0.007, '#b8a888', x, y, L / 2 + 0.006, { n: 6, seg: 0 });
+      s.afar(() => s.rod(R, L, c, x, y, 0, 12, 1, HALF)).fit('roll', x, y - R, 0, L - r() * 0.08, R * 2, R * 2, HALF, c);
     }
     blockAt(q, mid, far + L / 2 + 0.03, base * R * 2.05, L + 0.06);
   } else {
     const c = Math.floor((span - 0.1) / 0.36);
-    for (let i = 0; i < c; i++) { const [x, H, k] = [mid + (i + 0.5 - c / 2) * 0.36, 1.05 + (i % 3) * 0.12, cloth[(i + (f.plan.seed % 6)) % 6]]; s.at(x, -d + 0.2).rod(0.17, H, k, 0, H / 2, 0, 12).rod(0.155, H + 0.01, '#f0e8d4', 0, H / 2, 0, 12); hoop(s, 0.09, 0.007, '#b8a888', 0, H + 0.008, 0, { flat: true, n: 8, seg: 0 }); for (const y of [0.3, 0.72]) s.rod(0.173, 0.025, '#f4f1ea', 0, y, 0, 12); }
+    for (let i = 0; i < c; i++) { const [x, H, k] = [mid + (i + 0.5 - c / 2) * 0.36, 1.05 + (i % 3) * 0.12, cloth[(i + (f.plan.seed % 6)) % 6]]; s.at(x, -d + 0.2).afar(() => s.rod(0.17, H, k, 0, H / 2, 0, 12)).model('roll', 0.17, H / 2, 0, 0, k, [H / 0.91, 0.78, 0.78], 0, HALF); for (const y of [0.3, 0.72]) s.rod(0.173, 0.025, '#f4f1ea', 0, y, 0, 12); }
     block(q, x0, -d, x1, -d + 0.38);
   }
   boards(q, [{ w: clamp(span - 0.4, 1, 2.7), h: clamp(span - 0.4, 1, 2.7) * 0.2, x: mid, y: Math.min(h - 0.4, 2.45), z: -d + 0.03, bg: '#a8283a', fg: '#fff6d8', edge: '#f0c030', rows: [['आलमारी · गद्दे · कुर्सी', 0.5, 0.38, 0.42], ['Cupboards · Mattresses · Chairs', 0.5, 0.78, 0.22]] }]);
@@ -164,7 +165,7 @@ const steelPlastic: Plan = (q) => {
   s.at(tx, tz).box(0.78, 0.04, td, '#f4f1ea', 0, 0.72, 0).box(0.7, 0.06, td - 0.08, '#e0dccf', 0, 0.68, 0);
   for (const a of [-1, 1]) for (const b of [-1, 1]) s.box(0.05, 0.7, 0.05, '#e0dccf', a * 0.33, 0.35, b * (td / 2 - 0.06));
   register(s, m * 0.14, 0.74, 0.02);
-  s.box(0.09, 0.02, 0.17, '#23262a', -m * 0.2, 0.75, 0.05, 0.3).rod(0.035, 0.12, '#2d6aa8', -m * 0.26, 0.8, -0.14, 8);
+  s.model('pens', -m * 0.24, 0.74, -0.12, 0, '', 0.7);
   blockAt(q, tx, tz, 0.8, td + 0.02);
   const kz = Math.max(-d + (d > 3.5 ? 1.4 : 0.6), tz - 0.58);
   s.at(0, 0);
@@ -172,11 +173,7 @@ const steelPlastic: Plan = (q) => {
   if (w > 4.5 && d > (w > 5.5 ? 3.9 : 4.3)) {
     const [x, z] = [m * (w / 2 - 1.6), -clamp(d - 2.1, 1.9, 2.3)];
     s.at(x, z);
-    for (const e of [-1, 1]) s.rod(0.018, 1.85, '#3a4a5a', e * 0.36, 0.4, 0, 6, 1, HALF);
-    for (const b of [-0.88, 0, 0.88]) { s.rod(0.018, 0.74, '#3a4a5a', 0, 0.4, b, 6, 1, 0, HALF); for (const e of [-1, 1]) link(s, [e * 0.36, 0.4, b * 0.92], [e * 0.33, 0, b * 0.92 + (b ? Math.sign(b) * -0.1 : 0)], 0.016, '#3a4a5a'); s.rod(0.016, 0.66, '#3a4a5a', 0, 0.02, b * 0.92 + (b ? Math.sign(b) * -0.1 : 0), 6, 1, 0, HALF); }
-    for (let i = 0; i < 17; i++) s.box(0.7, 0.008, 0.07, i % 2 ? '#2f7ab8' : '#f4f1ea', 0, 0.418, -0.84 + i * 0.105);
-    for (let i = 0; i < 6; i++) s.box(0.05, 0.01, 1.78, i % 2 ? '#2f7ab8' : '#f4f1ea', -0.29 + i * 0.116, 0.421, 0);
-    s.box(0.44, 0.09, 0.26, '#f4f1ea', 0, 0.47, -0.72).box(0.44, 0.03, 0.262, '#c4577f', 0, 0.47, -0.72);
+    s.afar(() => s.box(0.78, 0.06, 1.88, '#2f7ab8', 0, 0.38, 0)).model('cot', 0, 0, 0).fit('cushions', 0, 0.36, -0.72, 0.5, 0.14, 0.28, 0, '#c4577f').fit('sari', 0.1, 0.37, 0.55, 0.42, 0.08, 0.4, 0.3, '#a8302a');
     blockAt(q, x, z, 0.8, 1.9);
   }
   if (w > 5 && d > 4.6) {
@@ -189,8 +186,7 @@ const steelPlastic: Plan = (q) => {
   light(q, -d * 0.4, 10);
   if (w > 4.4) f.tube(o * w * 0.28, h - 0.16, -d * 0.7, 0, 8);
   s.at(0, 0);
-  if (w > 3.3) for (let i = 0; i < 6; i++) s.box(0.27 - i * 0.004, 0.03, 0.27 - i * 0.004, BRIGHT[(i + f.plan.seed) % 10], tx + m * 0.72, 0.3 + i * 0.05, tz - 0.05, i * 0.03);
-  if (w > 3.3) for (const a of [-0.1, 0.1]) for (const b of [-0.1, 0.1]) s.box(0.035, 0.3, 0.035, BRIGHT[f.plan.seed % 10], tx + m * 0.72 + a, 0.15, tz - 0.05 + b);
+  if (w > 3.3) for (let i = 0; i < 4; i++) stool(s, tx + m * 0.72, tz - 0.05, 0.42 + i * 0.05, BRIGHT[(i + f.plan.seed) % 10]);
   const keeper = f.person({ x: tx, z: kz, turn: Math.PI, look: { woman: r() < 0.4, over: 'shawl', head: 'bare' }, act: 'count' });
   sell(q, { keeper, home: [tx, kz, Math.PI], rest: 'sit', restY: 0.43, buyer: [tx + m * 0.1, tz + 0.7], goods: ['mattress', 'pillow', 'stool', 'shelf', 'blanket', 'mirror'], way: 'fetch', hello: ['A cupboard, a mattress or chairs?', 'आलमारी चाहिए, गद्दा या कुर्सी?'], label: ['Cupboards and chairs', 'आलमारी और कुर्सी'], from: (i) => [tx + m * (0.55 + (i % 2) * 0.3), Math.max(-d + (d > 3.5 ? 1.35 : 0.66), kz - 0.3)], desk: [tx, 0.75, tz] });
 };

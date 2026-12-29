@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { canvas, FONT, texture } from '../../city';
 import { rng } from '../../world';
 import { good } from '../goods';
-import { BRIGHT, type R } from '../stock';
+import { type R } from '../stock';
 
 type G = CanvasRenderingContext2D;
 type Draw = (g: G, W: number, H: number, r: R) => void;
@@ -47,13 +47,6 @@ const damp: Draw = (g, W, H, r) => {
   for (let i = 0; i < 9; i++) { const x = r() * W; flake(x, top(x) - 12 - r() * 34, 3 + r() * 7); }
   for (let i = 0; i < 240; i++) { const [x, k] = [r() * W, r()]; const y = top(x) + 8 + k * (H - top(x)); if (y < H) dot(g, k > 0.5 ? 'rgba(74,70,54,.16)' : 'rgba(226,218,198,.2)', x, y, 4 + r() * 16, 2 + r() * 9); }
 };
-const bust = (g: G, x: number, y: number, k: number, c: string, veil: boolean): void => { dot(g, c, x, y, 11 * k, 14 * k); g.fillStyle = c; g.beginPath(); g.moveTo(x - 26 * k, y + 48 * k); g.quadraticCurveTo(x - 24 * k, y + 18 * k, x, y + 15 * k); g.quadraticCurveTo(x + 24 * k, y + 18 * k, x + 26 * k, y + 48 * k); g.fill(); if (veil) dot(g, c, x, y - 3 * k, 15 * k, 17 * k); };
-/** An old photograph: dark outlines of people on brown paper, no faces. */
-const photo = (people: [x: number, y: number, size: number, veil: boolean][]): Draw => (g, W, H) => { rect(g, '#e9e0cc', 0, 0, W, H); rect(g, '#b8ab90', 9, 9, W - 18, H - 18); dot(g, '#d3c8ae', W / 2, H * 0.45, 44, 48); people.forEach(([x, y, k, veil], i) => bust(g, x, y, k, ['#4a3d30', '#5d4c3b', '#3b3027'][i % 3], veil)); rect(g, '#e9e0cc', 0, H - 9, W, 9); };
-const hills = (sky: string, sun: string, far: string, mid: string, front: string): Draw => (g, W, H) => { rect(g, sky, 0, 0, W, H); dot(g, sun, W * 0.72, H * 0.28, 13); shape(g, far, [0, 70, 30, 40, 58, 66, 84, 34, 128, 70, 128, 128, 0, 128]); shape(g, mid, [0, 86, 50, 68, 128, 92, 128, 128, 0, 128]); shape(g, front, [0, 104, 128, 96, 128, 128, 0, 128]); };
-const DAYS = ['सो', 'मं', 'बु', 'गु', 'शु', 'श', 'र'];
-/** The days of December; the first is a Tuesday. */
-const month = (g: G, W: number, y: number, step: number, ink: string): void => { const x = (i: number): number => 14 + (i * (W - 28)) / 6; DAYS.forEach((t, i) => text(g, t, x(i), y, 11, i === 6 ? '#c0262a' : '#555555', 17)); for (let k = 1; k <= 31; k++) text(g, String(k), x(k % 7), y + 15 + Math.floor(k / 7) * step, 12, k % 7 === 6 ? '#c0262a' : ink, 17); };
 /** A chalk board. Its prices are those the player pays in the game. */
 const board = (hi: string, en: string, rows: [hi: string, en: string, id: string][], wood = '#7a5233'): Draw => (g, W, H, r) => {
   rect(g, wood, 0, 0, W, H);
@@ -114,7 +107,6 @@ const ART = {
   damask: [2, 2, (g, W, H) => { rect(g, '#fbf8f0', 0, 0, W, H); for (let i = 0; i < 24; i++) { const [x, y] = [((i % 4) + (Math.floor(i / 4) % 2 ? 0.5 : 0)) * 85.3 - 21, Math.floor(i / 4) * 42.7 + 21]; flower(g, x, y, 17, '#a8987a', '#fbf8f0', 5); for (const e of [-1, 1]) dot(g, '#c3b698', x + e * 26, y + 10, 11, 4, e * 0.7); } }],
   stripes: [2, 2, (g, W, H) => { rect(g, '#fdfaf4', 0, 0, W, H); for (let i = 0; i < 4; i++) { rect(g, '#b9ab90', i * 64, 0, 26, H); rect(g, '#857858', i * 64 + 29, 0, 2, H); for (let k = 0; k < 6; k++) flower(g, i * 64 + 47, k * 43 + 21, 10, '#9a8a6a', '#fdfaf4', 5); } }],
   planks: [2, 2, (g, W, H, r) => { for (let i = 0; i < 8; i++) { rect(g, ['#c29a68', '#b58c5b', '#cda878', '#a97f50'][Math.floor(r() * 4)], i * 32, 0, 32, H); for (let k = 0; k < 9; k++) rect(g, 'rgba(80,50,25,.2)', i * 32 + 3 + r() * 26, r() * H * 0.6, 1.3, 40 + r() * 120); if (r() < 0.6) dot(g, '#7d5632', i * 32 + 16, r() * H, 4, 7); rect(g, '#4f3820', i * 32, 0, 2, H); } }],
-  boards: [2, 2, (g, W, H, r) => { for (let i = 0; i < 8; i++) { rect(g, ['#ffffff', '#f2f0ea', '#e9e6dd'][Math.floor(r() * 3)], 0, i * 32, W, 32); for (let k = 0; k < 7; k++) rect(g, 'rgba(90,80,60,.13)', r() * W * 0.6, i * 32 + 5 + r() * 22, 40 + r() * 100, 1.4); rect(g, '#6f6a5e', 0, i * 32, W, 2.5); for (const x of [10, 138]) dot(g, '#6f6a5e', x, i * 32 + 16, 2); } }],
   news: [2, 2, (g) => { rect(g, '#d6cdb6', 0, 0, 256, 256); [[0, 0, 132, 128], [130, 0, 126, 96], [0, 126, 96, 130], [94, 94, 162, 100], [94, 192, 162, 64]].forEach(([x, y, w, h], i) => page(g, x, y, w, h, i)); }],
   brick: [2, 2, bricks],
   stone: [2, 2, (g, W, H, r) => { rect(g, '#4f4a44', 0, 0, W, H); for (let y = 0; y < 11; y++) for (let x = -20 - (y % 3) * 14; x < W; ) { const w = 34 + r() * 46; rect(g, ['#8f877c', '#7f7a72', '#a0927f', '#6f7070', '#97836a'][Math.floor(r() * 5)], x + 1.5, y * 23.3 + 1.5, w - 3, 20); rect(g, 'rgba(255,255,255,.16)', x + 1.5, y * 23.3 + 1.5, w - 3, 3); x += w; } }],
@@ -134,16 +126,6 @@ const ART = {
   broken: [2, 2, broken(91)],
   broken2: [2, 2, broken(417)],
   damp: [2, 2, damp],
-  patch: [2, 2, (g, W, H, r) => {
-    for (let i = 0; i < 16; i++) {
-      const [x, y] = [(i % 4) * 64, Math.floor(i / 4) * 64]; rect(g, BRIGHT[Math.floor(r() * 10)], x, y, 64, 64);
-      if (i % 3 === 0) flower(g, x + 32, y + 32, 20, '#fbf3e0', '#d9a92f');
-      else if (i % 3 === 1) for (let k = 0; k < 4; k++) rect(g, 'rgba(255,255,255,.45)', x + 6 + k * 15, y, 6, 64);
-      else for (let k = 0; k < 9; k++) dot(g, 'rgba(255,255,255,.6)', x + 12 + (k % 3) * 20, y + 12 + Math.floor(k / 3) * 20, 4);
-    }
-    g.setLineDash([5, 4]); g.strokeStyle = '#ffffff'; g.lineWidth = 1.5;
-    for (let i = 0; i <= 4; i++) { g.strokeRect(i * 64, -2, 64, H + 4); g.strokeRect(-2, i * 64, W + 4, 64); } g.setLineDash([]);
-  }],
   canopy: [2, 2, (g, W, H) => {
     rect(g, '#c23a2c', 0, 0, W, H);
     for (let i = 0; i < 4; i++) {
@@ -181,14 +163,6 @@ const ART = {
       dot(g, '#c8202c', 0, -27, 3.5); g.restore();
     });
   }],
-  cal1: [1, 1.5, (g, W, H) => { rect(g, '#fbfaf4', 0, 0, W, H); rect(g, '#c8362c', 0, 0, W, 48); text(g, 'दिसंबर', W / 2, 18, 25, '#ffffff', 120); text(g, 'December', W / 2, 38, 13, '#ffe9c0', 110); month(g, W, 64, 25, INK); }],
-  cal2: [1, 1.5, (g, W, H, r) => { g.save(); g.scale(1, 0.66); hills('#a8d4ea', '#fff3c8', '#7f97ae', '#6f9a5a', '#4f7a3f')(g, 128, 128, r); g.restore(); rect(g, '#fbfaf4', 0, 84, W, 108); text(g, 'दिसंबर  December', W / 2, 95, 14, '#17488c', 122); month(g, W, 111, 15, '#17488c'); }],
-  cal3: [1, 1.5, (g, W, H) => {
-    rect(g, '#f6efd8', 0, 0, W, H); rect(g, '#1f6b3f', 0, 0, W, 60); flower(g, 24, 30, 17, '#f0d04a', '#c8362c');
-    flower(g, 104, 30, 17, '#f0d04a', '#c8362c'); text(g, 'शुभ', 64, 20, 21, '#ffffff', 50); text(g, 'नव वर्ष', 64, 44, 20, '#ffffff', 62);
-    text(g, 'Happy New Year', 64, 71, 12, '#8c1d18', 116);
-    for (let i = 0; i < 12; i++) { const [x, y] = [7 + (i % 3) * 39, 82 + Math.floor(i / 3) * 27]; rect(g, i % 2 ? '#c8362c' : '#17488c', x, y, 36, 5); for (let k = 0; k < 28; k++) rect(g, '#8f8a80', x + 1 + (k % 7) * 5, y + 8 + Math.floor(k / 7) * 4, 3, 2); }
-  }],
   udhar: [2, 1, sign('#f6e27a', '#a8202c', 'आज नकद, कल उधार', 'Cash today, credit tomorrow')],
   price: [2, 1, sign('#1f4f8a', '#ffffff', 'एक दाम', 'Fixed price', '#f6e27a')],
   coins: [2, 1, sign('#ffffff', '#1f6b3f', 'खुले पैसे दीजिए', 'Exact change, please', '#c8362c')],
@@ -197,39 +171,7 @@ const ART = {
   spit: [2, 1, sign('#c8362c', '#ffffff', 'थूकना मना है', 'No spitting')],
   hello: [2, 1, sign('#8c1d18', '#ffe9a8', 'स्वागतम्', 'Welcome', '#f0a83a')],
   mat: [2, 1, (g, W, H, r) => { rect(g, '#6d4a2c', 0, 0, W, H); for (let i = 0; i < 500; i++) rect(g, r() < 0.5 ? '#7d5836' : '#5a3b22', r() * W, r() * H, 2, 5); g.strokeStyle = '#2a1c12'; g.lineWidth = 8; g.strokeRect(10, 10, W - 20, H - 20); text(g, 'स्वागत', W / 2, 54, 50, '#1d130c', 200); text(g, 'Welcome', W / 2, 100, 20, '#1d130c', 200); }],
-  family: [1, 1, photo([[40, 46, 1, false], [86, 48, 0.95, true], [62, 74, 0.62, false]])],
-  couple: [1, 1, photo([[44, 48, 1.1, false], [84, 52, 1.05, true]])],
-  elder: [1, 1, photo([[64, 48, 1.45, true]])],
-  school: [1, 1, photo([[24, 44, 0.6, false], [50, 42, 0.6, false], [76, 44, 0.6, true], [102, 43, 0.6, false], [36, 72, 0.62, false], [64, 74, 0.62, true], [92, 72, 0.62, false]])],
-  dawn: [1, 1, hills('#f6c79a', '#fff3c8', '#8f7fa0', '#6d7f6a', '#3f5f3f')],
-  snow: [1, 1, hills('#7fb4dc', '#ffffff', '#eef3f8', '#5f8a6a', '#7fae5a')],
-  sea: [1, 1, (g, W, H) => { rect(g, '#f0a86a', 0, 0, W, 60); dot(g, '#fff0b8', 64, 58, 18); rect(g, '#2f6f94', 0, 60, W, H); for (let i = 0; i < 9; i++) rect(g, '#f4d9a0', 40 + (i % 3) * 14, 64 + i * 6, 26 - i, 2); shape(g, '#2a201a', [22, 88, 66, 88, 58, 98, 30, 98]); shape(g, '#f4ecd6', [44, 86, 44, 44, 66, 82]); }],
-  falls: [1, 1, (g, W, H) => { rect(g, '#bfe0ea', 0, 0, W, H); shape(g, '#4a6a45', [0, 20, 48, 28, 50, 128, 0, 128]); shape(g, '#3f5f3c', [128, 16, 82, 28, 80, 128, 128, 128]); rect(g, '#6f6a5f', 46, 28, 38, 74); for (let i = 0; i < 6; i++) rect(g, i % 2 ? '#ffffff' : '#dff0f6', 48 + i * 6, 26, 6, 80); dot(g, '#7fc0d8', 64, 112, 46, 14); }],
-  hut: [1, 1, (g, W, H) => { rect(g, '#a8d0e8', 0, 0, W, 76); rect(g, '#7faa50', 0, 74, W, H); rect(g, '#c98f5a', 34, 58, 46, 32); shape(g, '#8a6a36', [26, 62, 57, 34, 88, 62]); rect(g, '#5a3a22', 50, 68, 13, 22); rect(g, '#7a5a34', 100, 36, 5, 54); for (let i = 0; i < 7; i++) dot(g, '#3f7a3a', 102 + Math.cos(i * 0.9) * 15, 34 + Math.sin(i * 0.9) * 9, 15, 4, i * 0.9); dot(g, '#5f9fc8', 24, 108, 30, 9); }],
-  river: [1, 1, (g, W, H) => {
-    rect(g, '#1c2c4c', 0, 0, W, H); dot(g, '#f6efd0', 90, 28, 13); for (let i = 0; i < 14; i++) dot(g, '#e8ecf6', (i * 37) % 128, (i * 23) % 50, 1.2);
-    rect(g, '#2a4a70', 0, 66, W, H); for (let i = 0; i < 7; i++) rect(g, '#d8dcc0', 78 + (i % 3) * 5, 70 + i * 7, 22 - i * 2, 2);
-    shape(g, '#0f1828', [0, 66, 20, 50, 48, 58, 60, 66]); shape(g, '#0f1420', [24, 92, 72, 92, 64, 101, 32, 101]); dot(g, '#0f1420', 46, 76, 4.5);
-    shape(g, '#0f1420', [40, 92, 43, 80, 50, 80, 53, 92]); dot(g, '#ffb040', 62, 88, 2.6);
-  }],
-  train: [1, 1, (g, W, H) => {
-    rect(g, '#cfe3ea', 0, 0, W, 84); rect(g, '#8a9a5a', 0, 84, W, H);
-    for (let i = 0; i < 5; i++) dot(g, `rgba(120,120,126,${0.8 - i * 0.13})`, 34 + i * 18, 34 - i * 4, 9 + i * 2.5);
-    rect(g, '#1f2225', 22, 62, 56, 20); rect(g, '#1f2225', 28, 44, 9, 20); rect(g, '#a8283a', 78, 48, 24, 34); rect(g, '#f0d9a0', 84, 54, 11, 10);
-    for (const x of [34, 54, 74, 94]) dot(g, '#a8283a', x, 84, 8); rect(g, '#4a4038', 0, 92, W, 4);
-  }],
-  vase: [1, 1, (g, W, H) => { rect(g, '#f4e6d0', 0, 0, W, H); rect(g, '#b8855a', 0, 100, W, 28); dot(g, '#2d5a9a', 64, 94, 17, 20); ([[46, 48, '#d14f7c'], [70, 36, '#e2a72e'], [88, 56, '#c8362c'], [58, 64, '#9a7ac0'], [36, 68, '#d9652a']] as const).forEach(([x, y, c]) => flower(g, x, y, 14, c, '#f6e27a')); }],
-  fruit: [1, 1, (g, W, H) => { rect(g, '#2f4a40', 0, 0, W, H); for (const [x, y, k, c] of [[44, 66, 17, '#c8362c'], [74, 62, 18, '#e8902a'], [98, 72, 14, '#7fae3a'], [58, 50, 14, '#f0d04a']] as const) dot(g, c, x, y, k); for (let i = 0; i < 9; i++) dot(g, '#7a4a9a', 26 + (i % 3) * 9, 74 + Math.floor(i / 3) * 8, 5.5); shape(g, '#b08a50', [14, 84, 114, 84, 98, 112, 30, 112]); }],
-  cricket: [1, 1, (g, W, H) => {
-    rect(g, '#f0a83a', 0, 0, W, H); rect(g, '#3f8a4a', 0, 92, W, 36);
-    const c = '#1d2a44'; dot(g, c, 56, 36, 10); shape(g, c, [44, 48, 70, 46, 72, 76, 48, 78]); shape(g, c, [50, 76, 60, 76, 46, 112, 36, 112]);
-    shape(g, c, [60, 76, 71, 74, 84, 110, 75, 112]); shape(g, c, [66, 50, 88, 34, 92, 40, 70, 60]);
-    shape(g, '#e8d2a0', [86, 38, 108, 8, 116, 13, 93, 43]); dot(g, '#c8202c', 26, 30, 6);
-  }],
   letters: [1, 1, (g, W, H) => { rect(g, '#fbf7e8', 0, 0, W, H); [...'कखगघचछजझटठडढतथदध'].forEach((t, i) => { const [x, y] = [(i % 4) * 32, Math.floor(i / 4) * 32]; rect(g, ['#f6d0c0', '#cfe3f0', '#d8ecc8', '#f6e6a8'][(i + Math.floor(i / 4)) % 4], x + 2, y + 2, 28, 28); text(g, t, x + 16, y + 18, 21, INK, 28); }); }],
-  sums: [1, 1, (g, W, H) => { rect(g, '#1f4f8a', 0, 0, W, H); for (let i = 0; i < 20; i++) { const [x, y] = [(i % 5) * 25.6, Math.floor(i / 5) * 32]; rect(g, i % 2 ? '#fbf7e8' : '#f6e27a', x + 2, y + 2, 21.6, 28); text(g, String(i + 1).replace(/\d/g, (n) => '०१२३४५६७८९'[Number(n)]), x + 13, y + 17, 17, '#a8202c', 20); } }],
-  bloom: [1, 1, (g, W, H) => { rect(g, '#d8ecd0', 0, 0, W, H); flower(g, 64, 46, 38, '#d14f7c', '#f0d04a', 8); dot(g, '#4f8a45', 34, 84, 20, 7, 0.5); dot(g, '#4f8a45', 96, 84, 20, 7, -0.5); text(g, 'सुप्रभात', 64, 102, 21, '#8c1d18', 120); text(g, 'Good morning', 64, 119, 12, '#8c1d18', 120); }],
-  kites: [1, 1, (g, W, H) => { rect(g, '#8cc6e8', 0, 0, W, H); ([[34, 34, 20, '#c8362c'], [88, 26, 16, '#f0d04a'], [70, 70, 22, '#8c3f86']] as const).forEach(([x, y, k, c]) => { shape(g, c, [x, y - k, x + k, y, x, y + k, x - k, y]); g.strokeStyle = '#ffffff'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x, y + k); g.quadraticCurveTo(x + 12, y + 40, x - 6, 128); g.stroke(); }); }],
   sheet: [1, 1, (g) => page(g, 0, 0, 128, 128, 0)],
   award: [1, 1, (g, W, H) => { rect(g, '#fbf5e0', 0, 0, W, H); g.strokeStyle = '#c99a3a'; g.lineWidth = 6; g.strokeRect(8, 8, W - 16, H - 16); text(g, 'प्रमाण पत्र', 64, 34, 22, '#8c1d18', 100); text(g, 'Certificate', 64, 53, 12, '#8c1d18', 90); for (let i = 0; i < 4; i++) rect(g, '#8f8a80', 28 + i * 4, 66 + i * 8, 72 - i * 8, 2); dot(g, '#c8202c', 96, 104, 10); dot(g, '#f0d04a', 96, 104, 6); }],
   vine: [2, 0.5, band(6, (g, x, i) => { flower(g, x, 32, 15, '#ffffff', '#d9a92f'); dot(g, '#c9c9c9', x + 21, i % 2 ? 22 : 42, 9, 4, 0.5); })],

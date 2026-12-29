@@ -1,14 +1,14 @@
 import * as THREE from 'three';
-import { CLIP, gleam as shine, type Act, type Human, type Look, type Pose } from '../../models';
+import { gleam as shine, type Act, type Human, type Look, type Pose } from '../../models';
 import type { Shop } from '../parts';
-import { screen } from '../plans';
-import { Stock, WOOD, type R } from '../stock';
+import { puffs, screen } from '../plans';
+import { bounds } from '../../street/props';
+import { Stock, STEEL, WOOD, type R } from '../stock';
 import type { Art, Cards } from './dress-sheet';
 import type { Spot } from './dress-space';
 
 export const HALF = Math.PI / 2;
 export const INK = '#23262a';
-export const MARIGOLD = ['#f0a020', '#e8651f', '#f4c430'] as const;
 
 /** A thing for a shop: its size along the wall, upwards and into the room, and how it is drawn from its spot. */
 export interface Prop {
@@ -30,8 +30,6 @@ export interface Prop {
   draw: (o: Hand) => void;
 }
 
-const HAZE = new THREE.MeshBasicMaterial({ color: '#f4f4f8', transparent: true, opacity: 0.2, depthWrite: false, clippingPlanes: CLIP });
-
 /** Draws at one spot of the room: x runs along the wall behind it, y up from its foot, z into the room. */
 export class Hand {
   readonly s: Stock;
@@ -45,7 +43,8 @@ export class Hand {
     this.s = q.s;
     this.r = q.r;
     this.left = 8;
-    q.f.group.traverse((o) => { if (o instanceof THREE.Mesh) this.left--; });
+    const people = new Set<THREE.Object3D>(q.f.people.map((h) => h.object));
+    for (const c of q.f.group.children) if (!people.has(c)) c.traverse((o) => { if (o instanceof THREE.Mesh) this.left--; });
   }
   /** Takes n meshes for something that moves; false when the room has enough of them. */
   spare(n = 1): boolean {
@@ -112,30 +111,17 @@ export class Hand {
   }
 }
 
-/** Four legs around x, z. */
-export function legs(s: Stock, x: number, z: number, W: number, D: number, H: number, c = '#5f666a', t = 0.035): Stock {
-  for (const a of [-1, 1]) for (const b of [-1, 1]) s.box(t, H, t, c, x + (a * (W - t)) / 2, H / 2, z + (b * (D - t)) / 2);
-  return s;
+/** A large thing that also shows from the street, there as a plain box of colour c. */
+export function big(s: Stock, name: string, c: string, x: number, y: number, z: number, ry = 0, tint = '', size: number | [number, number, number] = 1): Stock {
+  const [[lo, hi], k] = [bounds(name), typeof size === 'number' ? [size, size, size] : size];
+  const [mx, mz, sn, cs] = [((lo[0] + hi[0]) / 2) * k[0], ((lo[2] + hi[2]) / 2) * k[2], Math.sin(ry), Math.cos(ry)];
+  return s.afar(() => s.box((hi[0] - lo[0]) * k[0] * 0.94, (hi[1] - lo[1]) * k[1] * 0.96, (hi[2] - lo[2]) * k[2] * 0.94, c, x - mx * cs - mz * sn, y + ((lo[1] + hi[1]) / 2) * k[1], z + mx * sn - mz * cs, ry)).model(name, x, y, z, ry, tint, size);
 }
-/** A ring of short bars, upright and seen from the front, or lying flat. */
-export function hoop(s: Stock, x: number, y: number, z: number, R0: number, c: string, n = 14, t = 0.012, flat = false): Stock {
-  for (let i = 0; i < n; i++) {
-    const a = (i / n) * Math.PI * 2;
-    const [u, v, L] = [Math.cos(a) * R0, Math.sin(a) * R0, (6.6 * R0) / n];
-    if (flat) s.box(L, t, t, c, x + u, y, z - v, a + HALF);
-    else s.box(L, t, t, c, x + u, y + v, z, 0, 0, a + HALF);
-  }
-  return s;
-}
-/** Flowers or bulbs along a hanging string; one draws the bead number i. */
-export function swag(x0: number, y0: number, x1: number, y1: number, sag: number, n: number, one: (x: number, y: number, i: number) => void): void {
-  for (let i = 0; i <= n; i++) { const t = i / n; one(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t - sag * 4 * t * (1 - t), i); }
-}
-/** A marigold string between two points. */
-export function marigolds(s: Stock, x0: number, y0: number, x1: number, y1: number, sag: number, z: number, step = 0.055): Stock {
-  const n = Math.max(3, Math.round((Math.hypot(x1 - x0, y1 - y0) + sag * 1.6) / step));
-  swag(x0, y0, x1, y1, sag, n, (x, y, i) => s.box(0.05, 0.05, 0.045, MARIGOLD[i % 3], x, y, z, 0, 0, i * 0.8));
-  return s;
+/** Shelf board on two brackets; things stand on it at the height it returns. */
+export function shelf(s: Stock, W: number, y: number, D: number, c: string = WOOD[1]): number {
+  s.box(W, 0.022, D, c, 0, y, D / 2 + 0.004);
+  for (const e of [-1, 1]) s.box(0.016, 0.02, D * 0.9, STEEL, e * W * 0.36, y - 0.02, D * 0.47).box(0.016, 0.12, 0.012, STEEL, e * W * 0.36, y - 0.07, 0.008).box(0.012, D * 0.98, 0.012, STEEL, e * W * 0.36, y - 0.065, D * 0.4, 0, 0.92);
+  return y + 0.011;
 }
 /** A picture from the sheet in a frame that hangs on the wall. */
 export function framed(o: Hand, id: Art, x: number, y: number, w: number, h: number, wood: string = WOOD[2], roll = 0): void {
@@ -155,40 +141,24 @@ export function hands(o: Hand, x: number, y: number, z: number, size: number): v
 /** A television picture, W metres wide, moving like all the others in town. */
 export function film(o: Hand, x: number, y: number, z: number, W: number): void {
   if (!o.spare()) {
-    o.glow(W, W * 0.56, 0.004, '#8fc4dc', x, y, z).glow(W, W * 0.2, 0.005, '#5f8f45', x, y - W * 0.18, z).glow(W * 0.3, W * 0.16, 0.006, '#c8362c', x - W * 0.1, y - W * 0.09, z);
+    o.s.fit(`view${Math.floor(o.r() * 8)}`, x, y, z - 0.008, W, W * 0.56, 0.012);
     return;
   }
   const v = screen();
   o.put(new THREE.Mesh(new THREE.PlaneGeometry(W, W * 0.56).rotateY(o.at.turn), v.mat), x, y, z).rotation.y = 0;
   o.q.f.tick(v.run);
 }
-const puff = new THREE.SphereGeometry(0.02, 5, 4);
 /** Thin smoke that rises and fades out. */
 export function smoke(o: Hand, x: number, y: number, z: number, high = 0.6, wide = 1): void {
   if (!o.spare()) return;
-  const m = o.put(new THREE.InstancedMesh(puff.clone(), HAZE, 9), x, y, z);
-  const at = new THREE.Matrix4();
+  const cloud = puffs(9, 0.16 * wide);
+  o.put(cloud.m, x, y, z);
   let t = o.r() * 9;
-  const run = (dt: number): void => {
+  o.q.f.tick((dt) => {
     t += dt * 0.16;
     for (let i = 0; i < 9; i++) {
       const p = (t + i / 9) % 1;
-      const k = (0.35 + p * 1.5) * wide * (p > 0.8 ? (1 - p) * 5 : 1);
-      at.makeScale(k, k * 2.2, k).setPosition(Math.sin(p * 7 + t * 3) * 0.05 * p * wide, p * high, Math.cos(p * 5) * 0.02 * wide);
-      m.setMatrixAt(i, at);
+      cloud.set(i, Math.sin(p * 7 + t * 3) * 0.05 * p * wide, p * high, Math.cos(p * 5) * 0.02 * wide, 0.35 + p * 1.2, 0.2 * Math.sin(p * Math.PI));
     }
-    m.instanceMatrix.needsUpdate = true;
-  };
-  run(0);
-  m.frustumCulled = false;
-  o.q.f.tick(run);
-}
-/** Leaves around a stem, from y0 to y1. */
-export function leaves(s: Stock, x: number, z: number, y0: number, y1: number, R0: number, n: number, r: R, greens: readonly string[] = ['#3f7a3a', '#5a9a48', '#2f6a35'], size = 0.09): Stock {
-  for (let i = 0; i < n; i++) {
-    const [a, k] = [i * 2.4, (i + 0.5) / n];
-    const q = R0 * (0.35 + 0.65 * Math.sin(k * 2.6 + 0.4)) * (0.6 + r() * 0.4);
-    s.box(size, 0.012, size * 0.62, greens[i % greens.length], x + Math.cos(a) * q, y0 + (y1 - y0) * k, z + Math.sin(a) * q, -a, 0, 0.5 - r() * 0.9);
-  }
-  return s;
+  });
 }

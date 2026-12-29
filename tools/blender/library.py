@@ -116,6 +116,8 @@ def coated(obs):
     """Bleaches a scanned thing so that the game can colour it."""
     for mat in {m for o in obs for m in o.data.materials}:
         tree, soak = mat.node_tree, next(n for n in mat.node_tree.nodes if n.type == "BSDF_PRINCIPLED").inputs["Base Color"]
+        if not soak.links:
+            continue
         grey, lift = tree.nodes.new("ShaderNodeRGBToBW"), tree.nodes.new("ShaderNodeMapRange")
         tree.links.new(soak.links[0].from_socket, grey.inputs[0])
         tree.links.new(grey.outputs[0], lift.inputs["Value"])
@@ -194,13 +196,13 @@ class Library:
                 continue
             e = ob.evaluated_get(deps)
             me = bpy.data.meshes.new_from_object(e, depsgraph=deps)
-            if not me.polygons:
+            if not me.polygons or not any(me.materials):
                 continue
             me.transform(ob.matrix_world)
             if ob.matrix_world.determinant() < 0:
                 me.flip_normals()
             lookup = []
-            for m in me.materials:
+            for m in filter(None, me.materials):
                 m = m.original
                 if m not in mats:
                     mats.append(m)

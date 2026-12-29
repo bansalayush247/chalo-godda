@@ -3,6 +3,7 @@ import { board, scrap } from '../city';
 import { Human, SPECS, type VehicleKind } from '../models';
 import { pumpRows } from '../civic/extras';
 import { list, num, obj, type Play, type Vehicle } from '../play';
+import { Scene } from '../street/props';
 import type { Place, World } from '../world';
 import { aside, brisk, settle } from './deal';
 import { model, vehicleMesh, type Model } from './models';
@@ -207,14 +208,14 @@ export class Pumps {
     const y = world.ground(p.x, p.z);
     const s = new Stock();
     s.box(0.95, 0.5, 3.6, '#c9c4b6', 0, -0.08, 0).box(0.99, 0.08, 3.64, '#e2b32e', 0, 0.13, 0);
-    for (const z of [-0.95, 0.95]) {
-      s.box(0.5, 1.45, 0.62, '#f4f1ea', 0, 0.9, z).box(0.52, 0.42, 0.64, '#c8362c', 0, 0.4, z).box(0.52, 0.34, 0.5, '#17181a', 0, 1.36, z).box(0.54, 0.09, 0.42, '#9fe0a8', 0, 1.42, z).box(0.54, 0.07, 0.42, '#f0d04a', 0, 1.29, z).box(0.56, 0.1, 0.68, '#c8362c', 0, 1.66, z);
-      for (const e of [-1, 1]) { s.box(0.06, 0.24, 0.09, '#23262a', e * 0.28, 0.98, z + 0.2); for (let i = 0; i < 8; i++) { const a = (i / 7) * Math.PI; s.ball(0.032, '#17181a', e * 0.31, 0.95 - Math.sin(a) * 0.42, z + 0.2 - (i / 7) * 0.4, 1.6); } }
-    }
-    for (let i = 0; i < 3; i++) s.rod(0.11, 0.24, '#c8202c', -0.24 + i * 0.24, 0.29, -1.62, 10, 1.1);
+    const [pumps, fire] = [new Scene(), new Scene()];
+    for (const z of [-0.95, 0.95]) pumps.put('pump', 0, 0.17, z, Math.PI / 2, z < 0 ? '#c8362c' : '#1f4f9a');
+    for (let i = 0; i < 3; i++) fire.put('bucket-new', 0, 0.42, -1.38 - i * 0.18 + 0.02, i, '#c8202c', 0.62);
+    fire.put('extinguisher', 0.28, 0.17, -1.6, 1, '', 1.15);
+    s.box(0.24, 0.25, 0.62, '#5f666a', 0, 0.29, -1.53);
     s.rod(0.05, 3.2, '#8d9296', 0, 1.6, 1.68, 8).box(0.04, 1.1, 1.0, '#f4f1ea', 0, 2.9, 1.68);
     for (let i = 0; i < 3; i++) s.box(0.05, 0.2, 0.82, ['#2f7a4a', '#23457f', '#c8362c'][i], 0, 3.22 - i * 0.31, 1.68);
-    const group = new THREE.Group().add(s.mesh());
+    const group = new THREE.Group().add(s.mesh(), pumps.build(60), fire.build(40));
     group.position.set(p.x, y, p.z);
     group.rotation.y = -p.h;
     const sign = board('पेट्रोल पंप', 'Petrol Pump', 5, 1.9, 0.6);
