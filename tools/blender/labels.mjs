@@ -1,4 +1,4 @@
-// Draws the lettering and the town map that the Blender models wear: node tools/blender/labels.mjs [name ...] (build the game first).
+// Draws the lettering that the Blender models wear: node tools/blender/labels.mjs [name ...].
 import { spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -59,13 +59,11 @@ const LABELS = {
   numbers: [512, 128, '<div style="background:#e6e3d8;color:#17150f;height:100%;display:flex;justify-content:space-around;align-items:center;font:700 74px Arial"><span>14</span><span>27</span><span>38</span></div>'],
   signs: [1536, 512, `<div style="height:100%;display:grid;grid-template:repeat(6,1fr)/repeat(4,1fr)">${SIGNS.map(board).join('')}</div>`],
   dial: [512, 512, `<svg width="512" height="512" fill="#1b1d22" font-family='${FONT}'><rect width="512" height="512" fill="#f3ecd8"/>${ticks}${numerals}<text x="256" y="348" text-anchor="middle" font-size="24" fill="#8d2a1a">गोड्डा</text></svg>`],
-  chowk: [1024, 144, `<div style="background:#232a4c;color:#f4f1e6;height:100%;display:flex;gap:44px;align-items:center;justify-content:center"><b style="font-size:84px">कारगिल चौक</b><b style="font-size:46px">KARGIL CHOWK</b></div>`],
   plate: [512, 128, '<div style="background:#1f7a43;color:#fbfaf0;height:100%;display:grid;place-items:center;font:700 80px Arial;border:7px solid #fbfaf0;letter-spacing:5px">JH 17</div>'],
   toto: [1024, 200, '<div style="background:#174c93;color:#ffd23c;height:100%;display:grid;place-items:center"><b style="font-size:128px;-webkit-text-stroke:3px #b3261a">चलो गोड्डा</b></div>'],
   horn: [1024, 160, '<div style="background:#f2b91f;color:#b3201a;height:100%;display:flex;justify-content:space-between;align-items:center;padding:0 34px;box-sizing:border-box;border:9px solid #1f6b3f;font:800 86px Arial"><span>HORN</span><span style="font-size:60px;color:#174c93">OK</span><span>PLEASE</span></div>'],
   goods: [1024, 220, '<div style="background:#c2571c;color:#ffe9a8;height:100%;display:flex;justify-content:space-around;align-items:center;font-size:100px;border:12px double #ffd23c;box-sizing:border-box"><b>✿</b><b>जय झारखंड</b><b>✿</b></div>'],
   route: [1024, 120, '<div style="background:#f6f1e0;color:#a3201a;height:100%;display:grid;place-items:center"><b style="font-size:80px">गोड्डा • पोड़ैयाहाट • दुमका</b></div>'],
-  coin: [512, 512, '<div style="background:#000;color:#fff;height:100%;display:grid;place-items:center;align-content:center;font:700 250px/0.95 Arial"><span>₹</span><span style="font-size:130px">१०</span></div>'],
 };
 
 const only = process.argv.slice(2);
@@ -81,21 +79,7 @@ try {
     await page.screenshot({ path: `${out}${name}.png` });
     await page.close();
   }
-  if (!only.length || only.includes('map')) await map();
 } finally {
   await browser.close();
   server.kill();
-}
-
-async function map() {
-  const page = await browser.newPage({ viewport: { width: 1200, height: 900 } });
-  await page.goto(`http://127.0.0.1:${port}/`);
-  await page.waitForFunction(() => window.godda, null, { timeout: 60000 });
-  await page.click('#play');
-  await page.waitForTimeout(400);
-  await page.keyboard.press('m');
-  await page.addStyleTag({ content: '#hud, #maphint { visibility: hidden }' });
-  for (let i = 0; i < 4; i++) { await page.mouse.move(600, 450); await page.mouse.wheel(0, -240); await page.waitForTimeout(80); }
-  await page.waitForTimeout(400);
-  await page.screenshot({ path: `${out}map.jpg`, quality: 88 });
 }

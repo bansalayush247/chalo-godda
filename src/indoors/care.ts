@@ -1,5 +1,6 @@
 import type { Look } from '../models';
 import type { Play } from '../play';
+import { shot } from '../shops/goods';
 import { bed, chair, pinned, row, sofa, stand, STEELS, table, wallPieces as W, WOODS } from './furniture';
 import { count, helper, NOTES, office, PACK, pen, person, player, READ, service, SLIP, WAIT, waiting, type Seat, type Served } from './common';
 import { PI, walls, type Actor, type Frame, type Piece, type Side, type Space } from './space';
@@ -246,7 +247,7 @@ function pharmacy(q: Space, n: number): void {
   const who = got?.staff[0];
   if (got && who) q.use(got.t.spot, 'Buy medicine', 'दवा लीजिए', async () => {
     const { play } = q;
-    const i = await play.menu('What do you need?', 'क्या चाहिए?', DRUGS.map(([id, price]) => ({ en: play.goods.get(id)?.en ?? id, hi: play.goods.get(id)?.hi ?? id, price })));
+    const i = await play.menu('What do you need?', 'क्या चाहिए?', DRUGS.map(([id, price]) => ({ en: play.goods.get(id)?.en ?? id, hi: play.goods.get(id)?.hi ?? id, price, ...shot({ id, thing: play.goods.get(id) }) })));
     if (i < 0 || !play.pay(DRUGS[i][1])) return;
     const id = DRUGS[i][0];
     await q.scene([who], async (s) => {

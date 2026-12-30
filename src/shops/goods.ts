@@ -1,6 +1,7 @@
-import type * as THREE from 'three';
+import * as THREE from 'three';
 import type { Look } from '../models';
-import type { Play, Thing } from '../play';
+import type { Choice, Play, Thing } from '../play';
+import { handful, lookOf } from './looks';
 import { Stock } from './stock';
 
 type Draw = (s: Stock, c: string) => void;
@@ -97,8 +98,23 @@ export const CUTS: Garment[] = [['cut1', 'क्लीन शेव', 'Clean sha
 for (const [id, hi, en, price, shape, color, look] of CUTS) GOODS.set(`s.${id}`, { id: `s.${id}`, hi, en, price, shape, color, kind: 'cloth', look });
 
 export const good = (id: string): Good => GOODS.get(`s.${id}`) as Good;
-export const thing = (g: Good): THREE.Mesh => { const s = new Stock(); (SHAPES[g.shape] as Draw)(s, g.color); return s.mesh(); };
-export const drawThing = (s: Stock, g: Good): void => (SHAPES[g.shape] as Draw)(s, g.color);
+/** The good as it lies in a hand; free to be scaled and turned. */
+export function thing(g: Good): THREE.Object3D {
+  const real = lookOf(g.id.slice(2), g.shape, g.color);
+  if (!real) { const s = new Stock(); (SHAPES[g.shape] as Draw)(s, g.color); return s.mesh(); }
+  real.scale.setScalar(handful(g.id.slice(2)));
+  return new THREE.Group().add(real);
+}
+
+/** A model of anything that can be in the bag. */
+export function likeness(id: string, t: Thing): THREE.Object3D {
+  const g = GOODS.get(id);
+  return g ? thing(g) : new THREE.Group().add(lookOf(id, t.kind, t.color ?? '#c9a06a') ?? new THREE.Group());
+}
+/** The picture of something from the bag, for a line in a list. */
+export const shot = ({ id, thing: t }: { id: string; thing?: Thing }): Pick<Choice, 'pic'> => (t ? { pic: [id, () => likeness(id, t)] } : {});
+/** The lines of a price list, each with its picture. */
+export const offer = (goods: Good[]): Choice[] => goods.map((g) => ({ en: g.en, hi: g.hi, price: g.price, ...(g.id.startsWith('s.cut') ? {} : { pic: [g.id, () => thing(g)] }) }));
 
 export function stockUp(play: Play): void {
   GOODS.forEach((g, id) => play.goods.set(id, { en: g.en, hi: g.hi, kind: g.kind, color: g.color, ...(g.energy ? { energy: g.energy } : {}), ...(g.look ? { look: g.look } : {}) }));

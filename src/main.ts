@@ -1,9 +1,13 @@
 import * as THREE from 'three';
 import { buildCity, scrap, type City } from './city';
 import { features } from './features';
+import { Atlas } from './atlas';
+import { cab } from './cab';
+import { TownMap } from './map';
 import { Menu } from './menu';
 import { Human, makeVehicle, SPECS, type Look, type VehicleKind } from './models';
 import { list, num, obj, type Carrier, type Choice, type Feature, type Install, type Play, type Stage, type Stop, type Thing, type Use } from './play';
+import { Studio } from './pictures';
 import { daylight, Rooms, type Room } from './rooms';
 import { Sky } from './street/sky';
 import { lamps } from './street/vehicles';
@@ -35,6 +39,15 @@ function readSave({ bounds: { minX, maxX, minZ, maxZ }, places }: Raw): Saved {
 /** What the player wears before buying anything. */
 const PLAIN: Partial<Look> = { woman: false, wear: 'shirt', over: 'sweater', head: 'bare', neck: 'muffler', face: 'moustache', hair: '#17120f', top: '#2f5f8f', low: '#6b5d49', accent: '#2f4a6b', scale: 1 };
 
+const written = new Map<string, string>();
+/** Fills a part of the display, and only when something in it has changed. */
+function write(id: string, parts: [tag: string, text: string][]): void {
+  const all = parts.flat().join('\n');
+  if (written.get(id) === all) return;
+  written.set(id, all);
+  $(id).replaceChildren(...parts.map(([tag, text]) => { if (!tag) return text; const e = document.createElement(tag); e.textContent = text; return e; }));
+}
+
 class Game implements Play {
   private renderer = new THREE.WebGLRenderer({ canvas: $('view') as HTMLCanvasElement, antialias: true, powerPreference: 'high-performance' });
   readonly scene = new THREE.Scene();
@@ -56,7 +69,7 @@ class Game implements Play {
   light = 1;
   /** A fixed camera, for the title and for screenshots: eye x, y, z and the point it looks at. */
   view: [number, number, number, number, number, number] | null = null;
-  private list = new Menu();
+  private list = new Menu(new Studio(this.renderer));
   private acting = false;
   private hurry = false;
   private steps = new Set<(dt: number) => void>();
@@ -70,9 +83,8 @@ class Game implements Play {
   job: Job | null = null;
   route: number[] = [];
   private aim: { x: number; z: number } | null = null;
-  private map = document.createElement('canvas');
-  private big = false;
-  private zoom = 0.35;
+  readonly map: TownMap;
+  readonly atlas: Atlas;
   private slow = 0;
   private gap = 2;
   private sound: { ctx: AudioContext; osc: OscillatorNode; gain: GainNode; out: GainNode } | null = null;
@@ -95,8 +107,10 @@ class Game implements Play {
     this.scene.fog = new THREE.Fog('#d8d3c6', 60, 2200);
     this.wake();
     const { y } = this.centre;
-    this.view = [1, y + 5, -28, 15, y + 5.6, 0];
-    this.paintMap();
+    this.view = [-9, y + 4.6, 17, 3.5, y + 5.4, -3];
+    this.camera.fov = 26;
+    this.atlas = new Atlas(this.renderer, this.scene, w, city, { sun: this.sun, sky: this.sky }, () => [this.heaven.dome, this.me.human.object, ...this.vehicles.map((v) => v.mesh), ...this.walkers.map((p) => p.human.object)], () => this.me.room?.outside ?? []);
+    this.map = new TownMap(this, this.atlas, { route: () => this.route, aim: () => this.aim, guide: (to) => this.guide(to), go: (at) => void cab(this, at), closed: () => this.keys.clear() });
     this.bind();
     this.resize();
     this.refresh();
@@ -137,6 +151,7 @@ class Game implements Play {
   }
   get money(): number { return this.save.money; }
   get energy(): number { return this.save.energy; }
+  get found(): readonly number[] { return this.save.found; }
   get bag(): { id: string; n: number }[] { return this.save.bag; }
   get worn(): string[] { return this.save.worn; }
   feed(points: number): void {
@@ -196,7 +211,7 @@ class Game implements Play {
   private trigger(code: string): void {
     this.keyed.get(code)?.();
     if (code === 'KeyE' || code === 'KeyF') this.useKey();
-    if (code === 'KeyM') this.toggleMap();
+    if (code === 'KeyM') this.map.toggle();
     if (code === 'KeyH') this.horn();
     if (code === 'KeyV') this.mute();
     if (code === 'KeyT') this.skip(1);
@@ -209,7 +224,7 @@ class Game implements Play {
     addEventListener('keydown', (e) => {
       if (!this.playing) return;
       if (this.list.open) { this.list.key(e.code); e.preventDefault(); return; }
-      if (e.code === 'Escape' && this.big) { this.toggleMap(); e.preventDefault(); return; }
+      if (this.map.open) { if (e.code === 'Escape' || e.code === 'KeyM') { this.map.toggle(); e.preventDefault(); } return; }
       if (e.repeat) return;
       if (this.acting) { this.hurry = true; return; }
       this.keys.add(e.code);
@@ -225,26 +240,20 @@ class Game implements Play {
     const view = $('view');
     addEventListener('click', () => this.list.click());
     addEventListener('wheel', (e) => { if (this.list.open) this.list.key(e.deltaY > 0 ? 'ArrowDown' : 'ArrowUp'); }, { passive: true });
-    view.addEventListener('click', () => { if (this.playing && !this.big) void view.requestPointerLock?.()?.catch?.(() => undefined); });
+    view.addEventListener('click', () => { if (this.playing && !this.map.open) void view.requestPointerLock?.()?.catch?.(() => undefined); });
     addEventListener('mousemove', (e) => {
       if (document.pointerLockElement !== view && !(e.buttons & 1 && e.target === view)) return;
       this.cam.yaw += e.movementX * 0.0026;
       this.cam.pitch = clamp(this.cam.pitch + e.movementY * 0.002, -0.12, 1.1);
       this.cam.idle = 0;
     });
-    const map = $('map') as HTMLCanvasElement;
-    map.addEventListener('wheel', (e) => { this.zoom = clamp(this.zoom * (e.deltaY > 0 ? 0.87 : 1.15), 0.09, 2.5); });
-    map.addEventListener('click', (e) => {
-      this.guide({ x: this.me.x + (e.clientX - innerWidth / 2) / this.zoom, z: this.me.z + (e.clientY - innerHeight / 2) / this.zoom });
-    });
+    $('mini').addEventListener('click', (e) => { e.stopPropagation(); if (this.playing && !this.busy) this.map.toggle(); });
     document.querySelectorAll('#quick button[data-key]').forEach((b) => b.addEventListener('click', (e) => {
       e.stopPropagation();
       if (!this.playing || this.list.open || this.acting) return;
       const code = (b as HTMLElement).dataset.key;
       if (code) this.trigger(code);
     }));
-    $('clear-route').addEventListener('click', (e) => { e.stopPropagation(); this.guide(null); });
-    $('close-map').addEventListener('click', (e) => { e.stopPropagation(); if (this.big) this.toggleMap(); });
     addEventListener('pagehide', () => this.store());
   }
 
@@ -256,7 +265,8 @@ class Game implements Play {
   }
 
   start(): void {
-    [this.playing, this.view, this.slow] = [true, null, 0];
+    [this.playing, this.view, this.slow, this.camera.fov] = [true, null, 0, 62];
+    this.resize();
     $('title').hidden = true;
     $('hud').hidden = false;
     const ctx = new AudioContext();
@@ -274,7 +284,7 @@ class Game implements Play {
     const [toto] = this.vehicles.filter((v) => v.kind === 'toto' && !v.ai).map((v) => Math.round(Math.hypot(v.x - x, v.z - z))).sort((a, b) => a - b);
     const [en, hi] = Math.hypot(x, z) < 60 ? ['Welcome to Kargil Chowk.', 'कारगिल चौक में स्वागत है।'] : ['Welcome back to Godda.', 'गोड्डा में फिर स्वागत है।'];
     if (toto === undefined) this.say(en, hi);
-    else if (toto < 15) this.say(`${en} The toto beside you is yours: press E.`, `${hi} बगल वाला टोटो आपका है: E दबाइए।`);
+    else if (toto < 5) this.say(`${en} The toto beside you is yours: press E.`, `${hi} बगल वाला टोटो आपका है: E दबाइए।`);
     else this.say(`${en} Your toto waits ${toto} m away.`, `${hi} आपका टोटो ${toto} मीटर दूर खड़ा है।`);
   }
 
@@ -743,7 +753,7 @@ class Game implements Play {
     this.frames++;
     if (this.playing) this.time += dt;
     for (const step of [...this.steps]) step(this.hurry ? dt * 6 : dt);
-    const held = (...k: string[]): number => (this.playing && !this.big && !this.busy && k.some((c) => this.keys.has(c)) ? 1 : 0);
+    const held = (...k: string[]): number => (this.playing && !this.map.open && !this.busy && k.some((c) => this.keys.has(c)) ? 1 : 0);
     const [mx, my] = [held('KeyD', 'ArrowRight') - held('KeyA', 'ArrowLeft'), held('KeyW', 'ArrowUp') - held('KeyS', 'ArrowDown')];
     cam.idle += dt;
     if (me.carrier) {
@@ -828,7 +838,9 @@ class Game implements Play {
       this.sound.osc.frequency.setTargetAtTime(s ? (s.tone || 130) + Math.abs(me.v) * 5 : 40, this.sound.ctx.currentTime, 0.08);
       this.sound.gain.gain.setTargetAtTime(s && this.playing ? (s.tone ? 0.05 : 0.012) + Math.abs(me.v) * 0.0012 : 0, this.sound.ctx.currentTime, 0.1);
     }
-    this.renderer.render(this.scene, this.camera);
+    if (!this.map.open) this.renderer.render(this.scene, this.camera);
+    if (this.map.open || this.frames % 12 === 0) this.atlas.update();
+    this.list.update();
   }
 
   /** How much steeper the camera must look to see over the vehicles standing behind the player. */
@@ -850,11 +862,14 @@ class Game implements Play {
     return Math.min(1.05, steep) - pitch;
   }
 
-  /** How far behind the player the camera can go before a wall or the roof of a porch comes between them. */
-  private clear(y: number, fx: number, fz: number, up: number, want: number): number {
+  /** How far behind the player the camera can go before a wall, the roof of a porch or a tree comes between them. */
+  private clear(y: number, fx: number, fz: number, up: number, want: number, indoors: boolean): number {
     const { me, w, city } = this;
+    const own = city.trees.at(me.x, y, me.z);
     const shut = (t: number): boolean => {
       const [x, z, h] = [me.x - fx * t, me.z - fz * t, y + up * t];
+      if (city.trees.at(x, h, z).some((i) => !own.includes(i))) return true;
+      if (indoors) return false;
       const b = w.buildingAt(x, z);
       return (b !== null && h < b.y + b.h + 0.3) || Math.abs(h - city.roofs.over(x, z)) < 0.35;
     };
@@ -876,7 +891,7 @@ class Game implements Play {
     cam.over += (Math.max(0, room || carrier ? 0 : this.over(y, base, want)) - cam.over) * (1 - Math.exp(-8 * dt));
     const pitch = base + cam.over;
     const [fx, fz, up] = [Math.sin(cam.yaw) * Math.cos(pitch), -Math.cos(cam.yaw) * Math.cos(pitch), Math.sin(pitch)];
-    const free = room || carrier ? want : this.clear(y, fx, fz, up, want);
+    const free = carrier ? want : this.clear(y, fx, fz, up, want, room !== null);
     cam.reach = carrier || (free < want && free < cam.reach) ? free : cam.reach + (free - cam.reach) * (1 - Math.exp(-5 * dt));
     const d = cam.reach;
     const [x, z] = [me.x - fx * d, me.z - fz * d];
@@ -896,7 +911,7 @@ class Game implements Play {
   private shine(dt: number): void {
     if (this.playing) this.skip(dt / 150);
     if (this.playing) this.save.energy = Math.max(0, this.save.energy - dt / 27);
-    const hour = this.save.hour;
+    const hour = this.playing ? this.save.hour : 16;
     const a = ((hour - 6.35) / 10.75) * Math.PI;
     const high = Math.sin(a) * 0.72;
     const day = clamp(high * 3 + 0.55, 0, 1);
@@ -952,17 +967,17 @@ class Game implements Play {
     $('money').textContent = `₹${save.money.toLocaleString('en-IN')}`;
     const bar = $('energy');
     bar.style.width = `${save.energy}%`;
-    bar.style.background = save.energy < 18 ? '#c83724' : save.energy < 40 ? '#e39a1e' : '#3d8f44';
-    $('clock').textContent = `${h % 12 || 12}:${String(Math.floor((save.hour - h) * 60)).padStart(2, '0')} ${h < 12 ? 'am' : 'pm'}`;
-    $('places').textContent = `${save.found.length}/${this.w.raw.places.length} places`;
-    $('speed').textContent = me.ride ? `${Math.round(Math.abs(me.v) * 3.6)} km/h` : '';
+    bar.style.background = save.energy < 18 ? '#ef4b45' : save.energy < 40 ? '#f6b51e' : '#ffffff';
+    $('clock').textContent = `${h % 12 || 12}:${String(Math.floor((save.hour - h) * 60)).padStart(2, '0')}`;
+    $('places').textContent = `${save.found.length} / ${this.w.raw.places.length} जगहें`;
+    write('speed', me.ride ? [['', String(Math.round(Math.abs(me.v) * 3.6))], ['small', 'km/h']] : []);
     const u = this.busy ? null : me.carrier ?? this.pick();
     const v = me.ride || u ? null : this.parked();
     const hint = this.busy ? '' : u ? `E: ${u.hi} (${u.en})` : v ? `E: ${v.hi ?? SPECS[v.kind].hi} में बैठिए (${v.en ?? SPECS[v.kind].name})` : me.room ? 'E: बाहर जाइए (go outside)' : '';
     $('hint').textContent = hint.slice(3);
     const j = this.job;
-    $('task').textContent = !j ? '' : j.stage === 'pickup' ? `सवारी: ${j.from.nameHi || j.from.name}` : `${j.to?.nameHi || j.to?.name}  ₹${j.fare}  ${j.left > 0 ? `${Math.ceil(j.left)}s` : ''}`;
-    $('clear-route').hidden = !this.aim;
+    const goal = j?.to ?? j?.from;
+    write('task', !j || !goal ? [] : [['b', j.stage === 'pickup' ? 'सवारी' : `₹${j.fare}`], ['span', goal.nameHi || goal.name], ['em', `${Math.round(Math.hypot(goal.dx - me.x, goal.dz - me.z) / 10) * 10} m${j.stage === 'ride' && j.left > 0 ? ` · ${Math.ceil(j.left)} s` : ''}`]]);
     if (this.frames % 20 === 1) {
       const gap = (q: Place): number => Math.min(Math.hypot(q.x - me.x, q.z - me.z), Math.hypot(q.dx - me.x, q.dz - me.z));
       const p = this.w.raw.places.reduce((b, q) => (gap(q) < gap(b) ? q : b));
@@ -971,113 +986,9 @@ class Game implements Play {
       const name = p.nameHi || p.name;
       const street = (road?.name || road?.ref || '').replace(';', ' / ');
       const spot = me.room ? '' : gap(p) < 25 ? name : gap(p) < 150 ? `${name} के पास` : '';
-      $('where').textContent = inn ? inn.nameHi || inn.name : [spot, street].filter(Boolean).join(' · ') || 'गोड्डा';
+      write('where', [['span', inn ? inn.nameHi || inn.name : [spot, street].filter(Boolean).join(' · ') || 'गोड्डा']]);
     }
-    if (this.frames % 3 === 0) this.drawMap($('mini') as HTMLCanvasElement, 210, 210, 0.55, this.cam.yaw);
-    if (this.big && this.frames % 3 === 0) this.drawMap($('map') as HTMLCanvasElement, innerWidth, innerHeight, this.zoom, 0);
-  }
-
-  private toggleMap(): void {
-    this.big = !this.big;
-    $('map').hidden = $('maphint').hidden = !this.big;
-    if (this.big) document.exitPointerLock?.();
-  }
-
-  private paintMap(): void {
-    const K = 0.4;
-    const { minX, maxX, minZ, maxZ } = this.w.raw.bounds;
-    [this.map.width, this.map.height] = [(maxX - minX) * K, (maxZ - minZ) * K];
-    const g = this.map.getContext('2d') as CanvasRenderingContext2D;
-    g.fillStyle = '#e2d8bc';
-    g.fillRect(0, 0, this.map.width, this.map.height);
-    g.setTransform(K, 0, 0, K, -minX * K, -minZ * K);
-    const line = (p: number[]): void => { g.beginPath(); for (let i = 0; i < p.length; i += 2) g.lineTo(p[i], p[i + 1]); };
-    const { raw } = this.w;
-    g.lineCap = g.lineJoin = 'round';
-    g.fillStyle = g.strokeStyle = '#73a2b2';
-    for (const r of raw.rivers) { g.lineWidth = r.w + 4; line(r.pts); g.stroke(); }
-    for (const q of raw.water) { line(q.pts); g.fill(); }
-    for (const [pad, main, other] of [[3, '#8f6e33', '#bfb292'], [0, '#f4c85b', '#fcf8ec']] as [number, string, string][])
-      for (const r of raw.roads) { const big = r.w >= 7; g.strokeStyle = big ? main : other; g.lineWidth = r.w * (big ? 1.5 : 1.15) + pad; line(r.pts); g.stroke(); }
-    g.fillStyle = '#b58c6c';
-    for (const b of this.w.buildings) { line(b.pts); g.fill(); }
-    g.strokeStyle = '#4a4038';
-    g.lineWidth = 3;
-    for (const r of raw.rails) { line(r.pts); g.stroke(); }
-  }
-
-  private drawMap(c: HTMLCanvasElement, W: number, H: number, scale: number, yaw: number): void {
-    const ratio = Math.min(2, devicePixelRatio);
-    if (c.width !== Math.round(W * ratio)) [c.width, c.height] = [Math.round(W * ratio), Math.round(H * ratio)];
-    const g = c.getContext('2d') as CanvasRenderingContext2D;
-    const s = scale * ratio;
-    g.setTransform(1, 0, 0, 1, 0, 0);
-    g.fillStyle = '#d4cab0';
-    g.fillRect(0, 0, c.width, c.height);
-    const [sin, cos] = [Math.sin(-yaw) * s, Math.cos(-yaw) * s];
-    g.setTransform(cos, sin, -sin, cos, c.width / 2 - (cos * this.me.x - sin * this.me.z), c.height / 2 - (sin * this.me.x + cos * this.me.z));
-    const e = this.w.raw.bounds;
-    g.drawImage(this.map, e.minX, e.minZ, e.maxX - e.minX, e.maxZ - e.minZ);
-    if (this.route.length) {
-      g.strokeStyle = '#1f6fd6';
-      g.lineWidth = 5 / scale;
-      g.lineJoin = 'round';
-      g.beginPath();
-      for (let i = 0; i < this.route.length; i += 2) g.lineTo(this.route[i], this.route[i + 1]);
-      g.stroke();
-    }
-    const at = (x: number, z: number): [number, number] => [c.width / 2 + cos * (x - this.me.x) - sin * (z - this.me.z), c.height / 2 + sin * (x - this.me.x) + cos * (z - this.me.z)];
-    const dot = (x: number, z: number, r: number, color: string): void => { const [px, py] = at(x, z); g.fillStyle = color; g.beginPath(); g.arc(px, py, r * ratio, 0, 7); g.fill(); };
-    g.save();
-    g.setTransform(1, 0, 0, 1, 0, 0);
-    for (const v of this.vehicles) if (!v.ai) dot(v.x, v.z, 3.2, '#2d7f4e');
-    if (yaw === 0 && c.id === 'map') {
-      const used: [number, number, number][] = [];
-      g.textAlign = 'center';
-      g.font = `600 ${13 * ratio}px "Kohinoor Devanagari","Nirmala UI",sans-serif`;
-      for (const p of [...this.w.raw.places].sort((a, b) => b.rank - a.rank)) {
-        const [px, py] = at(p.x, p.z);
-        if (p.rank < (scale > 0.8 ? 0 : 1) || px < 0 || py < 0 || px > c.width || py > c.height ) continue;
-        const half = g.measureText(p.nameHi || p.name).width / 2 + 5 * ratio;
-        if (used.some(([a, b, o]) => Math.abs(a - px) < half + o && Math.abs(b - py) < 21 * ratio)) continue;
-        used.push([px, py, half]);
-        dot(p.x, p.z, 3, '#b3361f');
-        g.lineWidth = 4 * ratio;
-        g.strokeStyle = 'rgba(255,250,235,.9)';
-        g.strokeText(p.nameHi || p.name, px, py - 7 * ratio);
-        g.fillStyle = '#2a211a';
-        g.fillText(p.nameHi || p.name, px, py - 7 * ratio);
-      }
-    }
-    if (this.aim) {
-      const [ax, ay] = at(this.aim.x, this.aim.z);
-      g.fillStyle = 'rgba(214, 51, 31, 0.24)';
-      g.beginPath(); g.arc(ax, ay, 13 * ratio, 0, 7); g.fill();
-      g.fillStyle = '#d6331f';
-      g.strokeStyle = '#fbf3df';
-      g.lineWidth = 2 * ratio;
-      g.beginPath(); g.arc(ax, ay, 6.5 * ratio, 0, 7); g.fill(); g.stroke();
-    }
-    if (c.id === 'mini') {
-      const [nx, ny] = [c.width / 2 + Math.sin(-yaw) * (c.width * 0.41), c.height / 2 - Math.cos(-yaw) * (c.height * 0.41)];
-      g.fillStyle = 'rgba(28, 22, 17, 0.82)';
-      g.beginPath(); g.arc(nx, ny, 9.5 * ratio, 0, 7); g.fill();
-      g.fillStyle = '#ffd873';
-      g.font = `700 ${10 * ratio}px system-ui, sans-serif`;
-      g.textAlign = 'center'; g.textBaseline = 'middle';
-      g.fillText('N', nx, ny + 0.5 * ratio);
-    }
-    g.translate(c.width / 2, c.height / 2);
-    g.rotate(this.me.h - yaw);
-    g.fillStyle = '#12304f';
-    g.strokeStyle = '#fbf3df';
-    g.lineWidth = 2 * ratio;
-    g.beginPath();
-    [[0, -9.5], [6.5, 7], [0, 3], [-6.5, 7]].forEach(([a, b]) => g.lineTo(a * ratio, b * ratio));
-    g.closePath();
-    g.stroke();
-    g.fill();
-    g.restore();
+    if (this.map.open || this.frames % 3 === 0) this.map.draw();
   }
 }
 
@@ -1096,7 +1007,8 @@ async function boot(): Promise<void> {
   $('count').textContent = `${world.buildings.length.toLocaleString('en-IN')} real buildings, ${world.raw.places.length} real places`;
   const play = $('play') as HTMLButtonElement;
   play.disabled = false;
-  play.textContent = 'खेलें / Play';
+  (bar.parentElement as HTMLElement).hidden = true;
+  play.textContent = 'खेलिए · Play';
   play.addEventListener('click', () => game.start());
   let last = performance.now();
   const loop = (now: number): void => {

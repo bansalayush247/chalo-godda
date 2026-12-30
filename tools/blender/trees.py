@@ -357,7 +357,12 @@ SORTS = {
 }
 
 
-def stand(parts, x, leaf, bark):
+# How much of its square a far picture fills, so that the one above does not shine in from afar, and how much
+# smaller a palm is, whose crown stands above its height. The same numbers are in trees.ts.
+FILL, PALM = 0.92, 0.83
+
+
+def stand(parts, x, leaf, bark, small):
     """Puts a grown tree into the Blender scene, for its far picture."""
     for g, mat in zip(parts, (bark, leaf)):
         me = bpy.data.meshes.new("grown")
@@ -369,6 +374,7 @@ def stand(parts, x, leaf, bark):
             tone.data[i].color = (*c, 1)
         ob = kit.own(me, "grown", mat)
         ob.location.x = x
+        ob.scale = (small, small, small)
 
 
 def worn_picture(name, image, cut):
@@ -397,12 +403,12 @@ def make(out, px=512, samples=64):
     pack.write(out, "plants", {**models, **ground_plants()})
     leaf = worn_picture("leaf", bpy.data.images.load(str(out / "leaves.webp")), True)
     bark = worn_picture("wood", bpy.data.images.load(str(next((PHOTOS / "tree_bark_03").glob("Diffuse.*")))), False)
-    for i, parts in enumerate(grown.values()):
-        stand(parts, i % 4 + 0.5, leaf, bark)
+    for i, (name, parts) in enumerate(grown.items()):
+        stand(parts, i % 4 + 0.5, leaf, bark, FILL * (PALM if name.startswith("palm") else 1))
         for ob in bpy.context.scene.objects:
             if ob.name.startswith("grown") and "row" not in ob:
                 ob["row"] = 1
-                ob.location.z = 1 - i // 4
+                ob.location.z = 1 - i // 4 + (1 - FILL) / 2
     white(0)
     flat_view(2, 1, 4, 2, px // 2, True)
     shoot(out / "far-trees.webp", samples)

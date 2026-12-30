@@ -1,11 +1,11 @@
 """Turns open map data for Godda into public/world. Usage: build_world.py <raw_dir> <out_dir>"""
 import collections, json, math, os, sys, re
 import duckdb, numpy as np, shapely
-from PIL import Image
+from PIL import Image, ImageDraw
 from pyproj import Transformer
 from scipy import ndimage
 from scipy.spatial import cKDTree
-from shapely import wkt
+from shapely import affinity, ops, wkt
 from shapely.geometry import LineString, Point, Polygon
 from shapely.ops import unary_union
 from shapely.strtree import STRtree
@@ -45,6 +45,43 @@ d = json.load(open(f'{RAW}/osm.json'))['elements']
 N = {e['id']: loc(e['lon'], e['lat']) for e in d if e['type'] == 'node'}
 ways = [e for e in d if e['type'] == 'way']
 line = lambda e: [N[n] for n in e['nodes'] if n in N]
+# What was built after the map was drawn: the bypass and the earthwork for the next railway, traced from satellite pictures of December 2026.
+NEW = json.load(open(f'{RAW}/changes.json'))
+
+
+def bypass():
+    """Adds the four-lane bypass to the map, with a junction wherever a mapped road crosses it."""
+    old = [e for e in ways if e.get('tags', {}).get('highway')]
+    trace = LineString(np.reshape(NEW['bypass'], (-1, 2)))
+    nh = [e for e in old if e['tags'].get('ref') == 'NH133']
+    south = [(trace.project(q), q) for e in nh for q in shapely.get_parts(trace.intersection(LineString(line(e)))) if q.geom_type == 'Point']
+    trace = ops.substring(trace, 0, min(south, key=lambda v: v[0])[0])
+    stops, k = [(0, None), (trace.length, None)], 10**12
+    for e in old:
+        for q in shapely.get_parts(trace.intersection(LineString(line(e)).buffer(0.01) if e in nh else LineString(line(e)))):
+            if q.is_empty:
+                continue
+            c = q.centroid
+            k += 1
+            N[k] = (c.x, c.y)
+            own = [n for n in e['nodes'] if n in N]
+            run = LineString(line(e)).project(c)
+            at = next((i for i in range(1, len(own)) if LineString([N[n] for n in own[:i + 1]]).length >= run - 1e-6), len(own) - 1)
+            e['nodes'] = own[:at] + [k] + own[at:]
+            stops.append((trace.project(c), k))
+    for q in trace.segmentize(40).coords:
+        if all(abs(trace.project(Point(q)) - s) > 12 for s, _ in stops):
+            k += 1
+            N[k] = q
+            stops.append((trace.project(Point(q)), k))
+    k += 1
+    N[k] = trace.coords[0]
+    row = [n or k for s, n in sorted(stops, key=lambda v: v[0]) if n or s == 0]
+    ways.append({'type': 'way', 'id': k + 1, 'nodes': row, 'tags': {'highway': 'trunk', 'ref': 'NH133', 'name': 'Godda Bypass'}})
+    return trace
+
+
+BYPASS = bypass()
 flat = lambda p, k=1: [round(float(v), k) for q in p for v in q]
 
 
@@ -78,6 +115,31 @@ w = np.clip((46 - dist[ok]) / 30, 0, 1)
 h = H.ravel().copy()
 h[ok] = h[ok] * (1 - w) + (prof[i[ok]] + 0.6) * w
 H = h.reshape(H.shape)
+
+
+def bank(way, top, slope, up):
+    """Builds an even earth bank under a line: so wide on top, so wide on each side, so high above the fields."""
+    global H
+    P_ = np.array(way.segmentize(6).coords)
+    k_ = cKDTree(P_)
+    y = np.array([hgt(*q) for q in P_])
+    y = np.array([y[i].mean() for i in k_.query_ball_point(P_, 130)]) + up
+    d_, i_ = k_.query(GP, distance_upper_bound=top + slope)
+    on = np.isfinite(d_)
+    w_ = np.clip((top + slope - d_[on]) / slope, 0, 1)
+    h_ = H.ravel().copy()
+    h_[on] = h_[on] * (1 - w_) + y[i_[on]] * w_
+    H = h_.reshape(H.shape)
+
+
+bank(BYPASS, 15, 24, 0.9)
+MOUND = [LineString(np.reshape(p, (-1, 2))) for p in NEW['embankment']]
+# Roads and tracks keep their way through the unfinished railway bank.
+gates = unary_union([LineString(line(e)).buffer(22) for e in ways if e.get('tags', {}).get('highway') and len(line(e)) > 1])
+for m in MOUND:
+    for part in shapely.get_parts(m.difference(gates)):
+        if part.length > 40:
+            bank(part, 6, 14, 2.6)
 
 water, rings = [], []
 for e in ways:
@@ -125,7 +187,7 @@ for e, c in hw:
             cur.append(n)
         if (not good or use[n] > 1) and len(cur) > 1:
             p = [N[k] for k in cur]
-            roads.append({'id': len(roads), 'cls': c, 'w': W[c], 'name': tg.get('name', ''), 'ref': tg.get('ref', ''), 'bridge': tg.get('bridge') == 'yes',
+            roads.append({'id': len(roads), 'cls': c, 'w': 21 if tg.get('name') == 'Godda Bypass' else W[c], 'name': tg.get('name', ''), 'ref': tg.get('ref', ''), 'bridge': tg.get('bridge') == 'yes',
                           'a': node(cur[0]), 'b': node(cur[-1]), 'len': round(LineString(p).length, 1), 'p': p})
             cur = [n] if good else []
         elif not good:
@@ -156,6 +218,10 @@ RL = [LineString(r['p']) for r in roads]
 RT = STRtree(RL)
 RB = [l.buffer(r['w'] / 2 + 0.7, cap_style='flat') for l, r in zip(RL, roads)]
 BT = STRtree(RB)
+# The houses were drawn when the bypass was not there yet: they face and follow the older roads, which all come first.
+OLD = next(i for i, r in enumerate(roads) if r['name'] == 'Godda Bypass')
+assert all(r['name'] == 'Godda Bypass' for r in roads[OLD:])
+RT0, BT0 = STRtree(RL[:OLD]), STRtree(RB[:OLD])
 RAILB = unary_union([LineString(p).buffer(7) for p in rp])
 WU = unary_union([Polygon(r).buffer(0) for r in rings])
 shapely.prepare(RAILB)
@@ -239,7 +305,7 @@ for (w_,) in con.execute(f"select wkt from '{RAW}/bld.parquet'").fetchall():
     for q in getattr(g, 'geoms', [g]):
         p = Polygon([loc(*c[:2]) for c in q.exterior.coords]).simplify(0.35)
         if p.is_valid and p.area >= 7 and inb(p.centroid.x, p.centroid.y):
-            hit = BT.query(p, predicate='intersects')
+            hit = BT0.query(p, predicate='intersects')
             if len(hit):
                 s = p.difference(unary_union([RB[i] for i in hit]))
                 s = max(getattr(s, 'geoms', [s]), key=lambda v: v.area) if not s.is_empty else s
@@ -251,6 +317,93 @@ for (w_,) in con.execute(f"select wkt from '{RAW}/bld.parquet'").fetchall():
 polys.append(COLLECTORATE)
 C = np.array([(p.centroid.x, p.centroid.y) for p in polys])
 dens = np.array([len(i) for i in cKDTree(C).query_ball_point(C, 60)])
+FIRST = len(polys)
+
+# Heights and newer houses, measured from space in 2022 and 2023: one point for every two metres.
+seen = {k: v for k, v in np.load(f'{RAW}/built.npz').items()}
+CELL = 2
+
+
+def inside(p):
+    """The points of the measured pictures within an outline, or the one nearest its middle."""
+    x0, z0, x1, z1 = p.bounds
+    i, j = np.meshgrid(np.arange(int((x0 - X0) // CELL), int((x1 - X0) // CELL) + 1), np.arange(int((z0 - Z0) // CELL), int((z1 - Z0) // CELL) + 1))
+    i, j = np.clip(i.ravel(), 0, (X1 - X0) // CELL - 1), np.clip(j.ravel(), 0, (Z1 - Z0) // CELL - 1)
+    on = shapely.contains_xy(p, i * CELL + X0 + 1, j * CELL + Z0 + 1)
+    if not on.any():
+        c = p.centroid
+        return np.array([int(c.y - Z0) // CELL]), np.array([int(c.x - X0) // CELL])
+    return j[on], i[on]
+
+
+def floors(p):
+    """Storeys of a house, or 0 where no picture shows one."""
+    at = inside(p)
+    if seen['any'][at].mean() < 15:
+        return 0
+    n = max(1, round((float(np.percentile(seen['high'][at], 80)) / 4 - 0.6) / 3.1))
+    # Taller than anything in Godda, or as tall and thin as a tower: a mast or a tank stands beside the house.
+    return 2 if n > 6 else min(n, 3) if p.area < 70 else n
+
+
+# Open grounds and landmarks with models of their own: nothing is added there.
+OPEN = {1266638158, 1266638159, 1266638171, 1054287155, 639059758, 549503264}
+KEEP = unary_union([Polygon(line(e)).buffer(4) for e in ways if e['id'] in OPEN] + [COLLECTORATE.buffer(30)])
+
+
+def newer():
+    """Outlines of houses that stand in the pictures of both years but on no map, as rectangles of the right size, place and direction."""
+    big = lambda a: ndimage.map_coordinates(a.astype('f4'), np.meshgrid(np.arange(Z1 - Z0) / CELL - 0.25, np.arange(X1 - X0) / CELL - 0.25, indexing='ij'), order=1, mode='nearest')
+    known = Image.new('1', (X1 - X0, Z1 - Z0))
+    pen = ImageDraw.Draw(known)
+    for p in polys:
+        pen.polygon([(x - X0, z - Z0) for x, z in p.buffer(1.5, join_style='mitre').exterior.coords], fill=1)
+    free = ndimage.binary_opening((big(seen['sure']) > 45) & ~np.array(known), np.ones((4, 4)))
+    lab, _ = ndimage.label(free)
+    deep = ndimage.distance_transform_edt(free)
+    peak = (deep == ndimage.maximum_filter(deep, size=11)) & (deep > 2.6)
+    found = []
+    for n, box in enumerate(ndimage.find_objects(lab), 1):
+        at = np.argwhere(lab[box] == n)
+        if len(at) < 24:
+            continue
+        tops = np.argwhere(peak[box] & (lab[box] == n))
+        own = cKDTree(tops).query(at)[1] if len(at) > 230 and len(tops) > 1 else np.zeros(len(at), int)
+        for t_ in np.unique(own):
+            part = at[own == t_]
+            if len(part) < 24:
+                continue
+            hull = shapely.multipoints(np.c_[part[:, 1] + box[1].start + X0 + 0.5, part[:, 0] + box[0].start + Z0 + 0.5]).minimum_rotated_rectangle.buffer(0.5, join_style='mitre')
+            size = min(1, len(part) / hull.area)
+            if size > 0.45:
+                found.append(affinity.scale(hull, size ** 0.5, size ** 0.5))
+    fits, old = [], STRtree(polys)
+    around = STRtree(found)
+    done = {}
+    for i in sorted(range(len(found)), key=lambda i: -found[i].area):
+        p = found[i]
+        walls = [polys[j].buffer(0.5) for j in old.query(p.buffer(1), predicate='intersects')] + [done[j].buffer(0.5) for j in around.query(p.buffer(1)) if j in done] + [RB[j] for j in BT.query(p, predicate='intersects')]
+        if walls:
+            p = max(shapely.get_parts(p.difference(unary_union(walls))), key=lambda v: v.area, default=Polygon())
+            p = Polygon(p.exterior).simplify(0.5) if p.geom_type == 'Polygon' and not p.is_empty else Polygon()
+        if p.area < max(20, found[i].area * 0.5) or not p.is_valid or p.buffer(-1.3).is_empty or len(p.exterior.coords) > 12 or RAILB.intersects(p) or WU.intersects(p) or KEEP.intersects(p) or not inb(p.centroid.x, p.centroid.y):
+            continue
+        done[i] = p
+        fits.append(p)
+    return sorted(fits, key=lambda p: math.hypot(p.centroid.x, p.centroid.y))
+
+
+road_ = unary_union(RB[OLD:]).buffer(1.5)
+shapely.prepare(road_)
+gone_ = [i for i, p in enumerate(polys) if road_.intersects(p)]
+fresh = newer()
+print('newer houses', len(fresh), 'gone under the bypass', len(gone_))
+# Buildings are known by their number, so a newer house takes the number of one that is gone, and the rest follow at the end.
+for i, p in zip(gone_, fresh[-len(gone_):]):
+    polys[i] = p
+polys += fresh[:-len(gone_)]
+C = np.array([(p.centroid.x, p.centroid.y) for p in polys])
+dens = np.r_[dens, [len(i) for i in cKDTree(C).query_ball_point(C[FIRST:], 60)]]
 PT = STRtree(polys)
 
 HI = {'hotel': 'होटल', 'bank': 'बैंक', 'school': 'स्कूल', 'public': 'पब्लिक', 'hospital': 'अस्पताल', 'mandir': 'मंदिर', 'durga': 'दुर्गा', 'kali': 'काली', 'shiv': 'शिव', 'college': 'कॉलेज', 'godda': 'गोड्डा', 'clinic': 'क्लिनिक', 'medical': 'मेडिकल', 'store': 'स्टोर', 'mobile': 'मोबाइल', 'chowk': 'चौक', 'market': 'मार्केट', 'hanuman': 'हनुमान', 'maa': 'माँ', 'shani': 'शनि', 'general': 'जनरल', 'hardware': 'हार्डवेयर', 'traders': 'ट्रेडर्स', 'state': 'स्टेट', 'india': 'इंडिया', 'of': 'ऑफ', 'high': 'हाई', 'sweets': 'स्वीट्स', 'corner': 'कॉर्नर', 'electronics': 'इलेक्ट्रॉनिक्स', 'police': 'पुलिस', 'station': 'स्टेशन', 'residency': 'रेसिडेंसी', 'centre': 'सेंटर', 'center': 'सेंटर', 'badi': 'बड़ी', 'park': 'पार्क', 'post': 'पोस्ट', 'office': 'ऑफिस', 'town': 'टाउन', 'guest': 'गेस्ट', 'house': 'हाउस', 'sadar': 'सदर', 'masjid': 'मस्जिद', 'nagar': 'नगर', 'thana': 'थाना', 'mahila': 'महिला', 'gandhi': 'गांधी', 'maidan': 'मैदान', 'dental': 'डेंटल', 'nursing': 'नर्सिंग', 'home': 'होम', 'saree': 'साड़ी', 'shop': 'शॉप', 'kitab': 'किताब', 'ghar': 'घर', 'punjab': 'पंजाब', 'national': 'नेशनल', 'central': 'सेंट्रल', 'baroda': 'बड़ौदा', 'enterprises': 'इंटरप्राइजेज'}
@@ -303,7 +456,7 @@ for n, c, x, z, cf, said in sorted(cand, key=lambda v: (v[0] not in TOP, -v[4]))
     names.append((n, x, z))
     bi, q = -1, Point(x, z)
     if c not in ('chowk', 'locality', 'park', 'landmark'):
-        free = [i for i in PT.query(q.buffer(38)) if i not in sign and polys[i].area > 18 and polys[i].distance(q) < 38]
+        free = [i for i in PT.query(q.buffer(38)) if i < FIRST and i not in sign and polys[i].area > 18 and polys[i].distance(q) < 38]
         if free:
             bi = int(min(free, key=lambda i: polys[i].distance(q) - min(polys[i].area, 200) / 40))
             sign[bi] = len(places)
@@ -345,7 +498,7 @@ def settle(p, x, z):
     forced.pop(p['building'], None)
     used.discard(p['building'])
     q = Point(x, z)
-    near_ = [int(i) for i in PT.query(q.buffer(38)) if i not in used and polys[i].area > 18 and polys[i].distance(q) < 38]
+    near_ = [int(i) for i in PT.query(q.buffer(38)) if i < FIRST and i not in used and polys[i].area > 18 and polys[i].distance(q) < 38]
     p['x'], p['z'], p['building'] = x, z, min(near_, key=lambda i: polys[i].distance(q) - min(polys[i].area, 200) / 40)
     used.add(p['building'])
     forced[p['building']] = KIND.get(p['cat'], forced.get(p['building'], 'house'))
@@ -439,9 +592,13 @@ pockets = [q for q, street in zip(pockets, shapely.intersects(np.array(pockets),
 doors = shapely.points([(m[0] + nx * 0.8, m[1] + nz * 0.8) for _, _, m, _, nx, nz in sides])
 sealed = {sides[a][:2] for a in STRtree(pockets).query(doors, predicate='within')[0]} | {sides[a][:2] for a in np.nonzero(shapely.contains(packed, doors))[0]}
 rows = []
+# Landmarks are built from photographs, floor by floor.
+KNOWN = {7952, 9478, 10756, 11905, 12575, 12911, 12931, 13366, 13398, 14167, 14283, 14338, 14663, 25480, 28581, 33858, 33975, FIRST - 1}
+more = np.random.default_rng(2023)
+heights = collections.Counter()
 for i, p in enumerate(polys):
     c, A = p.centroid, p.area
-    k = int(RT.nearest(c))
+    k = int(RT0.nearest(c))
     dr, r = RL[k].distance(p), roads[k]
     ring = clockwise(p)
     tx = RL[k].interpolate(RL[k].project(c))
@@ -452,9 +609,14 @@ for i, p in enumerate(polys):
         score.append(((tx.x - m[0]) / q * nx + (tx.y - m[1]) / q * nz) * min(L, 9) - q * 0.08 - (9 if (i, j) in shut else 0) - (30 if (i, j) in sealed else 0))
     town = math.hypot(c.x, c.y) < 2600
     busy = r['cls'] in ('trunk', 'secondary', 'tertiary') or dens[i] > 26
-    u = R.random(4)
+    luck = R if i < FIRST else more
+    u = luck.random(4)
     p2 = 0.16 + 0.34 * min(1, dens[i] / 26) + (0.2 if busy and dr < 14 else 0) - (0 if town else 0.14)
     lv = 1 if A < 26 else 1 + int(u[0] < p2) + int(u[0] < p2 * 0.36 and A > 60) + int(u[0] < 0.045 and A > 110 and town)
+    if i not in KNOWN:
+        lv = 1 if A < 26 else floors(p)
+        heights[lv] += 1
+        lv = max(1, lv)
     if i in forced:
         kind = forced[i]
         lv = max(lv, {'hotel': 3, 'hospital': 2, 'bank': 2}.get(kind, 1))
@@ -464,12 +626,12 @@ for i, p in enumerate(polys):
         kind = 'industrial' if u[1] < 0.6 else 'market'
     elif dr < 9 and busy and u[1] < 0.8 or dr < 7 and town and u[1] < 0.2:
         kind = 'shop'
-    elif not town and A < 70 and u[1] < 0.5:
-        kind, lv = 'hut', 1
+    elif not town and A < 70 and u[1] < 0.5 and lv == 1:
+        kind = 'hut'
     else:
         kind = 'apartment' if lv >= 3 and A > 130 else 'house'
     ht = 2.5 if kind == 'shed' else 2.7 + u[2] * 0.5 if kind == 'hut' else lv * 3.1 + 0.55 + u[2] * 0.4
-    rows.append([i, kind, round(float(ht), 2), lv, int(np.argmax(score)), round(min(dr, 999), 1), int(R.integers(1, 2**31)), round(min(hgt(*q) for q in ring), 2), sign.get(i, -1), flat(ring)])
+    rows.append([i, kind, round(float(ht), 2), lv, int(np.argmax(score)), round(min(dr, 999), 1), int(luck.integers(1, 2**31)), round(min(hgt(*q) for q in ring), 2), sign.get(i, -1), flat(ring)])
 json.dump(rows, open(f'{OUT}/buildings.json', 'w'), separators=(',', ':'))
 for p in places:
     if p['building'] >= 0:
@@ -478,7 +640,7 @@ for p in places:
         m, L, nx, nz = outward(polys[p['building']], g[q[4]], g[(q[4] + 1) % len(g)])
         p['dx'], p['dz'], p['face'] = round(m[0] + nx * 1.6, 1), round(m[1] + nz * 1.6, 1), round(math.atan2(nx, -nz), 3)
     else:
-        k = int(RT.nearest(Point(p['x'], p['z'])))
+        k = int(RT0.nearest(Point(p['x'], p['z'])))
         q = RL[k].interpolate(RL[k].project(Point(p['x'], p['z'])))
         L = math.hypot(p['x'] - q.x, p['z'] - q.y) or 1e-6
         o, a, b = min(L, roads[k]['w'] / 2 + 1.2), (p['x'] - q.x) / L, (p['z'] - q.y) / L
@@ -546,6 +708,7 @@ for e in d:
         marks.append({'kind': k, 'pts': [round(v, 2) for v in N[e['id']]]})
 json.dump({'marks': marks, 'bounds': dict(minX=X0, maxX=X1, minZ=Z0, maxZ=Z1), 'grid': dict(x0=X0, z0=Z0, step=STEP, nx=NX, nz=NZ), 'heightBase': 40, 'heightScale': 200, 'roads': roads, 'nodes': nodes, 'places': places,
            'water': water, 'rivers': rivers, 'crossings': crossings, 'decks': decks, 'rails': [{'id': i, 'bridge': r['bridge'], 'pts': flat(r['p'], 2), 'ys': [round(float(prof[kt.query(q)[1]]) + 0.6, 2) for q in r['p']]} for i, r in enumerate(rails)], 'areas': areas}, open(f'{OUT}/world.json', 'w'), separators=(',', ':'), ensure_ascii=False)
+print('floors measured', sorted(heights.items()))
 print('buildings', len(rows), collections.Counter(r[1] for r in rows).most_common(), 'levels', sorted(collections.Counter(r[3] for r in rows).items()))
 print('roads', len(roads), 'nodes', len(nodes), 'main', sum(r['main'] for r in roads), 'marks', collections.Counter(m['kind'] for m in marks).most_common(), 'places', len(places), collections.Counter(p['cat'] for p in places).most_common())
 print('hidden', len(hidden), sorted(hidden))

@@ -186,26 +186,35 @@ function gate(play: Play): Frame {
   return f;
 }
 
-/** Ratneshwar Nath Mandir, Shivpur: white and saffron with a tall curving spire. Its real look is not known to us. */
+/** A round spire of upright ribs that draws in towards the top, with coloured bands around it. */
+function ribbed(W: number, H: number, body: string, stripe: string, gold: string, bands = 7): Kit {
+  const k = new Kit();
+  const s = (t: number): number => W * (1 - 0.74 * Math.pow(t, 1.7));
+  const around = melon(16, 0.13, 5);
+  k.add(loft(around, Array.from({ length: 15 }, (_, i): P2 => [s(i / 14), (H * i) / 14])), body);
+  for (let i = 1; i <= bands; i++) { const y = i / (bands + 0.6); k.add(loft(around, [[s(y) * 0.99, H * y - 0.13], [s(y) * 1.035, H * y - 0.09], [s(y) * 1.035, H * y + 0.09], [s(y) * 0.985, H * y + 0.13]]), i % 2 ? stripe : '#b3202e'); }
+  const top = s(1);
+  k.cyl(top * 0.72, top * 0.95, 0.3, body, 0, H + 0.12, 0, 20).add(loft(melon(20, 0.12), ([[0.7, 0], [1.1, 0.14], [1.16, 0.28], [1.1, 0.42], [0.62, 0.54], [0.05, 0.58]] as P2[]).map(([q, y]): P2 => [q * top * 1.15, y * top * 1.3])), stripe, 0, H + 0.24, 0);
+  return k.stamp(kalash(gold, top * 1.1), 0, H + 0.24 + top * 0.74, 0);
+}
+
+/** Ratneshwar Nath Mandir, Shivpur: two tall white ribbed spires with pink and red bands, a smaller orange one and pale violet halls, after press photographs of 2025. */
 export function ratneshwar(play: Play): Frame[] {
   const f = new House(play, play.world.buildings[33975], 0.3);
   const k = f.kit;
-  const [W, S, G] = ['#f8f3e7', '#e58a2e', '#d9a92f'];
-  f.walls(3.7, W).roof(3.7, 0.2, '#d9d0be').band(-1.6, 1.55, 0.22, '#b3aa9a').band(-0.08, 0.1, 0.3, S).band(3.35, 0.14, 0.42, S).band(3.5, 0.1, 0.3, W).band(3.7, 0.55, 0.04, W).band(4.25, 0.1, 0.1, S);
+  const [W, S, G, V, O] = ['#f6f3ee', '#d4476a', '#d9a92f', '#d3cbe4', '#ec8a3c'];
+  f.walls(3.7, V).roof(3.7, 0.2, '#d9d0be').band(-1.6, 1.55, 0.22, '#b3aa9a').band(-0.08, 0.1, 0.3, S).band(3.35, 0.14, 0.42, S).band(3.5, 0.1, 0.3, W).band(3.7, 0.55, 0.04, W).band(4.25, 0.1, 0.1, S);
   const pil = new Kit().box(0.36, 3.2, 0.14, '#f1e6cf', 0, 1.6, 0.06).box(0.46, 0.2, 0.2, S, 0, 0.12, 0.08).box(0.46, 0.18, 0.2, S, 0, 3.05, 0.08);
   const jali = pane({ w: 1, h: 1.2, frame: S, arch: true, bars: '#f1e6cf', dark: '#6b3a22' });
   for (let i = 0; i < 6; i++) jali.box(1, 0.02, 0.02, '#f1e6cf', 0, -0.5 + i * 0.2, 0.05);
   for (const i of [1, 3]) { f.row(i, 9, 0, pil, 0.5); f.row(i, 8, 1.7, jali, 1.65); }
   f.row(2, 4, 0, pil, 0.6);
 
-  for (let i = 0; i < 5; i++) k.box(8.4 - i * 1.45, 0.3, 8.4 - i * 1.45, W, 0, 4.05 + i * 0.44, -5).box(8.7 - i * 1.45, 0.15, 8.7 - i * 1.45, i % 2 ? W : S, 0, 4.27 + i * 0.44, -5);
-  k.add(loft(melon(14, 0.12), [[0.75, 0], [1.05, 0.15], [1.05, 0.32], [0.6, 0.5], [0.1, 0.56]]), S, 0, 6.2, -5).stamp(kalash(G, 0.95), 0, 6.72, -5);
+  k.box(7, 0.8, 7, W, -1, 4.05, -5.6).box(7.3, 0.16, 7.3, S, -1, 4.5, -5.6).stamp(ribbed(3, 8.2, W, S, G), -1, 4.55, -5.6);
+  k.box(2.7, 0.6, 2.7, O, 3.6, 3.95, -3.2).stamp(ribbed(1.15, 3.6, O, '#e06a8e', G, 5), 3.6, 4.25, -3.2);
 
-  k.box(8.6, 0.9, 8.6, W, 0, 4.1, -14.9).box(8.9, 0.16, 8.9, S, 0, 4.6, -14.9).stamp(tower(3.75, 9.6, W, S, G, 10), 0, 4.65, -14.9);
-  const side = tower(1.25, 3.5, W, S, G, 5);
-  for (const [x, z] of [[0, -11.2], [3.7, -14.9], [-3.7, -14.9], [0, -18.6]]) k.stamp(side, x, 4.65, z);
-  for (const [x, z] of [[3.4, -11.5], [-3.4, -11.5], [3.4, -18.3], [-3.4, -18.3]]) k.stamp(side, x, 4.6, z, 0, 0.62);
-  k.cyl(0.03, 0.04, 3.2, '#b08a52', 0.9, 16.4, -14.9, 6).prism([[0, 0], [0, 1.1], [1.9, 0.55]], 0.02, '#ef7d1a', 0.94, 16.7, -14.9);
+  k.box(8.6, 0.9, 8.6, W, 0, 4.1, -14.9).box(8.9, 0.16, 8.9, S, 0, 4.6, -14.9).stamp(ribbed(3.75, 10.4, W, S, G), 0, 4.65, -14.9);
+  k.cyl(0.03, 0.04, 3.2, '#b08a52', 0.9, 16.9, -14.9, 6).prism([[0, 0], [0, 1.1], [1.9, 0.55]], 0.02, '#ef7d1a', 0.94, 17.2, -14.9);
   for (const [x, z] of [[-4.7, -0.3], [4.7, -0.3]]) k.stamp(kiosk(1, 0.95, { wall: W, trim: S, dome: S, tip: G }, 10, 3), x, 4.3, z);
 
   k.box(10.2, 1.6, 1.25, '#b3aa9a', 0, -0.8, 0.82).box(10.5, 0.16, 2, S, 0, 3.12, 1).box(10.2, 0.3, 1.7, W, 0, 3.34, 0.95);

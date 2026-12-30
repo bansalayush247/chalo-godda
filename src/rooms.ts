@@ -35,6 +35,8 @@ export interface Kind {
   w?: number; d?: number;
   /** Real places whose own name asks for one of the fitters. */
   names?: [RegExp, number][];
+  /** One of very many: only the nearest few are furnished, so that they never crowd out the shops. */
+  quiet?: boolean;
 }
 export interface PersonSpec { x: number; z: number; /** 0 faces the back wall, Math.PI faces the door. */ turn?: number; look?: Partial<Look>; seed?: number; pose?: Pose; seatY?: number; act?: Act; y?: number }
 
@@ -435,16 +437,19 @@ export class Rooms {
       const by = new Map<string, Building[]>();
       for (const o of this.play.world.buildings) { const t = this.typeOf(o); if (t) (by.get(t) ?? by.set(t, []).get(t) as Building[]).push(o); }
       by.forEach((all, t) => {
-        const { make, names } = this.kinds.get(t) as Kind;
+        const { make, names, quiet } = this.kinds.get(t) as Kind;
         const n = make.length;
         const total = Array.from({ length: n }, () => 0);
-        const done: [Building, number][] = [];
+        const done = new Map<string, [Building, number][]>();
+        const cell = (o: Building, i = 0, j = 0): string => (quiet ? `${Math.floor(o.cx / 90) + i},${Math.floor(o.cz / 90) + j}` : '');
+        const by9 = quiet ? [-1, 0, 1].flatMap((i) => [-1, 0, 1].map((j) => [i, j] as const)) : ([[0, 0]] as const);
         for (const o of all.sort((p, q) => Number(q.place >= 0) - Number(p.place >= 0) || p.index - q.index)) {
-          const cost = total.map((c, v) => c * 0.02 + ((v + o.seed) % n) * 0.001);
-          for (const [p, v] of done) cost[v] += 40 / (40 + Math.hypot(p.cx - o.cx, p.cz - o.cz)) ** 1.5;
+          const cost = total.map((c, v) => c * (quiet ? 0.002 : 0.02) + ((v + o.seed) % n) * 0.001);
+          for (const [i, j] of by9) for (const [p, v] of done.get(cell(o, i, j)) ?? []) cost[v] += 40 / (40 + Math.hypot(p.cx - o.cx, p.cz - o.cz)) ** 1.5;
           const v = names?.find(([like]) => o.place >= 0 && like.test(this.play.world.raw.places[o.place].name))?.[1] ?? cost.indexOf(Math.min(...cost));
           total[v]++;
-          done.push([o, v]);
+          const home = cell(o);
+          done.get(home)?.push([o, v]) ?? done.set(home, [[o, v]]);
           this.variants.set(o.index, v);
         }
       });
@@ -486,9 +491,14 @@ export class Rooms {
     const h = this.play.hour;
     return !hours || (h >= hours[0] && h < hours[1]) || h + 24 < hours[1];
   }
+  /** The hours a building's room is open; null when anybody can come at any time. */
+  hours(b: Building): readonly [number, number] | null {
+    return this.kinds.get(this.typeOf(b) ?? '')?.hours ?? null;
+  }
   private scan(): void {
     const { me, world, light } = this.play;
-    const near = world.around(me.x, me.z, 50).map((b) => ({ b, d: this.gap(b) })).filter(({ b, d }) => d < 46 && this.plan(b) && this.isOpen(b)).sort((p, q) => p.d - q.d);
+    let calm = 0;
+    const near = world.around(me.x, me.z, 50).map((b) => ({ b, d: this.gap(b) })).filter(({ b, d }) => d < 46 && this.plan(b) && this.isOpen(b)).sort((p, q) => p.d - q.d).filter(({ b }) => !this.kinds.get(this.typeOf(b) ?? '')?.quiet || calm++ < 5);
     const keep = new Set(near.slice(0, 18).map(({ b }) => b.index));
     if (!this.play.busy) this.live.forEach((room, i) => {
       if (room === me.room || (keep.has(i) && this.gap(room.plan.b) < 60)) return;

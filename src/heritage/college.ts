@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { FONT } from '../city';
 import { Kit, type V3 } from '../models';
 import type { Play } from '../play';
 import { along, Frame, House, words, type P2 } from './frame';
@@ -38,7 +39,7 @@ export function wall(f: Frame, a: P2, b: P2, h: number, color: string, cap: stri
   f.fence([a, b], thick / 2 + 0.05);
 }
 
-/** The maroon and white arch of Godda College on the highway, after a photograph. */
+/** The gateway of Godda College: a plain grey-white frame with the name in Hindi, after press photographs of October 2026. */
 export function collegeGate(play: Play): Frame[] {
   const { world } = play;
   const n = world.nearest(-585, 3195, 220, (r) => r.w >= 7);
@@ -49,44 +50,30 @@ export function collegeGate(play: Play): Frame[] {
   const [x, z] = [n.x - ox * back, n.z - oz * back];
   const f = new Frame(play, x, world.ground(x, z) + 0.02, z, Math.atan2(ox, oz));
   const k = f.kit;
-  const panel = (w: number, h: number, y: number, px: number, up: boolean, d: number): void => {
-    const m = Math.round((up ? w : h) / 0.13);
-    for (const s of [-1, 1]) { k.box(w, h, 0.02, WHITE, px, y, s * (d / 2 + 0.005)); for (let i = 0; i < m; i++) k.box(up ? 0.05 : w, up ? h : 0.05, 0.05, '#ffffff', up ? px - w / 2 + ((i + 0.5) * w) / m : px, up ? y : y - h / 2 + ((i + 0.5) * h) / m, s * (d / 2 + 0.03)); }
-  };
+  const [PALE, EDGE] = ['#d9d9d4', '#b9bab5'];
+  const base = Math.min(f.low(-4, 0), f.low(4, 0));
   for (const s of [-1, 1]) {
-    const p = s * 3.2;
-    const lo = f.low(p, 0);
-    k.box(1.2, 4.2 - lo, 0.95, MAROON, p, (4.2 + lo) / 2 - 0.2, 0).box(0.03, 3.7, 0.8, WHITE, p - s * 0.605, 2.0, 0).box(0.03, 3.7, 0.8, WHITE, p + s * 0.605, 2.0, 0);
-    for (let i = 0; i < 4; i++) k.box(0.05, 0.14, 0.14, '#5b5a56', p - s * 0.61, 0.7 + i * 0.75, 0.05);
-    panel(0.86, 1.9, 2.85, p, true, 0.95);
-    panel(0.86, 1.25, 0.95, p, false, 0.95);
-    k.box(1.3, 0.22, 1.05, WHITE, p, 4.1, 0).box(1.95, 0.42, 1.2, MAROON, p + s * 0.22, 4.4, 0).box(2.0, 0.06, 1.25, '#5d1d1b', p + s * 0.22, 4.62, 0);
-    f.solid(p - 0.6, -0.48, p + 0.6, 0.48);
-    const q = s * 6.05;
-    const l2 = f.low(q, 0);
-    k.box(0.95, 3 - l2, 0.75, MAROON, q, (3 + l2) / 2, 0).box(1.15, 0.2, 0.9, WHITE, q, 3.05, 0).box(1.3, 0.16, 1, MAROON, q, 3.22, 0);
-    panel(0.66, 1.25, 2.1, q, true, 0.75);
-    panel(0.66, 1.05, 0.78, q, false, 0.75);
-    f.solid(q - 0.48, -0.38, q + 0.48, 0.38);
-    k.prism(Array.from({ length: 11 }, (_, i): P2 => { const t = i / 10; return [-0.95 + 1.9 * t, 2.72 + Math.sin(t * Math.PI) * 0.42 + 0.3]; }).concat(Array.from({ length: 11 }, (_, i): P2 => { const t = 1 - i / 10; return [-0.95 + 1.9 * t, 2.72 + Math.sin(t * Math.PI) * 0.42]; })), 0.42, MAROON, s * 4.69, 0, 0);
-    wall(f, [s * 6.55, 0], [s * 27, 0], 1.75, '#e8dfc8', MAROON);
-    f.lamp(p, 4.75, 0.45, 0.11).lamp(p, 4.75, -0.45, 0.11);
+    k.box(1.1, 6.1 - base, 1, PALE, s * 3.9, (6.1 + base) / 2, 0).box(1.24, 0.5, 1.14, EDGE, s * 3.9, base + 0.5, 0).box(0.7, 3.6, 0.04, '#e6e6e2', s * 3.9, 2.7, 0.51).box(0.7, 3.6, 0.04, '#e6e6e2', s * 3.9, 2.7, -0.51);
+    f.solid(s * 3.9 - 0.56, -0.5, s * 3.9 + 0.56, 0.5);
+    k.box(0.8, 2.7 - base, 0.7, PALE, s * 6.4, (2.7 + base) / 2, 0).box(0.94, 0.14, 0.84, EDGE, s * 6.4, 2.75, 0);
+    k.box(1.76, 0.4, 0.6, PALE, s * 5.2, 2.5, 0);
+    f.solid(s * 6.4 - 0.4, -0.35, s * 6.4 + 0.4, 0.35);
+    wall(f, [s * 6.8, 0], [s * 27, 0], 1.75, '#dcdcd6', EDGE);
+    f.lamp(s * 3.9, 6.95, 0, 0.12);
+    for (let i = 0; i < 9; i++) k.box(0.03, 2, 0.03, '#2c3a33', s * 3.36, 1.15, 0.7 + i * 0.32);
+    for (const y of [0.25, 1.2, 2.1]) k.box(0.035, 0.04, 2.7, '#2c3a33', s * 3.36, y, 1.98);
+    f.solid(s * 3.36 - 0.05, 0.6, s * 3.36 + 0.05, 3.3);
   }
-  const [R, cy] = [3.95, 1.72];
-  const arc = (r: number, i: number): P2 => { const a = Math.acos(3.05 / R) + (i / 20) * (Math.PI - 2 * Math.acos(3.05 / R)); return [Math.cos(a) * r, cy + Math.sin(a) * r]; };
-  const band = (r0: number, r1: number, d: number, c: string): unknown => k.prism([...Array.from({ length: 21 }, (_, i) => arc(r1, i)), ...Array.from({ length: 21 }, (_, i) => arc(r0, 20 - i))], d, c, 0, 0, 0);
-  band(R, R + 0.66, 0.6, MAROON);
-  band(R + 0.62, R + 0.7, 0.68, '#5d1d1b');
-  band(R - 0.03, R + 0.04, 0.66, '#d9c8b8');
-  const text = (g: CanvasRenderingContext2D, w: number): void => { const m = w / 6.2; along(g, 'गोड्डा कॉलेज गोड्डा स्थापित-१९५४', m * 0.5, '#fbf7ee', (px) => (6.7 - cy - Math.sqrt((R + 0.3) ** 2 - (px / m - 3.1) ** 2)) * m, w, w * 0.92); };
-  f.sign(6.2, 2.3, 0, 6.7 - 1.15, 0.315, text, 0, 1024, true);
-  f.sign(6.2, 2.3, 0, 6.7 - 1.15, -0.315, text, Math.PI, 1024, true);
-  const top = cy + R + 0.95;
-  for (const s of [-1, 1]) for (const [i, [r, c]] of ([[0.78, '#5d1d1b'], [0.7, '#e9dfc9'], [0.62, MAROON], [0.47, '#efe6d2'], [0.4, '#8a5a3a'], [0.35, '#f1ead9'], [0.12, '#8a5a3a']] as [number, string][]).entries()) k.add(new THREE.CylinderGeometry(r, r, 0.08, 28), c, 0, 0, 0, [Math.PI / 2, 0, 0], [0, top, s * (0.16 + i * 0.012)]);
-  k.add(new THREE.CylinderGeometry(0.78, 0.78, 0.3, 28), '#5d1d1b', 0, 0, 0, [Math.PI / 2, 0, 0], [0, top, 0]);
-  for (let i = 0; i < 24; i++) k.box(0.05, 0.1, 0.02, '#f3ead6', 0, 0.54, 0, [0, 0, (i / 24) * Math.PI * 2], [0, top, 0.225]);
-  for (let i = 0; i < 15; i++) { const [gx, gy] = arc(R - 0.02, 2 + i * 1.14); const h = 0.35 + ((i * 7) % 5) * 0.17; k.box(0.05, h, 0.05, i % 3 ? '#8a5a2c' : '#b5772f', gx, gy - h / 2, 0.2 - (i % 2) * 0.35).ball(0.07, '#a8662c', gx, gy - h, 0.2 - (i % 2) * 0.35, undefined, 5); }
-  f.string(Array.from({ length: 11 }, (_, i): V3 => { const [gx, gy] = arc(R + 0.75, i * 2); return [gx, gy, 0.36]; }), ['#ffd98a'], 0.36);
+  k.box(9.1, 1.5, 0.9, PALE, 0, 5.95, 0).box(9.4, 0.18, 1.2, EDGE, 0, 6.78, 0).box(9.2, 0.08, 1, EDGE, 0, 5.2, 0);
+  const text = (g: CanvasRenderingContext2D, w: number, h: number): void => { g.fillStyle = '#e3e3de'; g.fillRect(0, 0, w, h); g.fillStyle = '#7a1f1c'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `700 ${h * 0.62}px ${FONT}`; g.fillText('गोड्डा कॉलेज, गोड्डा', w / 2, h * 0.54, w * 0.94); };
+  f.sign(6.6, 0.98, 0, 5.98, 0.47, text, 0, 1024);
+  f.sign(6.6, 0.98, 0, 5.98, -0.47, text, Math.PI, 1024);
+  const [bx, bz] = [8.6, 3.1];
+  const by = f.low(bx, bz);
+  for (const [y, h, c] of [[0.35, 0.7, '#1f7a3f'], [1.05, 0.7, '#f2f2ee'], [2.2, 0.3, '#ef8a2c']] as const) k.box(1.5, h, 1.5, c, bx, by + y, bz);
+  for (const e of [-1, 1]) for (const d of [-1, 1]) k.box(0.1, 0.75, 0.1, '#f2f2ee', bx + e * 0.7, by + 1.7, bz + d * 0.7);
+  k.box(1.36, 0.66, 1.36, '#33424a', bx, by + 1.72, bz).add(new THREE.CylinderGeometry(0.1, 1.3, 0.55, 4).rotateY(Math.PI / 4), '#ef8a2c', bx, by + 2.6, bz);
+  f.solid(bx - 0.78, bz - 0.78, bx + 0.78, bz + 0.78);
   f.bare.push([-8, -3, 8, 6]);
   f.souls.push({ x: 4.6, z: 1.5, turn: 2.6, seed: 51, act: 'talk', look: { woman: false, wear: 'shirt', over: 'jacket', head: 'bare', neck: 'muffler' } });
   f.place('college gate', 800);

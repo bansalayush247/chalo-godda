@@ -1,8 +1,10 @@
 import * as THREE from 'three';
 import { scrap } from '../city';
-import { glow, Kit, type Act, type Human, type Look, type Pose, type V3 } from '../models';
+import { glow, Kit, solid, type Act, type Human, type Look, type Pose, type V3 } from '../models';
 import type { Play, Stage, Use } from '../play';
 import type { Fitter, Floor, Room } from '../rooms';
+import type { Thing } from '../shops/stock';
+import { measures } from '../street/props';
 import { cut, inkPaint, litPaint, ratio } from './prints';
 
 export type Side = 'back' | 'left' | 'right' | 'front';
@@ -13,11 +15,27 @@ const TURN: Record<Side, number> = { back: 0, left: PI / 2, right: -PI / 2, fron
 const wrap = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
 
 /** A ready-made thing that is copied into rooms: painted parts, prints, screens and lights. */
-export interface Item { k: Kit; ink: Kit; lit: Kit; glow: Kit }
+export interface Item {
+  k: Kit; ink: Kit; lit: Kit; glow: Kit;
+  /** Simple shapes seen from afar; near by, the modelled things take their place. */
+  far: Kit; near: Thing[];
+  /** Stands a modelled thing in the item, stretched to a width, height and depth in metres; a 0 keeps the proportions. */
+  real: (name: string, x: number, y: number, z: number, w?: number, h?: number, d?: number, ry?: number, tint?: string) => void;
+}
 const made = new Map<string, Item>();
 export function item(key: string, make: (i: Item) => void): Item {
   let it = made.get(key);
-  if (!it) { it = { k: new Kit(), ink: new Kit(), lit: new Kit(), glow: new Kit() }; make(it); made.set(key, it); }
+  if (!it) {
+    const near: Thing[] = [];
+    it = { k: new Kit(), ink: new Kit(), lit: new Kit(), glow: new Kit(), far: new Kit(), near, real: (name, x, y, z, w = 0, h = 0, d = 0, ry = 0, tint = '') => {
+      const m = measures(name);
+      const [a, b, c] = [w / m[0], h / m[1], d / m[2]];
+      const k = a || b || c || 1;
+      near.push({ name, x, y, z, ry, rx: 0, rz: 0, size: [a || k, b || k, c || k], tint });
+    } };
+    make(it);
+    made.set(key, it);
+  }
   return it;
 }
 /** A set of furniture with its floor area. Its back edge is z = 0 and its front looks along +z. */
@@ -50,6 +68,8 @@ export class Space {
   readonly play: Play;
   readonly ink = new Kit();
   readonly lit = new Kit();
+  readonly far = new Kit();
+  readonly near: Thing[] = [];
   readonly cast: Actor[] = [];
   readonly shine = glow;
   /** Real pieces of furniture placed so far. */
@@ -464,6 +484,7 @@ export class Space {
     await s.wait(0.45);
   }
   finish(): void {
+    if (this.near.length) { const mesh = this.far.mesh(solid); Object.assign(mesh.geometry.userData, { things: this.near, plain: 0 }); this.f.add(mesh); }
     for (const [k, m] of [[this.ink, inkPaint], [this.lit, litPaint]] as [Kit, THREE.Material][]) if (k.size) { const mesh = k.mesh(m); mesh.castShadow = false; this.f.add(mesh); }
   }
 }
@@ -484,8 +505,10 @@ export class Frame {
   }
   put(it: Item, x = 0, z = 0, turn = 0, y = 0, s = 1): this {
     const [px, pz] = this.at(x, z);
-    const { f, ink, lit } = this.q;
-    for (const [a, b] of [[f.kit, it.k], [ink, it.ink], [lit, it.lit], [f.glow, it.glow]] as [Kit, Kit][]) if (b.size) a.stamp(b, px, y, pz, this.turn + turn, s);
+    const { f, ink, lit, far, near } = this.q;
+    for (const [a, b] of [[f.kit, it.k], [ink, it.ink], [lit, it.lit], [f.glow, it.glow], [far, it.far]] as [Kit, Kit][]) if (b.size) a.stamp(b, px, y, pz, this.turn + turn, s);
+    const [sn, c] = [Math.sin(this.turn + turn), Math.cos(this.turn + turn)];
+    for (const o of it.near) near.push({ ...o, x: px + (o.x * c + o.z * sn) * s, y: y + o.y * s, z: pz + (o.z * c - o.x * sn) * s, ry: o.ry + this.turn + turn + PI, size: [o.size[0] * s, o.size[1] * s, o.size[2] * s] });
     return this;
   }
   /** Paints loose parts in local coordinates. */

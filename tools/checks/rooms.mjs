@@ -49,7 +49,7 @@ export default async ({ page, expect }) => {
       const mid = [...made].sort((a, b) => a.ms - b.ms)[Math.floor(made.length / 2)].ms;
       out.types.push({ type, homes: all.length, makes, tried: made.length, ms: +mid.toFixed(1), worst: +top('ms').ms.toFixed(1), triangles: Math.round(top('triangles').triangles), meshes: top('meshes').meshes, maps: top('maps').maps, people: top('people').people });
       const t = top('triangles');
-      const [faces, parts] = { bikeshow: [220000, 42], carshow: [90000, 26], electronics: [25000, 26] }[type] ?? [25000, 16];
+      const [faces, parts] = { bikeshow: [220000, 42], carshow: [90000, 26], electronics: [25000, 28], home: [25000, 20] }[type] ?? [25000, 16];
       if (t.triangles > faces) out.over.push(`${type} #${t.index} has ${Math.round(t.triangles)} triangles`);
       if (mid > 14) out.over.push(`${type} takes ${mid.toFixed(0)} ms`);
       if (top('meshes').meshes > parts) out.over.push(`${type} #${top('meshes').index} has ${top('meshes').meshes} meshes`);

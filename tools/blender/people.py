@@ -162,6 +162,72 @@ def cut(points, pull, faces, corners, wrap, keep):
     return points[used], pull[used], [[new[v] for v in faces[i]] for i in chosen], np.array([wrap[c] for i in chosen for c in corners[i]]), chosen
 
 
+def sever(points, pull, faces, corners, wrap, share, most):
+    """Cuts a garment along the line where share(weights) passes most, straight through the faces, so that the edge is smooth. Gives the garment and its new edges as closed rows of points."""
+    s = np.array([share(w) for w in pull], np.float64)
+    near = [set() for _ in points]
+    for f in faces:
+        for a, b in zip(f, [*f[1:], f[0]]):
+            near[a].add(b)
+            near[b].add(a)
+    for _ in range(10):
+        s = np.array([(s[i] + sum(s[j] for j in n) / len(n)) / 2 if n else s[i] for i, n in enumerate(near)])
+    p, w, u, made, out, uv, rim = list(points), list(pull), list(wrap), {}, [], [], {}
+    for f, c in zip(faces, corners):
+        ring, at, fresh = [], [], []
+        for k in range(len(f)):
+            (a, b), (ca, cb) = (f[k], f[(k + 1) % len(f)]), (c[k], c[(k + 1) % len(f)])
+            if s[a] < most:
+                ring.append(a)
+                at.append(ca)
+            if (s[a] < most) != (s[b] < most):
+                t = (most - s[a]) / (s[b] - s[a])
+                key = (min(a, b), max(a, b))
+                if key not in made:
+                    made[key] = len(p)
+                    p.append(points[a] * (1 - t) + points[b] * t)
+                    w.append(pull[a] * (1 - t) + pull[b] * t)
+                ring.append(made[key])
+                fresh.append(made[key])
+                u.append(wrap[ca] * (1 - t) + wrap[cb] * t)
+                at.append(len(u) - 1)
+        if len(ring) > 2:
+            out.append(ring)
+            uv.append(at)
+        if len(fresh) == 2:
+            for a, b in (fresh, fresh[::-1]):
+                rim.setdefault(a, []).append(b)
+    p, rows, left = np.array(p), [], set(rim)
+    while left:
+        row = [left.pop()]
+        while (step := next((q for q in rim[row[-1]] if q in left), None)) is not None:
+            left.discard(step)
+            row.append(step)
+        for _ in range(12):
+            p[row] = (p[np.roll(row, 1)] + 2 * p[row] + p[np.roll(row, -1)]) / 4
+        rows.append(row)
+    return p, np.array(w), out, uv, np.array(u), rows
+
+
+def sleeveless(body, folder, tile, slot, share, most):
+    """A knitted garment without its sleeves, with a knitted band round each armhole."""
+    p, w, faces, wrap, corners = body.fit(folder)
+    p, w, faces, corners, wrap, rows = sever(p, w, faces, corners, wrap, share, most)
+    q, v, f, uv, _ = cut(p, w, faces, corners, wrap, lambda p, w: True)
+    ob = thing(folder.split("/")[-1], q, f, around(q))
+    parts = [dress(ob, v, slot, "cloth", SHEET.wrap(tile, uv))]
+    for row in rows:
+        if len(row) < 12:
+            continue
+        ring = p[row]
+        gaps = np.r_[0, np.cumsum(np.linalg.norm(np.diff(np.r_[ring, ring[:1]], axis=0), axis=1))]
+        even_ = np.stack([np.interp(np.linspace(0, gaps[-1], 29)[:-1], gaps, np.r_[ring[:, k], ring[:1, k]]) for k in range(3)], -1)
+        hold = lambda at, ring=ring, own=w[row]: own[np.linalg.norm(at[:, None] - ring[None], axis=2).argmin(1)]
+        parts.append(simple("armhole", kit.tube([tuple(q) for q in even_], 0.0075, kit.plain("any", "#ffffff"), closed=True), hold, slot=slot))
+    print("SEVERED", folder, [len(r) for r in rows], flush=True)
+    return parts
+
+
 def piece(name, parts, levels=(2600, 800, 240), edge=None, back=False):
     """Records a piece of one or more dressed objects. edge(cloth, points) is 1 on the edge of the cloth and 0 at RIM metres from it."""
     PIECES[name] = (parts, levels, edge, back)
@@ -907,7 +973,7 @@ def build(px):
         piece(both + "sleeves", [worn(body, "clothes/male_casualsuit03", "shirt3", "top", "cloth", lambda p, w: arm(w) >= 0.25, [0])], (1100, 320, 90), back=True)
         piece(both + "collar", [worn(body, "clothes/male_casualsuit03", "shirt3", "top", "cloth", lambda p, w: torso(p, w) and p[2] > 1.392 and math.hypot(p[0], p[1] + 0.012) < 0.079, [0])], (420, 160, 40), back=True)
         piece(both + "sweater", [worn(body, "clothes/toigo_fisherman_sweater", "knit", "accent", "cloth")], (2600, 800, 220), back=True)
-        piece(both + "vest", [worn(body, "clothes/toigo_fisherman_sweater", "knit", "accent", "cloth", lambda p, w: arm(w) < 0.42)], (1500, 480, 130), back=True)
+        piece(both + "vest", sleeveless(body, "clothes/toigo_fisherman_sweater", "knit", "accent", arm, 0.42), (1900, 560, 150), back=True)
         piece(both + "jacket", [worn(body, "clothes/male_casualsuit05", "jacket", "accent", "cloth", loose=[0])], (2600, 820, 220), back=True)
         piece(both + "front", [worn(body, "clothes/male_casualsuit05", "jacket", "top", "cloth", loose=[2, 3])], (700, 240, 60), back=True)
         piece(both + "jeans", [worn(body, "clothes/male_casualsuit03", "jeans3", "low", "cloth", loose=[1])], (1500, 460, 130))

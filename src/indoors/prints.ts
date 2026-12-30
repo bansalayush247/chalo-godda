@@ -15,7 +15,7 @@ export const litPaint = new THREE.MeshBasicMaterial({ vertexColors: true, clippi
 export const FACTS: [string, string][] = [
   ['गोड्डा जिला 17 मई 1983 को संथाल परगना से अलग होकर बना।', 'Godda district was formed on 17 May 1983 out of Santhal Pargana.'],
   ['गोड्डा रेलवे स्टेशन 8 अप्रैल 2021 को खुला। स्टेशन कोड GODA है।', 'The railway station opened on 8 April 2021. Its code is GODA.'],
-  ['कारगिल चौक का टावर 1999 में बना।', 'The Kargil Chowk tower was built in 1999.'],
+  ['कारगिल चौक का पहला टावर 1999 में बना, आज का 2025 में।', 'The first Kargil Chowk tower was built in 1999, today\'s in 2025.'],
   ['नया समाहरणालय 6 जुलाई 2022 को खुला।', 'The new Collectorate opened on 6 July 2022.'],
   ['गोड्डा कॉलेज की स्थापना 1954 में हुई।', 'Godda College was established in 1954.'],
   ['रेल से हंसडीहा 32 किमी और दुमका 73 किमी दूर है।', 'By rail Hansdiha is 32 km away and Dumka 73 km.'],

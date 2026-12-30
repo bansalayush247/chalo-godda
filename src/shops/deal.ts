@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { scrap } from '../city';
 import type { Human } from '../models';
 import type { Play, Stage } from '../play';
-import { CUTS, good, thing, type Good } from './goods';
+import { CUTS, good, offer, thing, type Good } from './goods';
 import type { Shop } from './parts';
 import { STEEL, Stock } from './stock';
 
@@ -465,7 +465,7 @@ export function sell(q: Shop, d: Deal): void {
       k.act('talk', 1.4);
       play.speak(d.hello[1]);
       const list = d.goods.map(good);
-      const i = await play.menu(d.hello[0], d.hello[1], list.map(({ en, hi, price }) => ({ en, hi, price })));
+      const i = await play.menu(d.hello[0], d.hello[1], offer(list));
       if (i < 0) return;
       const g = list[i];
       const price = g.price;

@@ -27,23 +27,21 @@ export default async ({ page, expect, shot, go }) => {
   const hidden = await at(() => { const { city } = window.godda.game; return [25480, 49423, 14338, 12358, 10764, 12963, 10776, 12575].filter((i) => !city.homes.kept.has(i)); });
   expect(!hidden.length, `the generic buildings behind them are gone ${hidden}`);
 
-  const clock = await at(async () => {
-    const { game } = window.godda;
-    const turn = 'rotation';
-    Object.assign(game.me, { x: 2, z: 5 });
-    const out = [];
-    for (const hour of [10.25, 15.75]) {
-      game.save.hour = hour;
-      await new Promise((ok) => setTimeout(ok, 350));
-      const hands = { h: [], m: [] };
-      game.scene.getObjectByName('civic:tower').traverse((o) => { if (o.name === 'civic:hour') hands.h.push(o[turn].z); if (o.name === 'civic:minute') hands.m.push(o[turn].z); });
-      const now = game.save.hour;
-      const off = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
-      out.push(hands.h.length === 4 && hands.m.length === 4 && hands.h.every((v) => off(v, (-now / 12) * Math.PI * 2) < 0.02) && hands.m.every((v) => off(v, -(now % 1) * Math.PI * 2) < 0.05));
-    }
-    return out;
+  const tower = await at(async () => {
+    const { game, world } = window.godda;
+    const root = game.scene.getObjectByName('civic:tower');
+    const { x, z } = root.position;
+    const parts = [];
+    root.traverse((o) => { if (o.isMesh) parts.push(o); });
+    const bulbs = parts.find((o) => !o.parent.isLOD);
+    const lit = [];
+    for (const hour of [11, 21]) { Object.assign(game.me, { x: x + 4, z: z + 4 }); game.save.hour = hour; await new Promise((ok) => setTimeout(ok, 900)); lit.push(bulbs.visible); }
+    const inside = Array.from({ length: 24 }, (_, i) => { const a = (i / 24) * Math.PI * 2; let [px, pz] = [x + Math.cos(a) * 4, z + Math.sin(a) * 4]; for (let k = 0; k < 60; k++) { const p = world.walk(px, world.ground(px, pz), pz, -Math.cos(a) * 0.08, -Math.sin(a) * 0.08, 0.34); [px, pz] = [p.x, p.z]; } return Math.hypot(px - x, pz - z); });
+    const box = parts[0].geometry.boundingBox ?? (parts[0].geometry.computeBoundingBox(), parts[0].geometry.boundingBox);
+    return { lit, near: Math.min(...inside), high: box.max.y, road: world.nearest(x, z, 30).dist - world.nearest(x, z, 30).road.w / 2 };
   });
-  expect(clock.every(Boolean), `all four clocks on the tower show the game hour ${clock}`);
+  expect(!tower.lit[0] && tower.lit[1], `the lights on the tower burn at night only ${tower.lit}`);
+  expect(tower.near > 1.7 && tower.high > 10 && tower.high < 12 && tower.road > 2, `the tower is ${tower.high.toFixed(1)} m tall, stands beside the road and nobody climbs its railing ${tower.near.toFixed(2)}`);
   await go(-1, -13, 2.4, 10.25);
   await shot('tower', 0.5);
 
@@ -78,7 +76,7 @@ export default async ({ page, expect, shot, go }) => {
   const posts = await at(() => {
     const { game, world } = window.godda;
     const local = (i, x, z) => { const p = game.rooms.plan(world.buildings[i]); const [s, c] = [Math.sin(p.ry), Math.cos(p.ry)]; return [p.x + x * c + z * s, p.z - x * s + z * c]; };
-    const list = [['canopy', ...local(25480, 5.8, 18)], ['arch pier', ...local(25480, -5.05, 15)], ['arch wall', ...local(25480, 12, 15)], ['porch', ...local(49423, 3.15, 8.55)], ['fountain', ...local(49423, 0, 26.6)], ['hospital porch', ...local(14338, 2.45, 8)], ['ambulance', ...local(14338, -12.3, 6.2)], ['tower', game.city.tower.position.x, game.city.tower.position.z], ['bowl', 41 + Math.sin(0.2) * 7.4, 296 + Math.cos(0.2) * 7.4], ['funnel', -765, 143], ['mast', -150.55, 1095.56], ['canopy column', 3277.5, 2931.16], ['canopy pillar', -173.97, 1950.15], ['verandah', ...local(12963, 2.05, 1.91)]];
+    const list = [['canopy', ...local(25480, 5.8, 18)], ['arch pier', ...local(25480, -5.05, 15)], ['arch wall', ...local(25480, 12, 15)], ['porch', ...local(49423, 3.15, 8.55)], ['fountain', ...local(49423, 0, 26.6)], ['hospital porch', ...local(14338, 2.45, 8)], ['ambulance', ...local(14338, -12.3, 6.2)], ['tower', game.city.tower.x + 2.1, game.city.tower.z], ['bowl', 41 + Math.sin(0.2) * 7.4, 296 + Math.cos(0.2) * 7.4], ['funnel', -765, 143], ['mast', -150.55, 1095.56], ['canopy column', 3277.5, 2931.16], ['canopy pillar', -173.97, 1950.15], ['verandah', ...local(12963, 2.05, 1.91)]];
     return list.map(([name, x, z]) => {
       let bad = 0;
       for (let a = 0; a < 6.28; a += 0.7) {

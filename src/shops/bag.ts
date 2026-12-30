@@ -1,12 +1,10 @@
 import * as THREE from 'three';
 import { scrap } from '../city';
 import type { Play, Thing } from '../play';
-import { CUTS, GOODS, thing } from './goods';
+import { CUTS, GOODS, likeness } from './goods';
 import { Stock } from './stock';
 
 const HAIR = new Set(CUTS.map(([id]) => `s.${id}`));
-/** A model for any good in the game: ours, or a plain parcel in its colour for the others. */
-const shown = (id: string, t: Thing): THREE.Mesh => { const g = GOODS.get(id); return g ? thing(g) : new Stock().box(0.16, 0.12, 0.12, t.color ?? '#c9a06a', 0, 0.06, 0).mesh(); };
 
 /** The bag on key B: eat, wear, look at or give away what the player owns. */
 export function installBag(play: Play): { slow: () => void } {
@@ -15,7 +13,7 @@ export function installBag(play: Play): { slow: () => void } {
     if (play.busy) return;
     const items = play.bag.filter((b) => !HAIR.has(b.id) && play.goods.has(b.id));
     if (!items.length) return play.say('Your bag is empty. The shops are open!', 'थैला ख़ाली है। बाज़ार खुला है!');
-    const i = await play.menu('Your bag', 'आपका थैला', items.map(({ id, n }) => { const t = play.goods.get(id) as Thing; const on = play.worn.includes(id); return { en: `${t.en}${n > 1 ? ` × ${n}` : ''}${on ? ' (wearing)' : ''}`, hi: `${t.hi}${n > 1 ? ` × ${n}` : ''}${on ? ' (पहना है)' : ''}` }; }));
+    const i = await play.menu('Your bag', 'आपका थैला', items.map(({ id, n }) => { const t = play.goods.get(id) as Thing; const on = play.worn.includes(id); return { en: `${t.en}${n > 1 ? ` × ${n}` : ''}${on ? ' (wearing)' : ''}`, hi: `${t.hi}${n > 1 ? ` × ${n}` : ''}${on ? ' (पहना है)' : ''}`, pic: [id, () => likeness(id, t)] }; }));
     if (i < 0) return;
     const { id } = items[i];
     const t = play.goods.get(id) as Thing;
@@ -33,7 +31,7 @@ export function installBag(play: Play): { slow: () => void } {
   };
   const eat = async (id: string, t: Thing): Promise<void> => {
     if (!still() || !play.take(id)) return;
-    const o = shown(id, t);
+    const o = likeness(id, t);
     const drink = ['cup', 'glass', 'bottle'].includes(GOODS.get(id)?.shape ?? '');
     await play.act(async (s) => {
       me.hold(o);
@@ -59,7 +57,7 @@ export function installBag(play: Play): { slow: () => void } {
   };
   const look = async (id: string, t: Thing): Promise<void> => {
     if (!still()) return;
-    const o = shown(id, t);
+    const o = likeness(id, t);
     await play.act(async (s) => {
       me.hold(o);
       me.act('give', 2.6);
@@ -70,7 +68,7 @@ export function installBag(play: Play): { slow: () => void } {
   };
   const part = async (id: string, t: Thing): Promise<void> => {
     if (!still() || !play.take(id)) return;
-    const o = shown(id, t);
+    const o = likeness(id, t);
     await play.act(async (s) => {
       me.hold(o);
       me.act('give', 1.4);

@@ -6,6 +6,7 @@ import { loadPoles } from './street/lines';
 import { loadPeople } from './street/people';
 import { loadIndoors } from './indoor';
 import { loadProps } from './street/props';
+import { loadSites } from './street/sites';
 import { loadVehicles } from './street/vehicles';
 import { surfaces, type Surfaces } from './street/surfaces';
 
@@ -504,19 +505,6 @@ function tanks(w: World, scene: THREE.Scene, out: Streamed[]): void {
   });
 }
 
-/** The tricolour tower at Kargil Chowk, modelled from photographs of the real one. */
-function tower(): THREE.Mesh {
-  const k = new Kit();
-  for (const [x, z] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
-    k.cyl(0.24, 0.24, 1, '#1f5b43', x, 0.5, z, 10).cyl(0.24, 0.24, 1, '#f3efe6', x, 1.5, z, 10).cyl(0.24, 0.24, 0.9, '#d9622f', x, 2.45, z, 10);
-    k.box(0.5, 2.6, 0.5, '#1f5b43', x, 4.3, z).box(0.42, 0.9, 0.42, '#f3efe6', x * 0.92, 6.35, z * 0.92).box(0.36, 1.7, 0.36, '#cf5a34', x * 0.86, 9.1, z * 0.86);
-  }
-  k.cyl(1.9, 1.9, 0.3, '#2b2f4a', 0, 3, 0, 24).cyl(2.15, 2.15, 0.3, '#1f5b43', 0, 5.75, 0, 24).box(2.5, 0.5, 2.5, '#1f5b43', 0, 5.4, 0);
-  k.box(2.3, 1.2, 2.3, '#f3efe6', 0, 7.3, 0).cyl(2.15, 2.15, 0.25, '#f3efe6', 0, 8.1, 0, 24).cyl(1.55, 1.55, 0.6, '#cf5a34', 0, 10.1, 0, 24).cyl(1.75, 1.75, 0.2, '#cf5a34', 0, 10.45, 0, 24);
-  for (const [x, z, ry] of [[0, -1.17, 0], [0, 1.17, 0], [1.17, 0, 1.57], [-1.17, 0, 1.57]]) k.box(0.5, 0.45, 0.06, '#3a3f45', 0, 0, 0, [0, ry, 0], [x, 7.35, z]);
-  return k.mesh();
-}
-
 export function board(hi: string, en: string, seed: number, w = 4.4, h = 1.15): THREE.Mesh {
   const [c, g] = canvas(512, Math.round((512 * h) / w));
   const [bg, fg] = [['#f4e7c4', '#8c1d18'], ['#c22f27', '#fff4d6'], ['#17488c', '#ffffff'], ['#f2c230', '#1a1a1a'], ['#1f6b3f', '#fdf6dc'], ['#ffffff', '#12407a'], ['#2a2320', '#f3b63f']][seed % 7];
@@ -624,7 +612,8 @@ export interface City {
   roofs: Roofs;
   /** Plain ballast and rails, for the railway to replace. */
   rails: THREE.Group;
-  tower: THREE.Object3D;
+  /** Where the tower at Kargil Chowk stands. */
+  tower: { x: number; y: number; z: number };
   /** Hand-made models standing in for a generic building, by building index. */
   custom: Map<number, THREE.Object3D>;
   /** Swaps a generic building for a model in world coordinates, drawn within `far` metres. */
@@ -634,7 +623,7 @@ export interface City {
 export async function buildCity(w: World, scene: THREE.Scene, step: (f: number) => Promise<void>): Promise<City> {
   const streamed: Streamed[] = [];
   bridges(w, scene);
-  const [look] = await Promise.all([surfaces(), loadVehicles(), loadPeople(), loadProps(), loadPoles(), loadIndoors()]);
+  const [look] = await Promise.all([surfaces(), loadVehicles(), loadPeople(), loadProps(), loadPoles(), loadIndoors(), loadSites()]);
   await terrain(w, scene, look.earth);
   await step(0.3);
   const rails = new THREE.Group();
@@ -650,19 +639,15 @@ export async function buildCity(w: World, scene: THREE.Scene, step: (f: number) 
     for (let a = 0; a < 6.28; a += 0.3) {
       const [x, z] = [Math.cos(a) * r, Math.sin(a) * r];
       const n = w.nearest(x, z);
-      if ((!n || n.dist > n.road.w / 2 + 1.9) && !w.push(x, z, 2.2).hit) { spot = [x, z]; break search; }
+      if ((!n || n.dist > n.road.w / 2 + 2.7) && !w.push(x, z, 2.8).hit) { spot = [x, z]; break search; }
     }
-  const t = tower();
-  t.position.set(spot[0], w.ground(spot[0], spot[1]), spot[1]);
-  scene.add(t);
-  w.block([{ x0: spot[0], z0: spot[1], x1: spot[0], z1: spot[1], r: 1.8 }]);
   await step(1);
   const custom = new Map<number, THREE.Object3D>();
   const models = new THREE.Group();
   const roofs = new Roofs(w);
   scene.add(models);
   const city: City = {
-    homes, walls, trees, signs: new Signs(w, scene), streamed, paving, roofs, rails, tower: t, custom,
+    homes, walls, trees, signs: new Signs(w, scene), streamed, paving, roofs, rails, tower: { x: spot[0], y: w.ground(spot[0], spot[1]), z: spot[1] }, custom,
     replace(index, model, far = 1400) {
       const b = w.buildings[index];
       homes.hide(index, true);

@@ -13,7 +13,7 @@ export const QUIZ: [Line, Line, Line, Line][] = [
   [['Out of which old district was Godda formed?', 'गोड्डा किस पुराने जिले से बना?'], ['Santhal Pargana', 'संथाल परगना'], ['Ranchi', 'रांची'], ['Hazaribagh', 'हज़ारीबाग']],
   [['When did our railway station open?', 'हमारा रेलवे स्टेशन कब खुला?'], ['8 April 2021', '8 अप्रैल 2021'], ['6 July 2022', '6 जुलाई 2022'], ['17 May 1983', '17 मई 1983']],
   [['What is the code of our station?', 'हमारे स्टेशन का कोड क्या है?'], ['GODA', 'GODA'], ['GDD', 'GDD'], ['GOD', 'GOD']],
-  [['When was the Kargil Chowk tower built?', 'कारगिल चौक का टावर कब बना?'], ['1999', '1999'], ['1954', '1954'], ['2021', '2021']],
+  [['When was the first Kargil Chowk tower built?', 'कारगिल चौक का पहला टावर कब बना?'], ['1999', '1999'], ['1954', '1954'], ['2021', '2021']],
   [['When did the new Collectorate open?', 'नया समाहरणालय कब खुला?'], ['6 July 2022', '6 जुलाई 2022'], ['8 April 2021', '8 अप्रैल 2021'], ['15 November 2000', '15 नवंबर 2000']],
   [['When was Godda College established?', 'गोड्डा कॉलेज कब स्थापित हुआ?'], ['1954', '1954'], ['1983', '1983'], ['1999', '1999']],
   [['What is the capital of Jharkhand?', 'झारखंड की राजधानी क्या है?'], ['Ranchi', 'रांची'], ['Dumka', 'दुमका'], ['Patna', 'पटना']],

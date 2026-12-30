@@ -73,7 +73,7 @@ export function poles(play: Play): Feature {
   };
   for (const r of roads) {
     const main = MAIN.includes(r.cls);
-    if (r.bridge || (!main && !SMALL.includes(r.cls))) continue;
+    if (r.bridge || r.w > 16 || (!main && !SMALL.includes(r.cls))) continue;
     const [gap, side] = [main ? 34 : 46, r.id % 2 ? 1 : -1];
     const r1 = rng(r.id * 31 + 7);
     const [shaft, own] = [SHAFTS[Math.floor(r1() * SHAFTS.length)], ARMS[Math.floor(r1() * ARMS.length)]];

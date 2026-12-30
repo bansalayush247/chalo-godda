@@ -1,3 +1,4 @@
+import type { Studio } from './pictures';
 import type { Choice } from './play';
 
 /** The list the player picks from: number keys, arrows, wheel, E or a click. */
@@ -5,6 +6,13 @@ export class Menu {
   private done: ((i: number) => void) | null = null;
   private items: Choice[] = [];
   private at = 0;
+  private shots: (() => void)[] = [];
+  constructor(private studio: Studio) {}
+
+  /** Takes the next picture of an open list; one a frame keeps the game smooth. */
+  update(): void {
+    this.shots.shift()?.();
+  }
 
   get open(): boolean {
     return this.done !== null;
@@ -16,32 +24,30 @@ export class Menu {
     this.at = Math.max(0, items.findIndex((i) => !i.off));
     const box = document.getElementById('menu') as HTMLElement;
     const line = (tag: string, text: string): HTMLElement => { const e = document.createElement(tag); e.textContent = text; return e; };
-    const head = document.createElement('div');
+    const head = line('div', '');
     head.className = 'menu-head';
-    const titleWrap = document.createElement('div');
-    titleWrap.className = 'menu-title';
-    const iconName = /bag/i.test(en) ? 'bag' : /train|ticket/i.test(en) ? 'train' : items.some((i) => i.price !== undefined) ? 'rupee' : '';
-    if (iconName) {
-      const icon = document.createElement('img');
-      icon.className = 'menu-icon';
-      icon.src = `./ui/${iconName}.png`;
-      icon.alt = '';
-      titleWrap.append(icon);
-    }
     const title = line('h2', hi);
     title.append(line('small', en));
-    titleWrap.append(title);
     const close = line('button', '×') as HTMLButtonElement;
     close.type = 'button';
     close.className = 'menu-close';
     close.ariaLabel = 'Close menu';
     close.addEventListener('click', (e) => { e.stopPropagation(); this.finish(-1); });
-    head.append(titleWrap, close);
+    head.append(title, close);
+    this.shots = [];
     const rows = items.map((it, i) => {
-      const row = document.createElement('li');
+      const row = line('li', '');
       const name = line('span', it.hi);
       name.append(line('small', it.en));
-      row.append(line('b', i < 9 ? String(i + 1) : ''), name, line('em', it.price === undefined ? '' : `₹${it.price.toLocaleString('en-IN')}`));
+      row.append(line('b', i < 9 ? String(i + 1) : ''));
+      if (it.pic) {
+        const [id, make] = it.pic;
+        const pic = document.createElement('img');
+        pic.alt = '';
+        row.append(pic);
+        this.shots.push(() => { pic.src = this.studio.of(id, make); });
+      }
+      row.append(name, line('em', it.price === undefined ? '' : `₹${it.price.toLocaleString('en-IN')}`));
       if (it.off) row.className = 'off';
       row.addEventListener('mousemove', () => { if (!document.pointerLockElement) this.mark(i); });
       row.addEventListener('click', (e) => { e.stopPropagation(); this.choose(i); });
@@ -49,7 +55,9 @@ export class Menu {
     });
     const ol = document.createElement('ol');
     ol.append(...rows);
-    box.replaceChildren(head, ol, line('p', '1–9 या ↑↓ चुनें · E लीजिए · Q रहने दीजिए'));
+    const foot = line('p', '');
+    foot.append(line('span', '1–9 / ↑↓ चुनिए'), line('span', 'E लीजिए'), line('span', 'Q रहने दीजिए'));
+    box.replaceChildren(head, ol, foot);
     box.hidden = false;
     this.mark(this.at);
     return new Promise((ok) => { this.done = ok; });
@@ -80,6 +88,7 @@ export class Menu {
   private finish(i: number): void {
     const done = this.done;
     this.done = null;
+    this.shots = [];
     (document.getElementById('menu') as HTMLElement).hidden = true;
     done?.(i);
   }

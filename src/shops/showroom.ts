@@ -43,7 +43,7 @@ function deal(q: Shop, wheels: Wheels, spots: { m: Model; x: number; z: number }
     x: at.seat[0], z: at.seat[1] + 0.45, r: 1.9, en: 'Buy a vehicle', hi: 'गाड़ी देखिए', run: async () => {
       man.act('talk', 1.4);
       play.speak('आइए बैठिए! कौन-सी गाड़ी दिखाऊँ?');
-      const i = await play.menu('Please sit. Which one do you like?', 'आइए बैठिए! कौन-सी गाड़ी पसंद है?', goods.map(({ m }) => ({ en: m.en, hi: m.hi, price: m.price })));
+      const i = await play.menu('Please sit. Which one do you like?', 'आइए बैठिए! कौन-सी गाड़ी पसंद है?', goods.map(({ m }) => ({ en: m.en, hi: m.hi, price: m.price, pic: [`v.${m.id}`, () => vehicleMesh(m)] })));
       if (i < 0) return;
       const { m, x, z } = goods[i];
       const how = await play.menu(`${m.en}: how will you pay?`, `${m.hi}: पैसा कैसे देंगे?`, [{ en: `First instalment now, then ₹${m.daily} a day`, hi: `किस्त पर: अभी पहली, फिर ₹${m.daily} रोज़`, price: m.down }, { en: 'All at once', hi: 'पूरा एक साथ', price: m.price }]);

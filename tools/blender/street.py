@@ -20,6 +20,7 @@ import people  # noqa: E402
 import poles  # noqa: E402
 import rooms  # noqa: E402
 import sale  # noqa: E402
+import sites  # noqa: E402
 import stalls  # noqa: E402
 import surfaces  # noqa: E402
 import trees  # noqa: E402
@@ -34,6 +35,7 @@ PARTS = {
     "vehicles": lambda out, draft: vehicles.make(out, *((512, 4) if draft else ())),
     "sale": lambda out, draft: sale.make(out, *((512, 4) if draft else ())),
     "stalls": lambda out, draft: stalls.make(out, *((1024, 4) if draft else ())),
+    "sites": lambda out, draft: sites.make(out, *((1024, 4) if draft else ())),
     "poles": lambda out, draft: poles.make(out, *((512, 4) if draft else ())),
     "rooms": lambda out, draft: rooms.make(out, 512 if draft else 1024),
     "wares": lambda out, draft: wares.make(out, *((1024, 4) if draft else ())),

@@ -1,4 +1,4 @@
-"""Shapes, worn materials, light and camera for the pictures of the interface. z is up, and things look to -y."""
+"""Shapes, worn materials, light and camera for everything made in Blender. z is up, and things look to -y."""
 import math
 from pathlib import Path
 

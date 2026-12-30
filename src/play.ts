@@ -8,7 +8,8 @@ import type { World } from './world';
 export interface Use { x: number; z: number; y?: number; r: number; en: string; hi: string; when?: () => boolean; /** Also offered while driving. */ riding?: boolean; run: () => void | Promise<void> }
 /** A closed gate: street traffic and walkers wait in front of it while on is true. */
 export interface Stop { x: number; z: number; r: number; on: boolean }
-export interface Choice { en: string; hi: string; price?: number; off?: boolean }
+/** One line of a list. pic is a name and a model for its picture. */
+export interface Choice { en: string; hi: string; price?: number; off?: boolean; pic?: [name: string, make: () => THREE.Object3D] }
 /** A kind of thing the player can own. Clothes carry the look they change; food the energy it gives. */
 export interface Thing { en: string; hi: string; kind: 'food' | 'cloth' | 'keepsake' | 'paper' | 'gadget'; energy?: number; look?: Partial<Look>; color?: string }
 export interface Vehicle { kind: VehicleKind; mesh: THREE.Object3D; x: number; z: number; h: number; v: number; ai: unknown; driver: Human | null; en?: string; hi?: string }
@@ -59,6 +60,8 @@ export interface Play {
   readonly money: number;
   /** 0 to 100. Falls slowly; below 15 the player cannot run. */
   readonly energy: number;
+  /** Ids of the real places the player has been to. */
+  readonly found: readonly number[];
   feed: (points: number) => void;
   /** Every thing in the game by id. Add yours while installing; only ids and counts are saved. */
   readonly goods: Map<string, Thing>;

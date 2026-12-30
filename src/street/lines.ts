@@ -63,8 +63,8 @@ cable.onBeforeCompile = (s) => {
   s.uniforms.pixel = pixel;
   s.vertexShader = `attribute vec4 way;\nuniform float pixel;\nvarying float vEdge;\n${s.vertexShader}`.replace('#include <project_vertex>', `
   vec4 mvPosition = modelViewMatrix * vec4(transformed, 1.0);
-  vec3 across = normalize(cross((modelViewMatrix * vec4(way.xyz, 0.0)).xyz, mvPosition.xyz));
-  mvPosition.xyz += across * sign(way.w) * max(abs(way.w), -mvPosition.z * pixel / projectionMatrix[1][1]);
+  vec3 across = normalize(cross((modelViewMatrix * vec4(way.xyz, 0.0)).xyz, isOrthographic ? vec3(0.0, 0.0, -1.0) : mvPosition.xyz));
+  mvPosition.xyz += across * sign(way.w) * max(abs(way.w), (isOrthographic ? 0.0 : -mvPosition.z) * pixel / projectionMatrix[1][1]);
   vEdge = sign(way.w);
   gl_Position = projectionMatrix * mvPosition;`);
   s.fragmentShader = `varying float vEdge;\n${s.fragmentShader}`.replace('#include <color_fragment>', '#include <color_fragment>\n  diffuseColor.rgb *= 1.0 + 2.2 * smoothstep(0.75, 0.0, abs(vEdge - 0.25));');

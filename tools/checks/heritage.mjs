@@ -73,7 +73,7 @@ export default async ({ page, expect, shot, go }) => {
     const through = await until((n) => { const { game } = window.godda; const o = game.scene.getObjectByName(n); const [dx, dz] = [game.me.x - o.position.x, game.me.z - o.position.z]; return dx * Math.sin(o.rotation.y) + dz * Math.cos(o.rotation.y) < -3.5; }, 9000, name);
     if (name === 'college gate') await shot('toto', 0);
     await page.keyboard.up('KeyW');
-    expect(riding && through, `a toto drives under the ${name}`);
+    expect(riding && through, `a toto drives under the ${name} (${riding ? 'got in' : 'did not get in'})`);
     await page.keyboard.down('Space');
     await until(() => Math.abs(window.godda.game.me.v) < 0.4, 2500);
     await page.keyboard.up('Space');

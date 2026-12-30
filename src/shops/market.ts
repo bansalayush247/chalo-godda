@@ -5,7 +5,7 @@ import type { Play, Stage, Use, Vehicle } from '../play';
 import { Scene } from '../street/props';
 import { rng } from '../world';
 import { aside, brisk, pass, settle } from './deal';
-import { good, thing, type Good } from './goods';
+import { good, offer, thing, type Good } from './goods';
 import { BRIGHT, pick, Stock, type R } from './stock';
 
 type Kind = 'mat' | 'cart' | 'fruit' | 'tea' | 'paan' | 'golgappa' | 'litti' | 'balloon' | 'peanut';
@@ -352,7 +352,7 @@ export class Market {
     seller.act('talk', 1.4);
     play.speak(sells.hello[1]);
     const list = sells.goods.map(good);
-    const i = await play.menu(...sells.hello, list.map(({ en, hi, price }) => ({ en, hi, price })));
+    const i = await play.menu(...sells.hello, offer(list));
     if (i < 0) return this.idle(l);
     const g = list[i];
     let price = g.price;

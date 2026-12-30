@@ -1,12 +1,13 @@
 import * as THREE from 'three';
 import { scrap } from '../city';
 import { Kit, type Look } from '../models';
-import { num, obj, type Choice, type Play, type Stage } from '../play';
+import { num, obj, type Choice, type Play, type Stage, type Thing } from '../play';
+import { likeness, shot } from '../shops/goods';
 import { bed, chair, lamp, mat, plant, shelf, sofa, STEELS, table, wallPieces as W, WOODS } from './furniture';
 import { count, CUP, helper, KEY, NOTES, pen, person, player, rs, service, SLIP, waiting, type Served } from './common';
 import { FRIENDS, mail } from './civic';
 import { dim, sheet } from './sheet';
-import { PI, walls, type Frame, type Piece, type Space } from './space';
+import { PI, walls, type Frame, type Piece, type Space, item, type Item } from './space';
 
 const HOST: Partial<Look> = { head: 'bare', over: 'vest', neck: 'tie', wear: 'shirt' };
 /** Time passes while the room gets dark: until a given hour of the next morning, or for some hours. */
@@ -168,21 +169,42 @@ export function welcome(play: Play): boolean {
 }
 const arrived = (play: Play): boolean => mail.sent >= 0 && !mail.got && (play.day > mail.sent + 1 || (play.day === mail.sent + 1 && play.hour >= Math.min(mail.hour, 9)));
 
+const COOKING = (): Item => item('home kitchen', ({ k, far, real }) => {
+  far.box(1.5, 0.85, 0.62, '#a8998a', 0.18, 0.42, 0.32);
+  real('counter-brick', 0.18, 0, 0.32, 1.5, 0.85, 0.62);
+  k.box(1.54, 0.03, 0.66, '#3a3d42', 0.18, 0.862, 0.33);
+  real('stove-gas', -0.35, 0.878, 0.34, 0.6);
+  real('patilas', -0.2, 1.01, 0.34, 0.2);
+  real('cylinder', -0.76, 0, 0.32, 0, 0.62, 0, PI / 2, '#b3261e');
+  real('jug', 0.16, 0.878, 0.26, 0, 0.24, 0, 0.4, '#2d6aa8');
+  real('basket', 0.52, 0.878, 0.36, 0.36);
+  for (let i = 0; i < 5; i++) real(['tomato', 'potato0', 'onion', 'aubergine', 'potato1'][i], 0.52 + Math.cos(i * 1.3) * 0.08, 0.925, 0.36 + Math.sin(i * 1.3) * 0.08, 0, 0, 0, i);
+  for (const [y, set] of [[1.4, ['dabba', 'jar0', 'jar3', 'dabba', 'jar1', 'jar4', 'dabba']], [1.74, ['thalis', 'bowls', 'handi', 'glasses', 'patilas']]] as [number, string[]][]) {
+    k.box(1.8, 0.025, 0.24, WOODS[1], 0, y, 0.13);
+    set.forEach((n, i) => real(n, -0.88 + (1.76 * (i + 0.5)) / set.length, y + 0.013, 0.13, 0, 0.21));
+  }
+});
+const CLOTHES = (): Item => item('home wardrobe', ({ far, real }) => { far.box(0.94, 1.95, 0.5, '#4f7a86', -0.38, 1, 0.26); real('almirah-mirror', -0.38, 0, 0.27, 0.94, 1.9, 0.52, 0, '#4f7a86'); real('suitcase', -0.38, 1.9, 0.26, 0.6, 0.4, 0, 0.06, '#8a6240'); });
+const VEIL = (): Item => item('home veil', ({ far, real }) => { far.box(0.03, 1.8, 0.8, '#5f8f7a', 0.87, 1.1, 0.47); real('curtain', 0.87, 2.0, 0.47, 0.84, 1.84, 0, PI / 2, '#5f8f7a'); });
+const SAVINGS = (): Item => item('home savings', ({ real }) => { real('claypot', -0.2, 0.62, 0.24, 0, 0.22); real('cashbox', 0.2, 0.62, 0.24, 0.3); });
+const SUPPER = (): Item => item('home supper', ({ real }) => { real('tumbler', 0.28, 0.835, 0.3, 0, 0.1); real('basket', -0.22, 0.835, 0.42, 0.3); for (let i = 0; i < 4; i++) real(['orange', 'apple', 'guava', 'orange'][i], -0.22 + Math.cos(i * 1.6) * 0.055, 0.87, 0.42 + Math.sin(i * 1.6) * 0.055, 0, 0, 0, i); });
+const SEATING = (): Item => item('home seating', ({ real }) => { for (const [x, z, c] of [[-0.75, 0.95, '#c2352e'], [0.75, 0.95, '#2f5f8f'], [0, 0.3, '#e0b23c'], [0, 1.6, '#3f7d55']] as [number, number, string][]) real('mattress', x, 0.012, z, 0.46, 0.09, 0.46, 0.1 * x, c); real('teaset', -0.1, 0.37, 0.95, 0.4); });
+
 export function home(q: Space): void {
   const { play, w, d } = q;
   const me = player(q);
   q.f.look({ wall: '#f3e2b8', dado: '#4f8a83', floor: 'red', trim: '#2f5d50', ceiling: '#f2ead9' });
   const kitchen = q.place({ w: 1.9, d: 0.66, spot: [-0.2, 1.1], tall: 1.9, draw: (t) => {
-    t.paint((k) => { k.box(1.86, 0.84, 0.6, '#c9b9a0', 0, 0.42, 0.31).box(1.9, 0.05, 0.64, '#3a3d42', 0, 0.86, 0.32).box(0.62, 0.1, 0.36, '#c9ccd0', -0.35, 0.93, 0.32); for (const x of [-0.5, -0.2]) k.ring(0.075, 0.014, '#23262a', x, 0.99, 0.32, [PI / 2, 0, 0]); k.lathe([[0.09, 0], [0.13, 0.05], [0.13, 0.12], [0.11, 0.14]], '#c9ccd0', -0.5, 1, 0.32, 14).cyl(0.13, 0.13, 0.012, '#c9ccd0', 0.3, 0.9, 0.32, 14).box(0.38, 0.02, 0.24, '#c9a96a', 0.66, 0.9, 0.34).cyl(0.13, 0.14, 0.44, '#b3261e', 0.72, 0.24, 0.72 - 0.32, 12).box(1.8, 0.03, 0.22, WOODS[1], 0, 1.55, 0.12); for (let i = 0; i < 9; i++) k.cyl(0.06, 0.06, 0.15, ['#c9ccd0', '#d9a92f', '#c9ccd0', '#b5653f'][i % 4], -0.78 + i * 0.195, 1.645, 0.13, 10); for (let i = 0; i < 4; i++) k.cyl(0.004, 0.004, 0.18, '#c9ccd0', -0.6 + i * 0.18, 1.4, 0.05, 4).ball(0.035, '#c9ccd0', -0.6 + i * 0.18, 1.3, 0.05, [1, 1, 0.4]); });
+    t.put(COOKING());
   } }, ['right', 'left', 'back'], 'ends');
   const cot = q.place(bedSet(0, 'wood', 1.15), ['back', 'left', 'right'], 'ends');
   const wardrobe = q.place({ w: 1.75, d: 0.95, tall: 2.1, spot: [0.35, 1.35], solids: [[-0.85, 0, 0.1, 0.55]], draw: (t) => {
-    t.paint((k) => { k.box(0.94, 1.95, 0.5, '#4f7a86', -0.38, 1, 0.26).box(0.9, 0.08, 0.46, '#23262a', -0.38, 0.05, 0.26).box(0.012, 1.8, 0.01, '#23262a', -0.38, 1.05, 0.515).box(0.3, 1.2, 0.012, '#c4d6de', -0.61, 1.2, 0.516).box(0.03, 0.14, 0.04, '#d8d2c0', -0.33, 1.05, 0.53).box(0.8, 0.22, 0.4, '#8a6240', -0.38, 2.09, 0.25); });
-    t.paint((k) => { k.box(0.86, 0.03, 0.03, '#c9ccd0', 0.45, 2.02, 0.92).box(0.03, 0.03, 0.9, '#c9ccd0', 0.87, 2.02, 0.47); }).print('curtain3', 0.78, 1.1, 0.47, 0.8, PI / 2, false, false, 1.8);
+    t.put(CLOTHES());
+    t.paint((k) => { k.box(0.86, 0.03, 0.03, '#c9ccd0', 0.45, 2.02, 0.92).box(0.03, 0.03, 0.9, '#c9ccd0', 0.87, 2.02, 0.47); }).put(VEIL());
   } }, ['right', 'left', 'back'], 'door');
   const wall = q.place({ w: 1.5, d: 0.36, spot: [0, 0.9], tall: [0, 1.85], draw: (t) => { t.put(shelf(1.46, 1.4, WOODS[2], 'books', 2), 0, 0); } }, ['left', 'right', 'back', 'front'], 'any');
-  const chest = q.place({ w: 0.9, d: 0.52, spot: [0, 0.98], draw: (t) => { t.put(table(0.84, 0.46, WOODS[1], 0.6)).paint((k) => { k.lathe([[0.05, 0], [0.12, 0.06], [0.12, 0.13], [0.05, 0.2], [0.02, 0.22]], '#b5653f', -0.2, 0.62, 0.24, 14).box(0.05, 0.008, 0.008, '#17120f', -0.2, 0.835, 0.24).box(0.26, 0.16, 0.2, '#2f5f8f', 0.18, 0.7, 0.24).box(0.05, 0.05, 0.012, '#d9a92f', 0.18, 0.7, 0.345); }); } }, ['left', 'right', 'back', 'front'], 'any');
-  const dine = q.place({ w: 1.3, d: 1.5, spot: [-0.45, 1.75], solids: [[-0.45, 0.1, 0.45, 1.3]], draw: (t) => { t.put(table(0.84, 0.62, WOODS[3], 0.7), 0, 0.12).put(chair('plastic', '#b3362a'), 0, 1.05, PI).paint((k) => { k.cyl(0.05, 0.04, 0.12, '#c9ccd0', 0.26, 0.78, 0.3, 10).cyl(0.1, 0.08, 0.05, '#d9a92f', -0.22, 0.74, 0.3, 12); for (let i = 0; i < 4; i++) k.ball(0.035, ['#e8a03a', '#c2352e'][i % 2], -0.22 + (i % 2) * 0.06 - 0.03, 0.78, 0.27 + Math.floor(i / 2) * 0.06); }); } }, ['left', 'right', 'back'], 'any');
+  const chest = q.place({ w: 0.9, d: 0.52, spot: [0, 0.98], draw: (t) => { t.put(table(0.84, 0.46, WOODS[1], 0.6)).put(SAVINGS()); } }, ['left', 'right', 'back', 'front'], 'any');
+  const dine = q.place({ w: 1.3, d: 1.5, spot: [-0.45, 1.75], solids: [[-0.45, 0.1, 0.45, 1.3]], draw: (t) => { t.put(table(0.84, 0.62, WOODS[3], 0.7), 0, 0.12).put(chair('plastic', '#b3362a'), 0, 1.05, PI).put(SUPPER()); } }, ['left', 'right', 'back'], 'any');
   q.place(mat('dari3', 1.9, 1.2), ['left', 'right', 'back'], 'any');
   q.stick('home', 'front', Math.min(w / 2 - 0.45, 1.3), 1.75, 0.7, '#5b3a22');
   const letterAt = dine ?? chest;
@@ -202,7 +224,7 @@ export function home(q: Space): void {
   if (wardrobe) q.use(wardrobe.spot, 'Wardrobe', 'कपड़ों की अलमारी', async () => {
     const mine = play.bag.map((b) => ({ id: b.id, thing: play.goods.get(b.id) })).filter((b) => b.thing?.kind === 'cloth').slice(0, 9);
     if (!mine.length) { play.say('The wardrobe is empty. Buy clothes in the bazaar.', 'अलमारी खाली है। बाज़ार से कपड़े लीजिए।'); return; }
-    const i = await play.menu('What will you wear?', 'क्या पहनेंगे?', mine.map((b) => ({ en: `${b.thing?.en}${play.worn.includes(b.id) ? ' (take off)' : ''}`, hi: `${b.thing?.hi}${play.worn.includes(b.id) ? ' (उतारिए)' : ''}` })));
+    const i = await play.menu('What will you wear?', 'क्या पहनेंगे?', mine.map((b) => ({ en: `${b.thing?.en}${play.worn.includes(b.id) ? ' (take off)' : ''}`, hi: `${b.thing?.hi}${play.worn.includes(b.id) ? ' (उतारिए)' : ''}`, ...shot(b) })));
     if (i < 0) return;
     await q.scene([], async (s) => {
       await q.walk(s, 'me', ...wardrobe.spot);
@@ -239,7 +261,7 @@ export function home(q: Space): void {
     q.use(kitchen.spot, 'Stove', 'चूल्हा', async () => {
       const own0 = play.bag.map((b) => ({ id: b.id, thing: play.goods.get(b.id) })).filter((b) => b.thing?.kind === 'food').slice(0, 5);
       const cook: [string, string, number, number][] = [['Tea', 'चाय', 6, 8], ['Khichdi', 'खिचड़ी', 20, 35], ['Roti and vegetables', 'रोटी-सब्ज़ी', 30, 50]];
-      const i = await play.menu('What will you cook?', 'क्या पकाएँगे?', [...cook.map(([en, hi, price]) => ({ en, hi, price })), ...own0.map((b) => ({ en: `Eat: ${b.thing?.en}`, hi: `खाइए: ${b.thing?.hi}` }))]);
+      const i = await play.menu('What will you cook?', 'क्या पकाएँगे?', [...cook.map(([en, hi, price]) => ({ en, hi, price })), ...own0.map((b) => ({ en: `Eat: ${b.thing?.en}`, hi: `खाइए: ${b.thing?.hi}`, ...shot(b) }))]);
       if (i < 0 || (i < 3 && !play.pay(cook[i][2]))) return;
       const id = i < 3 ? '' : own0[i - 3].id;
       if (id && !play.take(id)) return;
@@ -308,7 +330,7 @@ export function home(q: Space): void {
   }
   if (wall) {
     let shown = '';
-    let stock: THREE.Mesh | null = null;
+    let stock: THREE.Object3D | null = null;
     let wait = 0;
     const frames = [0, 1, 2, 3, 4, 5].map((i) => q.free(0.36, 0.3, 1.95 - Math.floor(i / 3) * 0.0, ['back', 'right', 'left'], -d * (0.3 + (i % 3) * 0.2))).filter((v) => v !== null);
     const show = (): void => {
@@ -319,19 +341,21 @@ export function home(q: Space): void {
       shown = key;
       if (stock) scrap(stock);
       const k = new Kit();
+      const shelf = new THREE.Group();
       things.forEach(({ id, t }, i) => {
         const [x, y] = [-0.6 + (i % 7) * 0.2, 1.42 + Math.floor(i / 7) * 0.0];
         const [px, pz] = wall.at(x, 0.2 - Math.floor(i / 7) * 0.1);
-        const kind = id.length % 4;
-        const c = t?.color ?? '#d97a34';
-        if (/photo|picture|card/.test(id)) k.box(0.2, 0.15, 0.02, WOODS[2], 0, 0.08, 0, [-0.15, wall.turn, 0], [px, y, pz]).box(0.16, 0.11, 0.022, c, 0, 0.08, 0.002, [-0.15, wall.turn, 0], [px, y, pz]);
-        else if (kind === 0) k.lathe([[0.05, 0], [0.06, 0.05], [0.03, 0.1], [0.045, 0.14]], c, px, y, pz, 10);
-        else if (kind === 1) k.box(0.1, 0.12, 0.08, c, 0, 0.06, 0, [0, wall.turn, 0], [px, y, pz]).ball(0.045, c, px, y + 0.15, pz);
-        else if (kind === 2) k.cyl(0.015, 0.05, 0.05, WOODS[2], px, y + 0.025, pz, 8).ball(0.05, c, px, y + 0.1, pz, [1, 1, 0.4], 8);
-        else k.box(0.13, 0.09, 0.09, c, 0, 0.045, 0, [0, wall.turn + 0.2, 0], [px, y, pz]).box(0.06, 0.05, 0.05, '#f4efdf', 0, 0.115, 0, [0, wall.turn, 0], [px, y, pz]);
+        const o = likeness(id, t as Thing);
+        const box = new THREE.Box3().setFromObject(o);
+        const size = box.getSize(new THREE.Vector3());
+        o.scale.multiplyScalar(Math.min(1, 0.19 / Math.max(size.x, size.z), 0.3 / size.y));
+        o.position.set(px, y - box.min.y * o.scale.y, pz);
+        o.rotation.y = wall.turn + ((i * 7) % 5 - 2) * 0.09;
+        shelf.add(o);
       });
       sheets.forEach((t, i) => { const f = frames[i]; const [x, z] = q.wall(f.side, f.at, 0.03); const turn = f.side === 'back' ? 0 : f.side === 'left' ? PI / 2 : -PI / 2; k.box(0.3, 0.38 * 0.75, 0.025, WOODS[0], 0, 0, 0, [0, turn, 0], [x, 1.95, z]).box(0.25, 0.23, 0.028, t?.color ?? '#f4efdf', 0, 0, 0.001, [0, turn, 0], [x, 1.95, z]); for (let r = 0; r < 4; r++) k.box(0.17, 0.008, 0.03, '#4a4560', 0, 0.06 - r * 0.04, 0.002, [0, turn, 0], [x, 1.95, z]); });
-      stock = k.size ? q.f.add(k.mesh()) : null;
+      if (k.size) shelf.add(k.mesh());
+      stock = q.f.add(shelf);
     };
     show();
     q.f.tick((dt) => { if ((wait -= dt) < 0) { wait = 1; show(); } });
@@ -347,12 +371,9 @@ export function home(q: Space): void {
     }));
   }
   q.try({ w: 2.7, d: 1.9, solids: [[-0.4, 0.68, 0.4, 1.18]], draw: (t) => {
-    t.print('rug', 0, 0.012, 0.95, 2.6, 0, true, false, 1.8).put(table(0.78, 0.46, WOODS[2], 0.34), 0, 0.71).put(plant(2), 0.18, 0.86, 0.6, 0.35, 0.45).paint((k) => {
-      for (const [x, z, c] of [[-0.75, 0.95, '#c2352e'], [0.75, 0.95, '#2f5f8f'], [0, 0.3, '#e0b23c'], [0, 1.6, '#3f7d55']] as [number, number, string][]) k.box(0.42, 0.1, 0.42, c, x, 0.07, z).box(0.3, 0.02, 0.3, '#f4efdf', x, 0.125, z);
-      k.cyl(0.035, 0.028, 0.07, '#f4efdf', -0.2, 0.4, 0.95, 8).cyl(0.035, 0.028, 0.07, '#f4efdf', -0.06, 0.4, 1.05, 8);
-    });
+    t.print('rug', 0, 0.012, 0.95, 2.6, 0, true, false, 1.8).put(table(0.78, 0.46, WOODS[2], 0.34), 0, 0.71).put(plant(2), 0.18, 0.86, 0.6, 0.35, 0.45).put(SEATING());
   } }, 0, -d * 0.5 - 0.95);
-  q.fill([() => ({ w: 1.94, d: 0.8, draw: (t: Frame) => { t.put(sofa(1.9, '#8a5a3a')).paint((k) => { for (const x of [-0.55, 0.5]) k.box(0.4, 0.34, 0.12, x < 0 ? '#c98a2a' : '#3f7d55', 0, 0, 0, [-0.25, 0, 0], [x, 0.64, 0.3]); }); } }), W.matka, () => W.trunk('#7a2f2a'), () => W.plant(1), () => W.trunk('#2f5f8f'), () => W.sacks(1), W.bin], 5);
+  q.fill([() => ({ w: 1.94, d: 0.8, draw: (t: Frame) => { t.put(sofa(1.9, '#8a5a3a')); } }), W.matka, () => W.trunk('#7a2f2a'), () => W.plant(1), () => W.trunk('#2f5f8f'), () => W.sacks(1), W.bin], 5);
   q.window('left', undefined, 1, 1.05); q.window('right', undefined, 1, 1.05);
   q.lights(9, 1, 'bulb');
   q.hang('tv', 0.8, 1.9);

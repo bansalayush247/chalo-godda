@@ -133,17 +133,32 @@ function street(kind: Way, dirt: THREE.Texture, slopes: THREE.Texture, asphalt: 
   float luck = fract(sin(dot(cell, vec2(12.99, 78.23))) * 43758.5);
   vec2 inside = abs(fract(p * 0.14) - 0.5) + (fine - 0.5) * 0.12;
   float patched = step(0.86, luck) * smoothstep(0.02, 0.0, max(inside.x - 0.3, inside.y - 0.2 - luck * 0.1));
-  tar = mix(tar, tar * 0.62, patched);
+  bool four = width > 16.0;
+  tar = four ? mix(tar, vec3(dot(tar, vec3(0.33))), 0.5) * 0.92 : mix(tar, tar * 0.62, patched);
   // Tyres polish two bands in each direction and leave oil between them.
   float lane = abs(abs(across) - width * 0.25);
-  if (vColor.b < 0.5) {
+  float strip = 9.0;
+  if (vColor.b < 0.5 && four) {
+    // Two lanes each way, a yellow line inside, a white one outside, and earth between kerbs in the middle.
+    float side = abs(across);
+    float worn = 0.55 + 0.45 * smoothstep(0.3, 0.6, fine);
+    float far = clamp(fwidth(across), 0.0, 0.6);
+    float dash = smoothstep(0.08 + far, 0.05, abs(side - 5.75)) * step(fract(vMapUv.y * 1.0), 0.34);
+    float rimLine = smoothstep(0.09 + far, 0.06, abs(side - 9.4));
+    tar = mix(tar, vec3(0.66, 0.65, 0.6), max(dash, rimLine) * worn * 0.85);
+    tar = mix(tar, vec3(0.6, 0.44, 0.1), smoothstep(0.09 + far, 0.06, abs(side - 2.15)) * worn * 0.8);
+    strip = side - 1.5;
+    vec3 block = fract(vMapUv.y * 4.5) < 0.5 ? vec3(0.62, 0.6, 0.55) : vec3(0.05);
+    tar = mix(tar, block * (0.7 + 0.5 * fine), step(strip, 0.0));
+  } else if (vColor.b < 0.5) {
     tar *= 1.0 - 0.13 * smoothstep(0.55, 0.0, lane) * wide * 1.6 + 0.08 * smoothstep(0.5, 0.0, abs(lane - 0.75));
     float line = smoothstep(0.075, 0.055, abs(across)) * step(fract(vMapUv.y * 1.5), 0.42);
     float worn = smoothstep(0.38, 0.62, texture2D(grainMap, p * 0.8).g * 0.55 + fine * 0.5);
     tar = mix(tar, vec3(0.62, 0.6, 0.54), line * worn * 0.8);
   }
   dusty = smoothstep(0.75, 0.05, edge);
-  dusty = max(dusty, smoothstep(0.5, 0.78, fine * 0.55 + wide * 0.55) * 0.55);
+  dusty = max(dusty, smoothstep(0.5, 0.78, fine * 0.55 + wide * 0.55) * (four ? 0.18 : 0.55));
+  dusty = max(dusty, step(strip, -0.28));
   vec3 ground = mix(tar, dirt, dusty);` : `
   float slab = texture2D(grainMap, p * 0.23).g;
   vec3 lime = vec3(0.4, 0.375, 0.335) * (0.55 + slab * 0.95) * (0.75 + 0.5 * wide);

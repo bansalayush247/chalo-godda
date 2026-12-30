@@ -133,7 +133,7 @@ function wardrobe(o: Look, seed: number): { parts: Part[]; dyes: Dyes } {
     if (o.over === 'jacket' && o.neck === 'tie' && !o.woman) { add('blazer'); return; }
     if (o.over === 'jacket') { add('jacket'); add('front'); return; }
     if (o.over === 'sweater') { add('sweater'); return; }
-    if (o.over === 'vest') { add('vest', 'plain', undefined, false, 0.004); add('sleeves'); return; }
+    if (o.over === 'vest') { add('vest', 'plain', undefined, false, 0.008); add('sleeves'); return; }
     add('sleeves');
     add('shawl', one<Print>(['plain', 'plain', 'paisley', 'check']), pale(dyes.accent, r()), true);
   };

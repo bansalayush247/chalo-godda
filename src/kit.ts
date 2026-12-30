@@ -2,6 +2,13 @@ import * as THREE from 'three';
 
 /** Three planes that cut away whatever stands between the camera and an opened room. */
 export const CLIP = [0, 1, 2].map(() => new THREE.Plane(new THREE.Vector3(0, 1, 0), 1e6));
+/** Draws with nothing cut away, whatever room the player is in. */
+export function uncutaway(draw: () => void): void {
+  const cut = CLIP.map((p) => p.constant);
+  for (const p of CLIP) p.constant = 1e6;
+  draw();
+  CLIP.forEach((p, i) => { p.constant = cut[i]; });
+}
 /** Photographed stains, shared by everything outdoors: plaster in red, concrete in green, soft clouds in blue. */
 export const grain = { value: null as THREE.Texture | null };
 /** Gives plain painted things the small stains and scratches of use, laid on along their own shape. */

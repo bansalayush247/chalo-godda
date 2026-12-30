@@ -1,100 +1,44 @@
 import * as THREE from 'three';
 import { FONT } from '../city';
 import { Kit } from '../models';
+import { site } from '../street/sites';
 import { Frame, letters, pierced, plain, pools, Rods, type P2, type Town } from './parts';
 
-const [GREEN, WHITE, SAFFRON, NAVY] = ['#256b4a', '#e6e2d8', '#c9552f', '#262c4d'];
+const NAVY = '#262c4d';
+/** Half the width of the railing round the tower. */
+const RAIL = 1.92;
+const TURN = -0.26;
 
-function arch(half: number, y0: number, y1: number): P2[] {
-  const pts: P2[] = [[half, y0]];
-  for (let i = 0; i <= 12; i++) { const a = (i / 12) * Math.PI; pts.push([Math.cos(a) * half, y1 - half + Math.sin(a) * half]); }
-  pts.push([-half, y0]);
-  return pts;
-}
-
-/** The Kargil Chowk tower. The plain one stays hidden in the scene, because City.replace finds the scene through it. */
+/** The Kargil Chowk tower as rebuilt in 2025: dark red terracotta with rosettes, an open arch on every side and a soldier's rifle and helmet within. */
 export function chowkTower(t: Town): void {
   const { play } = t;
-  const { city } = play;
-  const at = city.tower.position.clone();
-  city.tower.visible = false;
-  if (city.tower instanceof THREE.Mesh) (city.tower.geometry as THREE.BufferGeometry).dispose();
+  const { city, world } = play;
+  const { x, y, z } = city.tower;
   const root = new THREE.Group();
   root.name = 'civic:tower';
-  root.position.copy(at);
-  root.rotation.y = -0.26;
-  const [k, lit] = [new Kit(), new Kit()];
-  k.box(3, 0.5, 3, '#a59c8d', 0, -0.12, 0).cyl(1.95, 2.05, 0.3, '#8f877a', 0, -0.05, 0, 20);
-  const corners: P2[] = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
-  for (const [x, z] of corners) {
-    for (const [c, y] of [[GREEN, 0.68], [WHITE, 1.83], [SAFFRON, 2.95]] as [string, number][]) k.cyl(0.22, 0.22, c === SAFFRON ? 1.1 : 1.15, c, x * 0.95, y, z * 0.95, 14);
-    k.cyl(0.22, 0.22, 2.5, GREEN, x * 0.95, 5.05, z * 0.95, 14).cyl(0.2, 0.2, 2.1, WHITE, x * 0.88, 7.85, z * 0.88, 14).cyl(0.17, 0.19, 1.4, SAFFRON, x * 0.76, 10.02, z * 0.76, 12);
-  }
-  k.box(2.75, 0.42, 2.75, NAVY, 0, 3.64, 0).box(2.85, 0.07, 2.85, '#3a4166', 0, 3.87, 0).box(2.2, 0.1, 2.2, '#4a4f66', 0, 3.4, 0);
-  k.cyl(1.78, 1.74, 0.5, GREEN, 0, 6.52, 0, 36).cyl(1.8, 1.8, 0.05, '#2f7d58', 0, 6.79, 0, 36).cyl(1.8, 1.76, 0.42, WHITE, 0, 9.12, 0, 36).cyl(1.82, 1.82, 0.05, '#ffffff', 0, 9.35, 0, 36);
-  k.cyl(1.36, 1.24, 0.6, SAFFRON, 0, 11, 0, 32).cyl(1.4, 1.4, 0.1, '#d0633d', 0, 11.33, 0, 32).cyl(1.24, 1.24, 0.02, '#b8452a', 0, 11.39, 0, 32);
-  const dial = letters(0.94, 0.94, [], {
-    back: '#fbfaf3', glow: true, px: 256, draw: (g, W) => {
-      const m = W / 2;
-      g.strokeStyle = '#20242c';
-      g.lineWidth = 9;
-      g.beginPath();
-      g.arc(m, m, m * 0.9, 0, 7);
-      g.stroke();
-      g.fillStyle = '#20242c';
-      for (let i = 0; i < 60; i++) { g.save(); g.translate(m, m); g.rotate((i / 60) * Math.PI * 2); g.fillRect(i % 5 ? -1 : -2.5, -m * 0.84, i % 5 ? 2 : 5, i % 5 ? 6 : 13); g.restore(); }
-      g.textAlign = 'center';
-      g.textBaseline = 'middle';
-      g.font = `700 ${W * 0.13}px ${FONT}`;
-      ['१२', '१', '२', '३', '४', '५', '६', '७', '८', '९', '१०', '११'].forEach((s, i) => g.fillText(s, m + Math.sin((i / 12) * Math.PI * 2) * m * 0.66, m - Math.cos((i / 12) * Math.PI * 2) * m * 0.66 + 3));
-    },
-  });
-  const hand = (w: number, l: number): THREE.BufferGeometry => new Kit().box(w, l, 0.015, '#15181f', 0, l / 2 - 0.05, 0).geometry();
-  const [short, long] = [hand(0.05, 0.27), hand(0.032, 0.39)];
-  const dark = new THREE.MeshBasicMaterial({ color: '#15181f' });
-  const hands: { hour: THREE.Mesh; minute: THREE.Mesh }[] = [];
+  root.position.set(x, y, z);
+  root.rotation.y = TURN;
+  const lit = new Kit();
+  const COLORS = ['#ffd27a', '#ff8a5a', '#9fe08a', '#8ac6ff'];
   for (let i = 0; i < 4; i++) {
-    const ry = (i * Math.PI) / 2;
-    const side = new Kit();
-    pierced(side, [[-0.95, 3.9], [0.95, 3.9], [0.95, 6.3], [-0.95, 6.3]], [arch(0.62, 3.95, 5.95)], GREEN, 1.08, 0.2);
-    pierced(side, [[-0.72, 5.7], [-0.62, 5.7], ...arch(0.62, 5.7, 5.95).slice(1, -1).reverse(), [0.62, 5.7], [0.72, 5.7], ...arch(0.72, 5.7, 6.05).slice(1, -1)], [], '#2f7d58', 1.13, 0.08);
-    pierced(side, [[-0.88, 6.8], [0.88, 6.8], [0.88, 8.92], [-0.88, 8.92]], [arch(0.5, 6.84, 7.36), [[-0.47, 7.73], [0.47, 7.73], [0.47, 8.67], [-0.47, 8.67]]], WHITE, 1, 0.16);
-    side.box(1.1, 0.08, 0.1, '#ffffff', 0, 8.72, 1.02).box(1.1, 0.08, 0.1, '#ffffff', 0, 7.68, 1.02).box(0.08, 1, 0.1, '#ffffff', -0.51, 8.2, 1.02).box(0.08, 1, 0.1, '#ffffff', 0.51, 8.2, 1.02);
-    pierced(side, [[-0.76, 9.36], [0.76, 9.36], [0.76, 10.75], [-0.76, 10.75]], [arch(0.55, 9.4, 10.6)], SAFFRON, 0.88, 0.15);
-    k.stamp(side, 0, 0, 0, ry);
-    const face = new THREE.Group();
-    face.rotation.y = ry;
-    const plate = i ? new THREE.Mesh(dial.geometry, dial.material) : dial;
-    plate.position.set(0, 8.2, 0.94);
-    const [hour, minute] = [new THREE.Mesh(short, dark), new THREE.Mesh(long, dark)];
-    [hour.name, minute.name] = ['civic:hour', 'civic:minute'];
-    hour.position.set(0, 8.2, 0.955);
-    minute.position.set(0, 8.2, 0.968);
-    face.add(plate, hour, minute);
-    const name = letters(2.6, 0.36, [{ text: 'कारगिल चौक', y: 0.56, size: 0.66, x: 0.25 }, { text: 'KARGIL CHOWK', y: 0.56, size: 0.4, x: 0.72 }], { back: NAVY, px: 768 });
-    name.position.set(0, 3.64, 1.385);
-    face.add(name);
-    root.add(face);
-    hands.push({ hour, minute });
-    const [sx, sz] = [Math.sin(ry), Math.cos(ry)];
-    lit.box(0.34, 0.05, 0.05, '#fff1cf', 0, 0, 0, [0, ry, 0], [sx * 1.6, 6.2, sz * 1.6]);
+    const [s, c] = [Math.sin((i * Math.PI) / 2), Math.cos((i * Math.PI) / 2)];
+    const at = (px: number, pz: number): [number, number] => [px * c + pz * s, pz * c - px * s];
+    for (let k = 0; k <= 34; k++) {
+      const [up, turn] = [Math.min(10, k, 34 - k), Math.max(0, Math.min(14, k - 10)) / 14];
+      const [bx, bz] = at(Math.cos(turn * Math.PI) * 1.08, 1.5 - (up === 10 ? 0.06 : up * 0.006));
+      lit.box(0.035, 0.05, 0.035, COLORS[k % 4], bx, up < 10 ? 0.8 + up * 0.24 : 3.2 + Math.sin(turn * Math.PI) * 1.08, bz);
+    }
+    for (const e of [-0.95, 0.95]) { const [bx, bz] = at(e, 1.56); lit.box(0.24, 0.14, 0.03, '#fff3d6', 0, 0, 0, [0, (i * Math.PI) / 2, 0], [bx, 5.66, bz]); }
   }
-  k.tube([[0.9, 8.4, 0.95], [1.25, 8.35, 1.2], [1.5, 8.2, 1.3]], 0.02, '#4a4d50', 4).box(0.12, 0.1, 0.22, '#d8dadb', 1.5, 8.15, 1.34).tube([[-0.95, 7.7, 0.9], [-1.3, 7.72, 1.05]], 0.02, '#4a4d50', 4).cyl(0.1, 0.05, 0.14, '#d8dadb', -1.34, 7.7, 1.08, 10);
-  root.add(plain(k), t.dark(lit));
+  root.add(site('chowk-tower'), t.dark(lit));
   play.scene.add(root);
   city.roofs.add(root);
-  city.tower = root;
-  const lamps = pools(play.world, t, [[at.x + 2.6, at.z + 2.6, 6.5, '#ffd9a0'], [at.x - 2.8, at.z - 2.4, 6.5, '#d9ffe3']]);
-  play.scene.add(lamps);
-  let shown = -1;
-  t.moving.push({
-    x: at.x, z: at.z, far: 150, run: () => {
-      const now = Math.floor(play.hour * 240);
-      if (now === shown) return;
-      shown = now;
-      for (const { hour, minute } of hands) { hour.rotation.z = (-play.hour / 12) * Math.PI * 2; minute.rotation.z = -(play.hour % 1) * Math.PI * 2; }
-    },
-  });
+  const [s, c] = [Math.sin(TURN), Math.cos(TURN)];
+  const corner = ([a, b]: P2): P2 => [x + (a * c + b * s) * RAIL, z + (b * c - a * s) * RAIL];
+  const ends = ([[-1, -1], [1, -1], [1, 1], [-1, 1]] as P2[]).map(corner);
+  world.block(ends.map(([x0, z0], i) => { const [x1, z1] = ends[(i + 1) % 4]; return { x0, z0, x1, z1, r: 0.1 }; }));
+  world.block([{ x0: x, z0: z, x1: x, z1: z, r: 1.6 }]);
+  play.scene.add(pools(world, t, [[x + 2.9, z + 2.9, 6.5, '#ffd9a0'], [x - 3.1, z - 2.7, 6.5, '#ffcf9a']]));
 }
 
 /** The green direction sign over NH-333A for drivers coming into town. */
