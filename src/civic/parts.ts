@@ -4,6 +4,7 @@ import { canvas, FONT, texture } from '../city';
 import { CLIP, glow, Kit, makeVehicle, paint, SPECS, type V3, type VehicleKind } from '../models';
 import type { Play } from '../play';
 import type { Plan } from '../rooms';
+import { ground } from '../street/masonry';
 import { inRing, rng, type Building, type World } from '../world';
 
 export type P2 = [number, number];
@@ -253,6 +254,7 @@ export function letters(w: number, h: number, lines: Line[], o: { back?: string;
 }
 
 type Ground = 'pavers' | 'grass' | 'concrete' | 'asphalt';
+type Photo = 'blocks' | 'turf' | 'tar';
 const floors = new Map<Ground, THREE.MeshLambertMaterial>();
 /** Shared textured materials for paths, lawns and forecourts. */
 export function floor(kind: Ground): THREE.MeshLambertMaterial {
@@ -271,7 +273,7 @@ export function floor(kind: Ground): THREE.MeshLambertMaterial {
 }
 
 /** Lays an outline (world metres) on the ground, cut along the terrain's own triangles so it neither floats nor sinks. */
-export function drape(w: World, ring: P2[], lift: number, kind: Ground, tile: number, tint = '#ffffff'): THREE.Mesh {
+export function drape(w: World, ring: P2[], lift: number, kind: Ground | Photo, tile: number, tint = '#ffffff'): THREE.Mesh {
   const { x0, z0, step } = w.raw.grid;
   const [xs, zs] = [ring.map((p) => p[0]), ring.map((p) => p[1])];
   const [pos, uv]: [number[], number[]] = [[], []];
@@ -305,7 +307,7 @@ export function drape(w: World, ring: P2[], lift: number, kind: Ground, tile: nu
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   g.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
   const k = new Kit().add(g, tint);
-  const m = k.mesh(floor(kind));
+  const m = k.mesh(kind === 'blocks' || kind === 'turf' || kind === 'tar' ? ground(kind) : floor(kind));
   m.castShadow = false;
   return m;
 }

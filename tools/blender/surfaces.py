@@ -67,3 +67,15 @@ def make(out):
     plaster = even(grey(read("white_plaster_02")) + 0.6 * grey(read("painted_plaster_wall")), 0.5, 0.11, 60, 0.3)
     concrete = even(grey(read("dirty_concrete")), 0.5, 0.15, 90, 0.7)
     write(np.concatenate([plaster, concrete, clouds(1024, 5, 1.55)], -1), out / "grain.jpg", 90)
+    # Broken stone of the track, slabs of the platforms, bare concrete.
+    write(even(read("gravel_stones") + 0.12, (0.47, 0.435, 0.4), 0.15, keep=0.5), out / "ballast.jpg")
+    write(read("gravel_stones", "nor_gl"), out / "ballast-slopes.jpg", 84)
+    write(even(read("concrete_pavement_02"), (0.56, 0.555, 0.54), 0.075, keep=0.6), out / "paving.jpg")
+    write(read("concrete_pavement_02", "nor_gl"), out / "paving-slopes.jpg", 84)
+    write(even(read("brushed_concrete"), (0.6, 0.585, 0.56), 0.07, keep=0.6), out / "concrete.jpg")
+    write(read("brushed_concrete", "nor_gl"), out / "concrete-slopes.jpg", 84)
+    # Zigzag blocks and thin grass on earth, in front of the station.
+    write(even(read("concrete_pavers"), (0.6, 0.53, 0.4), 0.1, keep=0.6), out / "blocks.jpg")
+    write(read("concrete_pavers", "nor_gl"), out / "blocks-slopes.jpg", 84)
+    write(even(read("grass_ground"), (0.46, 0.39, 0.26), 0.1, keep=0.6), out / "turf.jpg")
+    write(read("grass_ground", "nor_gl"), out / "turf-slopes.jpg", 84)

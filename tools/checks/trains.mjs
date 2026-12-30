@@ -47,9 +47,9 @@ export default async ({ page, expect, shot, go, enter }) => {
   await rush(24);
   const came = await until(() => { const g = window.goddaTrains; return g.d.trains.some((t) => t.phase === 'at' && t.odo > 1500); }, 16000);
   await rush(1);
-  const stop = await at(() => { const { d, rakes } = window.goddaTrains; const t = d.trains.find((q) => q.phase === 'at' && q.odo > 1500); if (!t) return null; const r = rakes.get(t); const [a, b] = [r.units[0], r.units[r.units.length - 1]]; return { no: (t.visit.in ?? t.visit.out).no, face: t.face + 1, v: t.v, off: Math.abs(t.s - d.goal(t)), mid: (a.z + b.z) / 2, cars: r.units.length, len: t.len }; });
+  const stop = await at(() => { const { d, rakes } = window.goddaTrains; const t = d.trains.find((q) => q.phase === 'at' && q.odo > 1500); if (!t) return null; const r = rakes.get(t); const [a, b] = [r.units[0], r.units[r.units.length - 1]]; return { no: (t.visit.in ?? t.visit.out).no, back: (t.visit.out ?? t.visit.in).no, face: t.face + 1, v: t.v, off: Math.abs(t.s - d.goal(t)), mid: (a.z + b.z) / 2, cars: r.units.length, len: t.len }; });
   expect(came && stop && stop.v === 0 && stop.off < 0.05 && Math.abs(stop.mid + 48) < 6, `${stop?.no} came in by itself and stopped at platform ${stop?.face}: ${stop?.cars} vehicles, ${Math.round(stop?.len)} m, ${(stop?.off * 100).toFixed(1)} cm from its mark`);
-  const told = await until((no) => window.goddaTrains.sound.last.includes(no) && [...document.querySelectorAll('#hud *')].some((e) => e.childElementCount === 0 && e.textContent.includes(window.goddaTrains.sound.last.slice(24, 60))), 9000, stop?.no);
+  const told = await until((nos) => nos.some((no) => window.goddaTrains.sound.last.includes(no)) && [...document.querySelectorAll('#hud *')].some((e) => e.childElementCount === 0 && e.textContent.includes(window.goddaTrains.sound.last.slice(24, 60))), 9000, [stop?.no, stop?.back]);
   expect(told, `the arrival is announced on screen in words: ${await at(() => window.goddaTrains.sound.last)}`);
   await shot('arrived', 0.5);
 

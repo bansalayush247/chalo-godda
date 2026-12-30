@@ -4,7 +4,7 @@ import { models } from './models';
 import { picture, shines } from './surfaces';
 
 /** The things of one set share one picture. */
-export const SETS = ['stalls', 'wares', 'fittings', 'machines', 'decor'] as const;
+export const SETS = ['stalls', 'wares', 'fittings', 'machines', 'decor', 'station'] as const;
 export type SetName = (typeof SETS)[number];
 interface Shape { p: ArrayLike<number>; n: ArrayLike<number>; uv: ArrayLike<number> | null; c: ArrayLike<number> | null; ix: ArrayLike<number>; of?: SetName }
 interface Pile { at: number; parts: [string, ...number[]][] }
@@ -40,6 +40,7 @@ async function load(of: SetName): Promise<void> {
   const [set, list, light, m] = await Promise.all([models(of), piled ? file(`${of}-piles.json`).then((r) => r.json() as Promise<Record<string, Pile>>) : {}, piled ? file(`${of}-piles.bin`).then((r) => r.arrayBuffer()) : new ArrayBuffer(0), coat(of)]);
   looks.set(of, m);
   for (const [name, g] of set) {
+    if (shapes.has(name)) throw new Error(`two things are called ${name}`);
     const get = (k: string): ArrayLike<number> | null => (g.attributes[k] as THREE.BufferAttribute | undefined)?.array ?? null;
     if (/^(chair-wood|sack-open)/.test(name)) (get('color') as Uint8Array).forEach((_, i, c) => { if (i % 4 === 0) c[i] = 255; });
     shapes.set(name, { p: get('position') ?? [], n: get('normal') ?? [], uv: get('uv'), c: get('color'), ix: (g.index as THREE.BufferAttribute).array, of });
@@ -134,7 +135,7 @@ export class Scene {
     this.list.push({ name, m, tint: paint(name, tint) });
     return this;
   }
-  private join(end: '' | '-far' | '-glass'): THREE.BufferGeometry | null {
+  join(end: '' | '-far' | '-glass'): THREE.BufferGeometry | null {
     const all = this.list.filter((q) => shapes.has(q.name + end)).map((q) => ({ ...q, s: shape(q.name + end) }));
     const count = all.reduce((n, q) => n + q.s.p.length / 3, 0);
     if (!count) return null;
@@ -159,6 +160,7 @@ export class Scene {
     if (end !== '-glass') g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)).setAttribute('color', new THREE.BufferAttribute(c, 3));
     return g;
   }
+  /** far: where the simpler shapes take over, in metres. */
   build(far = 24): THREE.Group {
     const group = new THREE.Group();
     const lod = new THREE.LOD();
@@ -173,5 +175,21 @@ export class Scene {
     const g = this.join('-glass');
     if (g) { const m = new THREE.Mesh(g, clear); m.renderOrder = 1; group.add(m); }
     return group;
+  }
+}
+
+/** Things of one set spread over a wide place, joined in fields so that only the close ones are drawn in full. */
+export class Fields {
+  private all = new Map<string, { scene: Scene; x: number; y: number; z: number }>();
+  constructor(private wide = 30, private far = 46) {}
+  put(name: string, x: number, y: number, z: number, ry = 0, tint = '', size: Scale = 1, rx = 0, rz = 0): this {
+    const key = `${Math.floor(x / this.wide)},${Math.floor(z / this.wide)}`;
+    let f = this.all.get(key);
+    if (!f) this.all.set(key, (f = { scene: new Scene(), x: Math.round(x), y, z: Math.round(z) }));
+    f.scene.put(name, x - f.x, y - f.y, z - f.z, ry, tint, size, rx, rz);
+    return this;
+  }
+  groups(): THREE.Group[] {
+    return [...this.all.values()].map((f) => { const g = f.scene.build(this.far); g.position.set(f.x, f.y, f.z); return g; });
   }
 }

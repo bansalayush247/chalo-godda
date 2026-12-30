@@ -19,7 +19,9 @@ SURFACES = (
     "damaged_plaster red_brick_03 painted_metal_shutter rusty_metal_shutter worn_corrugated_iron concrete_wall_008 "
     "dirty_concrete clay_roof_tiles_02 tree_bark_03 chinese_hackberry_bark palm_tree_bark wood_peeling_paint_weathered "
     "hessian_230 weathered_planks blue_painted_planks wood_table_worn rusty_metal_02 "
-    "clay_floor_001 concrete_floor_worn_001 plywood terry_cloth wood_floor_worn"
+    "clay_floor_001 concrete_floor_worn_001 plywood terry_cloth wood_floor_worn "
+    "metal_plate gravel_stones sandstone_blocks_08 concrete_pavement_02 brushed_concrete concrete_pavers "
+    "grass_ground"
 ).split()
 PLANTS = "tree_small_02 jacaranda_tree island_tree_01 pachira_aquatica_01 weed_plant_02 grass_medium_01 grass_medium_02".split()
 THINGS = (

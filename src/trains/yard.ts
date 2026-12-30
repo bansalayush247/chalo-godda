@@ -1,13 +1,35 @@
 import * as THREE from 'three';
 import { board, canvas, texture } from '../city';
+import { box, pierced, wrap, type P2 } from '../civic/parts';
 import { CLIP, glow, Kit, type V3 } from '../models';
 import type { Play, Stop } from '../play';
+import { ground, plaster } from '../street/masonry';
+import { Fields, Scene } from '../street/props';
 import type { Dispatcher, Train } from './dispatch';
 import type { P3, Tracks } from './line';
 
 const at: P3 = { x: 0, y: 0, z: 0 };
 const [RED, AMBER, GREEN] = [0, 1, 2];
 const COLORS = ['#ff2b1c', '#ffb020', '#35e06a'];
+
+/** Plastered walls round a rectangle from y0 to y1, with modelled windows and doors: [name, metres along the wall, height]. */
+function walls(k: Kit, things: Fields, [x0, z0, x1, z1]: [number, number, number, number], y0: number, y1: number, color: string, fit: (L: number, side: number) => [string, number, number][]): void {
+  const sizes: Record<string, [number, number]> = { 'window-barred': [1.5, 1.4], 'window-wide': [2.6, 1.3] };
+  const ring: P2[] = [[x0, z1], [x1, z1], [x1, z0], [x0, z0]];
+  wrap(k, new Kit(), ring, (q, _, L, i) => {
+    const [ax, az] = ring[i];
+    const [bx, bz] = ring[(i + 1) % 4];
+    const ry = Math.atan2(az - bz, bx - ax);
+    const holes: P2[][] = [];
+    for (const [name, u, y] of fit(L, i)) {
+      const size = sizes[name];
+      const out = size ? 0 : 0.12;
+      if (size) holes.push(box([u - size[0] / 2, y, u + size[0] / 2, y + size[1]]));
+      things.put(name, ax + u * Math.cos(ry) + out * Math.sin(ry), y, az - u * Math.sin(ry) + out * Math.cos(ry), ry + Math.PI, size ? '#e9e6da' : '#4d6a58');
+    }
+    pierced(q, [[0, y0], [L, y0], [L, y1], [0, y1]], holes, color);
+  });
+}
 
 interface Signal { lamps: THREE.Mesh[]; show: (d: Dispatcher) => number }
 
@@ -42,15 +64,13 @@ export class Yard {
         const d = Math.hypot(at.x - x, at.z - z);
         if (d < gap) [gap, turn, y] = [d, -w.dir(end ? w.len - 3 : 1) + (end ? 0 : Math.PI), at.y];
       }
-      const k = new Kit();
-      const put = (w: number, h: number, d: number, c: string, a: number, b: number, e: number, tilt = 0): void => { k.box(w, h, d, c, 0, 0, 0, [tilt, turn, 0], [x + a * Math.cos(turn) + e * Math.sin(turn), y + b, z - a * Math.sin(turn) + e * Math.cos(turn)]); };
-      for (const s of [-0.84, 0.84]) { put(0.14, 1.5, 0.14, '#5b4a3f', s, 0.55, 0.4); put(0.12, 1.9, 0.12, '#5b4a3f', s, 0.45, 1.1, 0.75); }
-      for (let i = 0; i < 6; i++) put(0.46, 0.42, 0.22, i % 2 ? '#f2efe6' : '#c22a20', -1.15 + i * 0.46, 1.08, 0.3);
-      put(0.4, 0.3, 0.1, '#c22a20', 0, 1.5, 0.3);
-      k.add(new THREE.ConeGeometry(2.4, 1.3, 9), '#8d7a5c', 0, 0, 0, undefined, [x - Math.sin(turn) * 2.6, y - 0.1, z - Math.cos(turn) * 2.6]);
-      const mesh = k.mesh();
-      scene.add(mesh);
-      city.streamed.push({ x, z, far: 400, o: mesh });
+      const stop = new Scene().put('buffer-stop', 0, 0, 0, Math.PI).build(40);
+      const heap = new Kit().lathe([[3.1, -1.1], [2.3, -0.55], [1.5, -0.08], [0.7, 0.2], [0, 0.27]], '#b5b2a6', 0, 0, -3, 26).mesh(ground('turf'));
+      const all = new THREE.Group().add(stop, heap);
+      all.position.set(x, y, z);
+      all.rotation.y = turn;
+      scene.add(all);
+      city.streamed.push({ x, z, far: 500, o: all });
       world.block([{ x0: x - Math.cos(turn), z0: z + Math.sin(turn), x1: x + Math.cos(turn), z1: z - Math.sin(turn), r: 0.5 }]);
     }
   }
@@ -64,15 +84,11 @@ export class Yard {
     const h = w.dir(s);
     const [x, y, zz] = [at.x + Math.cos(h) * side, at.y, at.z + Math.sin(h) * side];
     const turn = -h + (look > 0 ? 0 : Math.PI);
-    const k = new Kit().cyl(0.09, 0.12, 5.2, '#c9cdd0', 0, 2.3, 0, 10).box(0.6, 0.6, 0.6, '#b9b3a6', 0, -0.3, 0).box(0.5, 1.35, 0.16, '#141516', 0, 5.2, 0).box(0.34, 0.3, 0.05, '#f2efe6', 0, 3.6, 0.12).box(0.24, 0.05, 0.02, '#1b1b1c', 0, 3.6, 0.155);
-    for (let i = 0; i < 3; i++) k.cyl(0.13, 0.13, 0.2, '#141516', 0, 0, 0, 12, [Math.PI / 2, 0, 0], [0, 5.62 - i * 0.42, 0.14]).cyl(0.09, 0.09, 0.02, '#3a3d3f', 0, 0, 0, 12, [Math.PI / 2, 0, 0], [0, 5.62 - i * 0.42, 0.22]);
-    for (let i = 0; i < 9; i++) k.box(0.36, 0.025, 0.025, '#8e9396', 0, 0.5 + i * 0.42, -0.16);
-    for (const e of [-0.17, 0.17]) k.box(0.025, 4.1, 0.025, '#8e9396', e, 2.2, -0.16);
-    const post = k.mesh();
+    const post = new Scene().put('signal', 0, 0, 0, Math.PI).build(60);
     post.position.set(x, y, zz);
     post.rotation.y = turn;
     const order = [GREEN, AMBER, RED];
-    const lamps = order.map((c, i) => { const m = new THREE.Mesh(new THREE.SphereGeometry(0.115, 10, 8), new THREE.MeshBasicMaterial({ color: COLORS[c] })); m.position.set(0, 5.62 - i * 0.42, 0.2); m.visible = false; post.add(m); return m; });
+    const lamps = order.map((c, i) => { const m = new THREE.Mesh(new THREE.SphereGeometry(0.112, 16, 10).scale(1, 1, 0.35), new THREE.MeshBasicMaterial({ color: COLORS[c], toneMapped: false })); m.position.set(0, 5.62 - i * 0.42, 0.125); m.visible = false; post.add(m); return m; });
     scene.add(post);
     city.streamed.push({ x, z: zz, far: 900, o: post });
     world.block([{ x0: x, z0: zz, x1: x, z1: zz, r: 0.2 }]);
@@ -99,16 +115,26 @@ export class Yard {
     const [L, D] = [Math.hypot(q[2] - q[0], q[3] - q[1]), Math.hypot(q[4] - q[2], q[5] - q[3])];
     const turn = -Math.atan2(q[3] - q[1], q[2] - q[0]);
     const y = Math.max(world.ground(q[0], q[1]), world.ground(q[4], q[5])) - 0.1;
-    const k = new Kit().box(L, 3.4, D, '#e2c9a0', 0, 1.7, 0).box(L + 0.1, 0.7, D + 0.1, '#8a4a38', 0, 0.35, 0).box(L + 0.8, 0.18, D + 0.8, '#b9b3a6', 0, 3.45, 0);
-    k.box(L * 0.5, 3, D - 0.6, '#ead9b8', -L * 0.2, 5, 0).box(L * 0.5 + 1.2, 0.2, D + 0.7, '#b9b3a6', -L * 0.2, 6.6, 0).box(L * 0.5 + 0.06, 1.3, D - 0.54, '#22303a', -L * 0.2, 5.5, 0);
-    for (let i = 0; i <= 8; i++) k.box(0.12, 1.34, D - 0.48, '#e9e3d2', -L * 0.45 + (L * 0.5 * i) / 8, 5.5, 0);
-    for (const s of [-1, 1]) for (let i = 0; i < 7; i++) k.box(1.1, 1.2, 0.06, i === 3 ? '#5b4632' : '#2a363d', -L / 2 + 2 + (i * (L - 4)) / 6, 1.95, s * (D / 2 + 0.02)).box(1.3, 0.08, 0.3, '#b9b3a6', -L / 2 + 2 + (i * (L - 4)) / 6, 2.65, s * (D / 2 + 0.1));
-    for (let i = 0; i < 18; i++) k.box(0.32, 0.06, 1.1, '#a49d90', L / 2 - 1 - i * 0.32, 0.2 + i * 0.19, D / 2 + 0.7);
-    k.box(6.8, 0.06, 0.06, '#c9b23a', 0, 0, 0, [0, 0, -0.535], [L / 2 - 3.8, 2.8, D / 2 + 1.25]).cyl(0.05, 0.05, 6, '#8e9396', L / 2 - 1.2, 6.2, 0, 8).box(1.4, 0.05, 0.05, '#8e9396', L / 2 - 1.2, 8.6, 0);
-    const mesh = k.mesh();
+    const k = new Kit();
+    const [things, plain] = [new Fields(60, 44), new Kit()];
+    const [wall, band, brick, roof] = ['#c6d3b4', '#ead9a6', '#b0604a', '#a9a398'];
+    walls(k, things, [-L / 2, -D / 2, L / 2, D / 2], -0.6, 3.4, wall, (l, i) => {
+      if (i % 2) return l > 3 ? [['window-barred', l / 2, 1]] : [];
+      const n = Math.max(2, Math.floor((l - 1) / 2.6));
+      return Array.from({ length: n }, (_, q): [string, number, number] => { const u = (l * (q + 0.5)) / n; return q === Math.floor(n / 2) ? ['steel-door', u, 0.05] : ['window-barred', u, 1]; });
+    });
+    k.box(L + 0.1, 0.9, D + 0.1, brick, 0, -0.05, 0).box(L + 0.9, 0.16, D + 0.9, roof, 0, 3.46, 0).box(L + 0.94, 0.24, D + 0.94, band, 0, 3.36, 0);
+    const [u0, u1] = [-L * 0.45, L * 0.05];
+    walls(k, things, [u0, -D / 2 + 0.3, u1, D / 2 - 0.3], 3.5, 6.5, wall, (l) => { const n = Math.floor(l / 2.75); return Array.from({ length: n }, (_, q): [string, number, number] => ['window-wide', (l * (q + 0.5)) / n, 4.75]); });
+    k.box(u1 - u0 + 1.3, 0.18, D + 0.8, roof, (u0 + u1) / 2, 6.6, 0).box(u1 - u0 + 1.34, 0.3, D + 0.84, band, (u0 + u1) / 2, 6.5, 0);
+    for (let i = 0; i < 18; i++) k.box(0.34, 0.19 * (i + 1) + 0.5, 1.1, '#b5aea0', L / 2 - 1 - i * 0.32, 0.095 * (i + 1) - 0.25, D / 2 + 0.7);
+    for (let i = 0; i < 5; i++) things.put('handrail', L / 2 - 1.5 - i * 1.15, 0.5 + i * 0.68, D / 2 + 1.2, Math.PI / 2, '', [1, 1, 1.35], 0.535);
+    things.put('airunit', u0 + 1.2, 3.75, D / 2 - 0.3, Math.PI);
+    things.put('pipe', -L / 2 + 0.5, 0.2, -D / 2, 0, '#d9d6cb');
+    plain.cyl(0.05, 0.05, 6, '#8e9396', L / 2 - 1.2, 6.2, 0, 10).box(1.4, 0.05, 0.05, '#8e9396', L / 2 - 1.2, 8.6, 0).box(0.9, 0.04, 0.04, '#8e9396', L / 2 - 1.2, 8.9, 0);
     const sign = board('सिग्नल केबिन', 'SIGNAL CABIN', 3, 3.6, 0.8);
-    sign.position.set(-L * 0.2, 4.15, -D / 2 - 0.12);
-    const both = new THREE.Group().add(mesh, sign);
+    sign.position.set(-L * 0.2, 4.12, -D / 2 + 0.24);
+    const both = new THREE.Group().add(k.mesh(plaster()), plain.mesh(), sign, ...things.groups());
     both.position.set(x, y, z);
     both.rotation.y = turn;
     if (old) { this.play.rooms.force.set(old.index, '-'); city.replace(old.index, both, 1100); return; }
@@ -133,6 +159,7 @@ export class Yard {
     const pt = (a: number, b: number): [number, number] => [o.x + ux * a + uz * b, o.z + uz * a - ux * b];
     const turn = -Math.atan2(ux, -uz);
     const k = new Kit();
+    const things = new Fields(60, 40);
     const put = (w: number, h: number, d: number, color: string, a: number, b: number, up: number, tilt: V3 = [0, 0, 0]): void => { const [x, z] = pt(a, b); k.box(w, h, d, color, 0, 0, 0, [tilt[0], turn + tilt[1], tilt[2]], [x, up, z]); };
     const low = (a: number): number => world.ground(...pt(a, 0)) + 0.13;
     put(o.half * 2, 0.24, 1.5, '#8d877b', 0, 0, o.y - 0.13);
@@ -147,26 +174,23 @@ export class Yard {
     for (const e of [-1, 1]) {
       const [x, z] = pt(e * 6.4, -e * (o.half + 0.5));
       const y = world.ground(x, z);
-      k.box(0.42, 1.25, 0.42, '#e8c22c', 0, y + 0.6, 0, undefined, [x, 0, z]);
       const long = o.half * 2 + 1;
-      const arm = new Kit();
-      for (let i = 0; i < 7; i++) arm.box((long / 7), 0.11, 0.09, i % 2 ? '#f2efe6' : '#c9281f', (i + 0.5) * (long / 7), 0, 0);
-      arm.box(0.9, 0.4, 0.3, '#4b4f52', -0.6, 0, 0).cyl(0.12, 0.12, 0.05, '#c9281f', 0, 0, 0, 12, [Math.PI / 2, 0, 0], [long * 0.5, 0.2, 0]);
-      for (let i = 1; i < 7; i++) arm.box(0.02, 0.5, 0.02, '#8e9396', (i * long) / 7, -0.28, 0);
-      const boom = new THREE.Group().add(arm.mesh());
+      const boom = new Scene().put('arm', 0, 0, 0.32, Math.PI, '', [long / 7, 1, 1]).build(60);
       boom.position.set(x, y + 1.12, z);
       boom.rotation.order = 'YXZ';
       const [tx, tz] = pt(e * 6.4, e * (o.half + 0.5));
       boom.rotation.y = -Math.atan2(tz - z, tx - x);
+      things.put('barrier', x - o.x, y - o.y, z - o.z, boom.rotation.y);
       scene.add(boom);
       city.streamed.push({ x, z, far: 700, o: boom });
       this.booms.push(boom);
       const [sx, sz] = pt(e * 7.4, e * (o.half + 0.9));
       const sy = world.ground(sx, sz);
-      k.cyl(0.06, 0.07, 3.1, '#f2efe6', sx, sy + 1.5, sz, 8).box(0.76, 0.3, 0.1, '#1b1b1c', 0, 0, 0, [0, turn, 0], [sx, sy + 2.5, sz]);
+      const face = turn + (e > 0 ? Math.PI : 0);
+      things.put('warner', sx - o.x, sy - o.y, sz - o.z, face + Math.PI);
       const stop = board('रुकिए, देखिए', 'STOP, LOOK', 1, 1.5, 0.55);
-      stop.position.set(sx, sy + 3, sz);
-      stop.rotation.y = turn + (e > 0 ? Math.PI : 0);
+      stop.position.set(sx + 0.1 * Math.sin(face), sy + 2.98, sz + 0.1 * Math.cos(face));
+      stop.rotation.y = face;
       scene.add(stop);
       city.streamed.push({ x: sx, z: sz, far: 250, o: stop });
       const [px, pz] = pt(e * 6.9, -e * 1.6);
@@ -176,18 +200,19 @@ export class Yard {
     }
     const [hx, hz] = pt(11, o.half + 5.5);
     const hy = world.ground(hx, hz);
-    const turned = (w: number, h: number, d: number, color: string, a: number, up: number, b: number): void => { k.box(w, h, d, color, a, up, b, [0, turn, 0], [hx, hy, hz]); };
-    turned(3.6, 2.9, 3.2, '#ead9a8', 0, 1.35, 0);
-    turned(3.7, 0.7, 3.3, '#8a4a38', 0, 0.3, 0);
-    turned(4.4, 0.16, 4, '#b9b3a6', 0, 2.86, 0);
-    turned(0.06, 2, 0.95, '#3f5d4a', -1.82, 1.05, 0.5);
-    turned(0.06, 0.9, 0.9, '#22303a', -1.82, 1.6, -0.9);
-    turned(1, 0.9, 0.06, '#22303a', 0, 1.6, 1.62);
-    turned(1.4, 0.08, 0.5, '#8a6a48', -2.4, 0.42, -1.4);
+    const [hut, parts] = [new Kit(), new Fields(60, 40)];
+    walls(hut, parts, [-1.8, -1.6, 1.8, 1.6], -0.6, 2.8, '#c6d3b4', (l, i) => (i === 3 ? [['steel-door', l / 2 + 0.4, 0.05]] : [['window-barred', l / 2, 0.95]]));
+    hut.box(3.7, 0.9, 3.3, '#b0604a', 0, -0.05, 0).box(4.5, 0.14, 4.1, '#a9a398', 0, 2.88, 0).box(4.54, 0.22, 4.14, '#ead9a6', 0, 2.78, 0);
+    parts.put('bench-stone', -2.6, 0, -1.2, -Math.PI / 2).put('bins', 2.4, 0, 1.2, Math.PI / 2);
+    const house = new THREE.Group().add(hut.mesh(plaster()), ...parts.groups());
+    house.position.set(hx, hy, hz);
+    house.rotation.y = turn;
+    scene.add(house);
+    city.streamed.push({ x: hx, z: hz, far: 900, o: house });
     world.block([[-1.8, -1.6, 1.8, -1.6], [1.8, -1.6, 1.8, 1.6], [1.8, 1.6, -1.8, 1.6], [-1.8, 1.6, -1.8, -1.6]].map(([a, b, c2, d]) => { const f = (p: number, q: number): [number, number] => [hx + p * Math.cos(turn) + q * Math.sin(turn), hz - p * Math.sin(turn) + q * Math.cos(turn)]; const [p0, p1] = [f(a, b), f(c2, d)]; return { x0: p0[0], z0: p0[1], x1: p1[0], z1: p1[1], r: 0.1 }; }));
-    const mesh = k.mesh();
+    const mesh = new THREE.Group().add(k.mesh(plaster()), ...things.groups().map((g) => { g.position.add(new THREE.Vector3(o.x, o.y, o.z)); return g; }));
     const red = new Kit();
-    for (const e of [-1, 1]) { const [sx, sz] = pt(e * 7.4, e * (o.half + 0.9)); const sy = world.ground(sx, sz) + 2.5; for (const q of [-0.2, 0.2]) for (const f of [-1, 1]) red.ball(0.09, '#ff2b1c', 0, 0, 0).last((g) => g.translate(sx + q * Math.cos(turn) + f * 0.06 * Math.sin(turn), sy, sz - q * Math.sin(turn) + f * 0.06 * Math.cos(turn))); }
+    for (const e of [-1, 1]) { const [sx, sz] = pt(e * 7.4, e * (o.half + 0.9)); const sy = world.ground(sx, sz) + 2.5; const face = turn + (e > 0 ? Math.PI : 0); for (const q of [-0.2, 0.2]) red.ball(0.085, '#ff2b1c', sx + q * Math.cos(face) + 0.08 * Math.sin(face), sy, sz - q * Math.sin(face) + 0.08 * Math.cos(face), undefined, 12); }
     this.flash = red.mesh(glow);
     this.flash.visible = false;
     scene.add(mesh, this.flash);

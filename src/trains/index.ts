@@ -26,11 +26,11 @@ export const trains: Install = (play) => {
   const heard: [Event, Train][] = [];
   const d = new Dispatcher(tracks.ways, mid, [440, 440, 640].map((z, w) => across(w, z)), across(1, 900), size, (e, t) => { if (t && e !== 'gone') heard.push([e, t]); });
   const now = (): number => play.day * 24 + play.hour;
-  layTracks(play, tracks);
+  const swarms = layTracks(play, tracks);
   boxBridges(play, tracks.ways[1]);
   const screens = new Screens();
   const station = buildStation(play, tracks, screens.indicator.face, screens.time.face);
-  hangWires(play, tracks, [0, 2].map((w) => ({ way: tracks.ways[w], from: across(w, w ? 700 : 490), to: across(w, -400) })));
+  swarms.push(...hangWires(play, tracks, [0, 2].map((w) => ({ way: tracks.ways[w], from: across(w, w ? 700 : 490), to: across(w, -400) }))));
   begin(play, station);
   let last = now();
   d.settle(last);
@@ -90,6 +90,7 @@ export const trains: Install = (play) => {
     update: (dt) => {
       for (let i = 0; i < rush; i++) step(dt);
       sync();
+      for (const s of swarms) s.update(me.x, me.z);
       heard.splice(0).forEach(follow);
       ride.update(dt);
       const dist = Math.hypot(me.x + 2205, Math.max(0, Math.abs(me.z - 20) - 160));
@@ -102,6 +103,7 @@ export const trains: Install = (play) => {
       life.eye();
       life.shine(dt, dist);
       night.visible = play.light < 0.45 && dist < 700;
+      station.shine.visible = play.light < 0.5 && dist < 1000;
       boards(dt);
     },
   };

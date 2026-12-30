@@ -47,6 +47,8 @@ export class Trees {
   private spot = { value: new THREE.Vector2(1e6, 1e6) };
   /** How far the leaves of each kind reach at every sixteenth of its height, for a tree one metre tall. */
   private spread: number[][] = [];
+  /** Places with a growth of their own: 0 for paved ground, 1 for a thin lawn. */
+  readonly beds: { covers: (x: number, z: number) => boolean; grow: number }[] = [];
   private beside: { x: number; y: number; z: number; h: number; kind: number }[] = [];
   private constructor(private w: World, private scene: THREE.Scene, shapes: Map<string, THREE.BufferGeometry>, leaves: THREE.Texture, bark: THREE.Texture, slopes: THREE.Texture, far: THREE.Texture, out: Streamed[]) {
     const [leaf, wood] = [leafy(leaves), new THREE.MeshStandardMaterial({ map: bark, normalMap: slopes, vertexColors: true, roughness: 1 })];
@@ -178,12 +180,13 @@ export class Trees {
         const a = luck(i, j);
         const [px, pz] = [(i + luck(i + 9, j)) * STEP, (j + luck(i, j + 9)) * STEP];
         const patch = Math.sin(px * 0.11 + Math.sin(pz * 0.07) * 2) * Math.sin(pz * 0.13 + 1.3);
-        if (a > 0.1 + Math.max(0, patch) * 0.5 || Math.hypot(px - x, pz - z) > R) continue;
+        const bed = this.beds.find((o) => o.covers(px, pz));
+        if (a > (bed ? bed.grow * (0.5 + patch * 0.35) : 0.1 + Math.max(0, patch) * 0.5) || Math.hypot(px - x, pz - z) > R) continue;
         const n = w.nearest(px, pz, 12);
         if ((n && n.dist < n.road.w / 2 + 0.7) || w.buildingAt(px, pz)) continue;
         const kind = a * 97 % 1 < 0.42 ? 1 : a * 97 % 1 < 0.85 ? 0 : 2;
         if (count[kind] >= 900) continue;
-        const s = 0.22 + luck(i + 3, j + 5) * 0.34;
+        const s = (0.22 + luck(i + 3, j + 5) * 0.34) * (bed ? 0.6 : 1);
         m.compose(p.set(px, w.ground(px, pz) - 0.01, pz), q.setFromAxisAngle(up, a * 60), size.set(s * 1.25, s, s * 1.25));
         this.low[kind].setMatrixAt(count[kind]++, m);
       }

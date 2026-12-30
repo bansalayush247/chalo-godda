@@ -7,6 +7,8 @@ import { loadPeople } from './street/people';
 import { loadIndoors } from './indoor';
 import { loadProps } from './street/props';
 import { loadSites } from './street/sites';
+import { loadStock } from './trains/parts';
+import { loadMasonry } from './street/masonry';
 import { loadVehicles } from './street/vehicles';
 import { surfaces, type Surfaces } from './street/surfaces';
 
@@ -623,7 +625,7 @@ export interface City {
 export async function buildCity(w: World, scene: THREE.Scene, step: (f: number) => Promise<void>): Promise<City> {
   const streamed: Streamed[] = [];
   bridges(w, scene);
-  const [look] = await Promise.all([surfaces(), loadVehicles(), loadPeople(), loadProps(), loadPoles(), loadIndoors(), loadSites()]);
+  const [look] = await Promise.all([surfaces(), loadVehicles(), loadPeople(), loadProps(), loadPoles(), loadIndoors(), loadSites(), loadStock(), loadMasonry()]);
   await terrain(w, scene, look.earth);
   await step(0.3);
   const rails = new THREE.Group();

@@ -13,7 +13,6 @@ import bpy
 import numpy as np
 from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
-from mathutils.bvhtree import BVHTree
 
 import kit
 import pack
@@ -409,7 +408,12 @@ class Models:
         pack.write(out, name, self.out)
 
 
+COATS = {"coat": 1, "coat2": 0.45, "coat3": 0.25}
+LAMPS = {"inside": 1, "pane": 0.75, "head": 0.5, "tail": 0.25}
+
+
 def numbers(me, wrap="wrap"):
+    """Red in the colours tells which of three paints a point takes, green which light it gives."""
     me.calc_loop_triangles()
     n = len(me.loops)
     where, facing, own, uv = np.empty(len(me.vertices) * 3, np.float32), np.empty(n * 3, np.float32), np.empty(n, np.int32), np.zeros(n * 2, np.float32)
@@ -422,8 +426,11 @@ def numbers(me, wrap="wrap"):
     color[:, 3] = 1
     for p in me.polygons:
         m = me.materials[p.material_index] if p.material_index < len(me.materials) else None
-        if m and m.get("part") == "coat":
-            color[list(p.loop_indices), 0] = 1
+        part = m.get("part") if m else None
+        if part in COATS:
+            color[list(p.loop_indices), 0] = COATS[part]
+        elif part in LAMPS:
+            color[list(p.loop_indices), 1] = LAMPS[part]
     tri = np.empty(len(me.loop_triangles) * 3, np.int32)
     me.loop_triangles.foreach_get("loops", tri)
     turn = lambda a: np.stack([-a[:, 0], a[:, 2], a[:, 1]], -1)

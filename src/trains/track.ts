@@ -1,33 +1,18 @@
 import * as THREE from 'three';
-import { canvas, scrap, texture } from '../city';
+import { scrap } from '../city';
 import { Kit, paint } from '../models';
 import type { Play } from '../play';
-import { rng, type Crossing } from '../world';
+import { ballast, plaster, polished, rust } from '../street/masonry';
+import { lookOf, Scene } from '../street/props';
+import { Swarm } from '../street/swarm';
+import type { Crossing } from '../world';
 import { BEYOND, type P3, type Tracks, type Way } from './line';
 
 const p: P3 = { x: 0, y: 0, z: 0 };
 const PIECE = 240;
 
-function gravel(): THREE.MeshLambertMaterial {
-  const [c, g] = canvas(256, 256);
-  const r = rng(90125);
-  g.fillStyle = '#8a8378';
-  g.fillRect(0, 0, 256, 256);
-  for (let i = 0; i < 5200; i++) {
-    const s = 2 + r() * 5;
-    g.fillStyle = ['#a59d90', '#6d675e', '#968e82', '#7b7266', '#b3a999', '#5c564f'][i % 6];
-    g.globalAlpha = 0.5 + r() * 0.5;
-    g.beginPath();
-    g.moveTo(r() * 256, r() * 256);
-    const [x, y] = [r() * 256, r() * 256];
-    g.ellipse(x, y, s, s * 0.7, r() * 3, 0, 7);
-    g.fill();
-  }
-  return new THREE.MeshLambertMaterial({ map: texture(c), side: THREE.DoubleSide });
-}
-
 /** Sweeps a cross-section of [side, up] points along a way and gives plain triangles. */
-function sweep(way: Way, from: number, to: number, step: number, lines: [number, number][][], u = 2.4): THREE.BufferGeometry {
+function sweep(way: Way, from: number, to: number, step: number, lines: [number, number][][]): THREE.BufferGeometry {
   const [pos, uv, idx]: [number[], number[], number[]] = [[], [], []];
   const n = Math.max(1, Math.ceil((to - from) / step));
   const wide = lines.reduce((a, l) => a + l.length, 0);
@@ -38,7 +23,7 @@ function sweep(way: Way, from: number, to: number, step: number, lines: [number,
     let q = 0;
     for (const l of lines) l.forEach(([side, up], k) => {
       pos.push(p.x + Math.cos(h) * side, p.y + up, p.z + Math.sin(h) * side);
-      uv.push(side / u, s / u);
+      uv.push(side, s);
       if (i && k) { const [a, b] = [i * wide + q, (i - 1) * wide + q]; idx.push(b - 1, a - 1, a, b - 1, a, b); }
       q++;
     });
@@ -51,42 +36,51 @@ function sweep(way: Way, from: number, to: number, step: number, lines: [number,
   return g;
 }
 
-const BED: [number, number][] = [[-2.9, -0.75], [-1.75, -0.2], [1.75, -0.2], [2.9, -0.75]];
-const rail = (x: number): [number, number][] => [[x - 0.075, -0.17], [x - 0.036, -0.02], [x - 0.036, 0], [x + 0.036, 0], [x + 0.036, -0.02], [x + 0.075, -0.17]];
+const BED: [number, number][] = [[-2.9, -0.75], [-2.3, -0.46], [-1.75, -0.215], [-1.42, -0.225], [-0.95, -0.248], [0.95, -0.248], [1.42, -0.225], [1.75, -0.215], [2.3, -0.46], [2.9, -0.75]];
+/** The outline of a rail without its top, every face apart so that the edges stay sharp. */
+const SIDES: [number, number][][] = [[[-0.075, -0.176], [-0.075, -0.162]], [[-0.075, -0.162], [-0.012, -0.136]], [[-0.012, -0.136], [-0.009, -0.045]], [[-0.009, -0.045], [-0.036, -0.036]], [[-0.036, -0.036], [-0.036, -0.007]]];
+const rail = (x: number): [number, number][][] => SIDES.flatMap((l) => [l.map(([a, b]): [number, number] => [x + a, b]), l.map(([a, b]): [number, number] => [x - a, b]).reverse()]);
+const crown = (x: number): [number, number][][] => [[[x - 0.036, -0.007], [x - 0.026, 0], [x + 0.026, 0], [x + 0.036, -0.007]]];
+const GAP = 0.65;
 
-/** Ballast, rails and sleepers instead of the plain ribbons, cut into pieces that only show near the player. */
-export function layTracks(play: Play, tracks: Tracks): void {
+/** Broken stone, rails and sleepers instead of the plain ribbons, cut into pieces that only show near the player. */
+export function layTracks(play: Play, tracks: Tracks): Swarm[] {
   const { city, scene } = play;
   scrap(city.rails);
-  const stone = gravel();
-  const steel = new THREE.MeshLambertMaterial({ color: '#6b5a4c' });
-  const tie = new Kit().box(2.6, 0.16, 0.24, '#a29c90', 0, -0.22, 0).box(0.34, 0.05, 0.16, '#6d5a48', -0.84, -0.15, 0).box(0.34, 0.05, 0.16, '#6d5a48', 0.84, -0.15, 0).geometry();
-  const m = new THREE.Matrix4();
+  const [sleepers, stones]: [THREE.Matrix4[], THREE.Matrix4[]] = [[], []];
   tracks.drawn.forEach((way, line) => {
     for (let from = 0; from < way.len - 1; from += PIECE) {
       const to = Math.min(way.len, from + PIECE);
       way.at((from + to) / 2, p);
       const at = { x: p.x, z: p.z };
-      const bed = new THREE.Mesh(sweep(way, from, to, 6, [BED]), stone);
-      bed.receiveShadow = true;
-      const rails = new THREE.Mesh(sweep(way, from, to, 4, [rail(-0.84), rail(0.84)]), steel);
-      rails.receiveShadow = true;
-      const n = Math.floor((to - from) / 0.65);
-      const ties = new THREE.InstancedMesh(tie, paint, n);
-      for (let i = 0; i < n; i++) {
-        const s = from + (i + 0.5) * ((to - from) / n);
-        way.at(s, p);
-        ties.setMatrixAt(i, m.makeRotationY(-way.dir(s)).setPosition(p.x, p.y + (line ? 0.004 : 0), p.z));
-      }
-      ties.receiveShadow = true;
-      ties.computeBoundingSphere();
-      ties.visible = false;
-      const both = new THREE.Group().add(bed, rails);
-      scene.add(both, ties);
-      city.streamed.push({ ...at, far: 1700, o: both }, { ...at, far: 330, o: ties });
+      const parts = [new THREE.Mesh(tinted(sweep(way, from, to, 6, [BED])), ballast()), new THREE.Mesh(tinted(sweep(way, from, to, 4, [...rail(-0.84), ...rail(0.84)])), rust()), new THREE.Mesh(sweep(way, from, to, 4, [...crown(-0.84), ...crown(0.84)]), polished())];
+      for (const m of parts) m.receiveShadow = true;
+      const all = new THREE.Group().add(...parts);
+      scene.add(all);
+      city.streamed.push({ ...at, far: 1700, o: all });
+    }
+    const n = Math.floor(way.len / GAP);
+    for (let i = 0; i < n; i++) {
+      const s = (i + 0.5) * GAP;
+      way.at(s, p);
+      const turn = -way.dir(s) + (i % 2 ? Math.PI : 0);
+      const up = p.y + (line ? 0.003 : 0);
+      sleepers.push(new THREE.Matrix4().makeRotationY(turn).setPosition(p.x, up, p.z));
+      way.at(s + GAP / 2, p);
+      stones.push(new THREE.Matrix4().makeRotationY(turn).setPosition(p.x, up, p.z));
     }
   });
   skirt(play, tracks.ways[1]);
+  const [look, plain] = [lookOf('station'), new Kit().box(2.72, 0.2, 0.23, '#8f8a80', 0, -0.296, 0).box(0.3, 0.05, 0.12, '#4d3a2c', -0.84, -0.17, 0).box(0.3, 0.05, 0.12, '#4d3a2c', 0.84, -0.17, 0).geometry()];
+  const one = (name: string): THREE.BufferGeometry => new Scene().put(name).join('') as THREE.BufferGeometry;
+  return [
+    new Swarm(scene, sleepers, [{ shape: one('sleeper'), stuff: look, reach: 26 }, { shape: plain, stuff: paint, reach: 330 }], false),
+    new Swarm(scene, stones, [{ shape: one('stones'), stuff: look, reach: 24 }], false),
+  ];
+}
+/** The stone materials multiply by the colour of the points. */
+function tinted(g: THREE.BufferGeometry): THREE.BufferGeometry {
+  return g.setAttribute('color', new THREE.BufferAttribute(new Uint8Array(g.attributes.position.count * 3).fill(255), 3, true));
 }
 
 /** Plain land under the line beyond the edge of the map, so a train does not come out of nothing. */
@@ -148,14 +142,16 @@ export function boxBridges(play: Play, way: Way): void {
     world.raise({ pts: [...at(-half, -span), ...at(half, -span), ...at(half, span), ...at(-half, span)], y: (gx, gz) => (Math.abs((gx - x) * Math.sin(h) - (gz - z) * Math.cos(h)) < open + 1 || world.ground(gx, gz) < y - 0.9 ? y - 0.45 : -1e3) });
     const [tx, tz] = at(0, 0);
     put(1.5, 0.45, 0.05, '#f0e6c4', half - 0.6, -0.95, open + 0.02);
-    const mesh = k.mesh();
+    const mesh = k.mesh(plaster());
     scene.add(mesh);
     city.streamed.push({ x: tx, z: tz, far: 900, o: mesh });
   }
 }
 
 /** Masts with their arms and the two wires, merged by stretch. */
-export function hangWires(play: Play, tracks: Tracks, extra: { way: Way; from: number; to: number }[]): void {
+export function hangWires(play: Play, tracks: Tracks, extra: { way: Way; from: number; to: number }[]): Swarm[] {
+  const spots: Record<string, THREE.Matrix4[]> = { 'mast-a': [], 'mast-b': [], boom: [], hanger: [] };
+  const put = (name: string, [x, y, z]: [number, number, number], turn: number, wide = 1): void => { spots[name].push(new THREE.Matrix4().makeRotationY(turn).scale(new THREE.Vector3(wide, 1, 1)).setPosition(x, y, z)); };
   const { scene, city, world } = play;
   const main = tracks.ways[1];
   const end = main.len - 24;
@@ -167,7 +163,6 @@ export function hangWires(play: Play, tracks: Tracks, extra: { way: Way; from: n
       if (b < from || a > to) continue;
       const n = Math.max(1, Math.round((b - a) / 54));
       const step = (b - a) / n;
-      const k = new Kit();
       const wire: number[] = [];
       /** Masts keep off the road at the level crossing. */
       const mast = (i: number): number => { const s = a + i * step; const near = i && i < n && gate ? s - gate : 99; return Math.abs(near) < 9 ? gate + 9 * (near < 0 ? -1 : 1) : s; };
@@ -185,21 +180,18 @@ export function hangWires(play: Play, tracks: Tracks, extra: { way: Way; from: n
         }
         if (!masts || i === n) continue;
         const h = way.dir(s);
-        const [x, y, z] = pt(s, -2.95, 0);
-        const turn: [number, number, number] = [0, -h, 0];
+        const [x, , z] = pt(s, -2.95, 0);
         world.block([{ x0: x, z0: z, x1: x, z1: z, r: 0.22 }]);
+        put(zig > 0 ? 'mast-a' : 'mast-b', pt(s, 0, 0), -h);
         for (const e of extra) {
           if (s < e.from || s > e.to) continue;
           e.way.at(s, p);
           const gap = (p.x - x) * Math.cos(h) + (p.z - z) * Math.sin(h) - 2.95;
-          if (gap > 0) k.tube([pt(s, -2.8, 7.25), pt(s, gap + 0.3, 7.3)], 0.045, '#7b8083', 4).tube([pt(s, gap, 7.3), pt(s, gap, 6.75)], 0.02, '#7b8083', 4).tube([pt(s, 1.6, 7.3), pt(s, gap, 5.52)], 0.02, '#7b8083', 4);
-          else k.tube([pt(s, -2.95, 7.25), pt(s, gap - 0.3, 7.3)], 0.045, '#7b8083', 4).tube([pt(s, gap, 7.3), pt(s, gap, 6.75)], 0.02, '#7b8083', 4).tube([pt(s, gap + 1.6, 7.3), pt(s, gap, 5.52)], 0.02, '#7b8083', 4);
+          const [a0, a1] = gap > 0 ? [-3, gap - 1.9] : [gap - 2.5, -2.9];
+          const pieces = Math.max(1, Math.round(a1 - a0));
+          for (let q = 0; q < pieces; q++) put('boom', pt(s, a0 + ((q + 0.5) * (a1 - a0)) / pieces, 7.25), -h, (a1 - a0) / pieces);
+          put('hanger', pt(s, gap, 0), -h);
         }
-        for (const e of [-0.13, 0.13]) k.box(0.05, 8.2, 0.16, '#8e9396', e, 3.4, 0, turn, [x, y, z]);
-        for (let q = 0; q < 9; q++) k.box(0.3, 0.03, 0.02, '#8e9396', 0, 0, 0, [0, -h, q % 2 ? 0.7 : -0.7], [x, y + 0.6 + q * 0.8, z]);
-        k.box(0.7, 0.9, 0.7, '#b9b3a6', 0, -0.6, 0, turn, [x, y, z]).box(0.4, 0.3, 0.02, '#1f5fa8', 0, 1.9, 0.12, turn, [x, y, z]);
-        k.tube([pt(s, -2.8, 5.35), pt(s, -0.9, 6.55), pt(s, zig, 6.75)], 0.03, '#7b8083', 4).tube([pt(s, -2.8, 6.85), pt(s, -0.1, 6.8)], 0.02, '#7b8083', 4).tube([pt(s, -1.7, 5.95), pt(s, zig, 5.52)], 0.02, '#7b8083', 4);
-        for (const [side, up] of [[-2.62, 5.45], [-2.62, 6.85]]) { const [ix, iy, iz] = pt(s, side, up); k.box(0.34, 0.12, 0.12, '#7a3a2a', 0, 0, 0, turn, [ix, iy, iz]); }
       }
       way.at((a + b) / 2, p);
       const at = { x: p.x, z: p.z };
@@ -207,13 +199,10 @@ export function hangWires(play: Play, tracks: Tracks, extra: { way: Way; from: n
       const lines = new THREE.LineSegments(g, thread);
       scene.add(lines);
       city.streamed.push({ ...at, far: 520, o: lines });
-      if (!k.size) continue;
-      const mesh = k.mesh();
-      scene.add(mesh);
-      city.streamed.push({ ...at, far: 1300, o: mesh });
     }
   };
   stretch(main, 0, end, true);
   for (const e of extra) stretch(e.way, e.from, e.to, false);
+  return Object.entries(spots).filter(([, list]) => list.length).map(([name, list]) => { const s = new Scene().put(name); return new Swarm(scene, list, [{ shape: s.join('') as THREE.BufferGeometry, stuff: lookOf('station'), reach: 60 }, { shape: s.join('-far') as THREE.BufferGeometry, stuff: lookOf('station'), reach: 1300 }]); });
 }
 const thread = new THREE.LineBasicMaterial({ color: '#3a3532' });
