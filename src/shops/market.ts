@@ -249,9 +249,11 @@ export class Market {
     lay(play, 'mandi', -84, 376, 34, ['mat', 'mat', 'cart', 'mat', 'fruit', 'mat', 'mat', 'tea', 'cart', 'mat', 'mat', 'peanut'], s);
     lay(play, 'hatia', 101, -518, 34, ['mat', 'cart', 'mat', 'mat', 'fruit', 'mat', 'golgappa', 'mat', 'cart', 'mat', 'balloon', 'tea'], s);
     lay(play, 'chowk', 0, 0, 60, ['fruit', 'golgappa', 'balloon', 'paan', 'peanut', 'tea'], s);
-    lay(play, 'hospital', 59, 618, 60, ['fruit', 'tea', 'paan'], s);
+    lay(play, 'hospital', 59, 618, 60, ['fruit', 'tea', 'paan', 'cart', 'golgappa'], s);
     lay(play, 'bus stand', -5, 317, 45, ['litti', 'tea', 'peanut', 'paan'], s);
     lay(play, 'station', -2150, -34, 60, ['tea', 'litti', 'fruit', 'peanut', 'balloon'], s);
+    lay(play, 'asanbani', -211, 729, 55, ['tea', 'fruit', 'paan', 'litti', 'peanut'], s);
+    lay(play, 'nahar', -80, -320, 55, ['tea', 'fruit', 'golgappa', 'paan'], s);
     play.claims.push(...s.map((o) => ({ x: o.x, z: o.z, r: SIZE[o.kind] })));
   }
   private isOpen(k: Kind): boolean {

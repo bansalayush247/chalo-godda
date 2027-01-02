@@ -15,7 +15,11 @@ function also(h: Home, n: number, ...all: Make[]): void {
   for (const [, m] of mixed) if (left > 0 && h.q.place(m(h), ['left', 'right', 'back'], 'any')) left--;
 }
 const middle = (h: Home, m: Make, z = 0.56): boolean => { const p = m(h); const { q } = h; return [0, -0.5, 0.5, -0.9, 0.9].some((x) => Boolean(q.try(p, x, -q.d * z - p.d / 2))); };
+function fillTiny(h: Home): void {
+  for (const m of [T.plant, T.power, T.air, (o: Home) => T.corner(o, 0), (o: Home) => T.corner(o, 1)]) if (h.q.count < 3) h.q.place(m(h), ['left', 'right', 'back'], 'any');
+}
 function round(h: Home, power = 8): void {
+  fillTiny(h);
   T.doorstep(h);
   T.switches(h);
   h.q.lights(power, h.q.h > 2.7 ? 1 : 0, h.r() < 0.6 ? 'tube' : 'bulb');
@@ -137,6 +141,7 @@ export const HOUSES: Layout[] = [parlour, bedroom, kitchen, old, student, prayer
 
 const mud = (h: Home): void => { const c = pick(h.r, [['#c9a67c', '#8a5f42'], ['#d8c4a0', '#a3683f'], ['#b8c4b4', '#7a5a42'], ['#cfb08a', '#5f7a86']]); h.q.f.look({ wall: c[0], dado: c[1], floor: 'mud', ceiling: '#a98a5f', trim: '#6d5138' }); };
 const end = (h: Home, her: boolean): void => {
+  fillTiny(h);
   T.doorstep(h);
   h.q.lights(6, 0, 'bulb');
   host(h, her ? { ...HER, wear: 'saree', head: 'pallu' } : { ...HIM, wear: 'lungi', over: 'shawl', neck: 'gamcha' }, false);

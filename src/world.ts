@@ -85,7 +85,7 @@ export class World {
   private wet = new Map<number, { pts: number[]; y: (x: number, z: number) => number }[]>();
   readonly movers = new Set<Mover>();
 
-  constructor(readonly raw: Raw, readonly buildings: Building[], readonly height: Float32Array, readonly trees: Float32Array) {
+  constructor(readonly raw: Raw, readonly buildings: Building[], readonly height: Float32Array, readonly trees: Float32Array, readonly cover: Uint8Array) {
     for (const b of buildings) {
       let [x0, z0, x1, z1] = [1e9, 1e9, -1e9, -1e9];
       for (let i = 0; i < b.pts.length; i += 2) {
@@ -163,15 +163,24 @@ export class World {
       progress(++done / 5);
       return r;
     };
-    const [raw, rows, h, t] = await Promise.all([
+    const [raw, rows, h, t, c] = await Promise.all([
       get('world.json').then((r) => r.json() as Promise<Raw>),
       get('buildings.json').then((r) => r.json() as Promise<[number, string, number, number, number, number, number, number, number, number[]][]>),
       get('height.bin').then((r) => r.arrayBuffer()),
       get('trees.bin').then((r) => r.arrayBuffer()),
+      get('cover.bin').then((r) => r.arrayBuffer()),
     ]);
     const height = Float32Array.from(new Uint16Array(h), (v) => v / raw.heightScale + raw.heightBase);
     const buildings = rows.map(([, kind, hh, levels, front, , seed, y, place, pts], index) => ({ index, kind, h: hh, levels, front, seed, y, place, pts, cx: 0, cz: 0, hollow: false }));
-    return new World(raw, buildings, height, new Float32Array(t));
+    return new World(raw, buildings, height, new Float32Array(t), new Uint8Array(c));
+  }
+
+  /** ESA WorldCover class at (x, z): 10 tree, 30 grass, 40 cropland, 50 built-up, 80 water. */
+  landCover(x: number, z: number): number {
+    const { x0, z0, step, nx, nz } = this.raw.grid;
+    const i = Math.min(nx - 1, Math.max(0, Math.round((x - x0) / step)));
+    const j = Math.min(nz - 1, Math.max(0, Math.round((z - z0) / step)));
+    return this.cover[j * nx + i];
   }
 
   /** Matches the triangle split used by the terrain mesh, so nothing floats or sinks. */

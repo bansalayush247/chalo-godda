@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Kit, type V3 } from '../models';
 import type { Play } from '../play';
+import { waterMaterial } from '../street/surfaces';
 import { inRing, type Wall } from '../world';
 import { ways } from './college';
 import { Frame, words, type P2 } from './frame';
@@ -62,10 +63,10 @@ export function dig(play: Play, pond: Pond, earth: string): void {
   }
 }
 
-/** Water as grey-green daylight on a pond, drawn over the plain sheet of the town. */
+/** Water with sky reflection and ripples on a pond, drawn over the plain sheet of the town. */
 function surface(play: Play, pond: Pond): void {
   const ring = Array.from({ length: pond.pts.length / 2 }, (_, i) => new THREE.Vector2(pond.pts[i * 2], -pond.pts[i * 2 + 1]));
-  const m = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape(ring)).rotateX(-Math.PI / 2), new THREE.MeshPhongMaterial({ color: '#7b7f72', specular: '#aab4b0', shininess: 45 }));
+  const m = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape(ring)).rotateX(-Math.PI / 2), waterMaterial());
   m.position.y = pond.y + 0.03;
   m.receiveShadow = true;
   play.scene.add(m);

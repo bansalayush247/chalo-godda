@@ -84,6 +84,11 @@ export const hearth = (h: Home): Piece => piece(h, 1.6, 0.86, (s, t) => {
   h.stoves.push(t.at(-0.12, 1.2));
 }, { spot: [-0.12, 1.24] });
 export const water = (h: Home): Piece => piece(h, 0.92, 0.48, (s) => { stool(s, -0.22, 0.24, 0.42); s.model('matka', -0.22, 0.42, 0.24).model('tumbler', -0.2, 0.805, 0.24).model('bucket', 0.24, 0, 0.26, 0, pick(h.r, BRIGHT)); }, { tall: 0.9 });
+/** Compact floor piece for tight corners when larger furniture cannot fit. */
+export const corner = (h: Home, k: number): Piece => piece(h, 0.36, 0.36, (s) => {
+  if (k % 2 === 0) { stool(s, 0, 0.18, 0.42); s.model('matka', 0, 0.42, 0.18); }
+  else s.model('bucket', 0, 0, 0.18, h.r() * 6, pick(h.r, BRIGHT));
+}, { tall: 0.85 });
 export const fridge = (h: Home): Piece => piece(h, 0.68, 0.7, (s) => { const c = pick(h.r, ['#a3262c', '#8f9aa2', '#33506b', '#e8e6df']); big(s, 'fridge-home', c, 0, 0, 0.35, 0, c); s.model(pick(h.r, ['vase1', 'basket', 'plant', 'vase2']), 0, 1.6, 0.34, 0, '', 0.55); }, { tall: 1.9 });
 export const washer = (h: Home): Piece => piece(h, 0.68, 0.64, (s) => { big(s, h.r() < 0.5 ? 'washer-top' : 'washer-front', '#dfe3e6', 0, 0, 0.32); }, { tall: 1 });
 export const air = (h: Home): Piece => piece(h, 0.68, 0.6, (s) => { const c = pick(h.r, ['#8fa8b4', '#b8bcb0', '#e8e2d2']); big(s, 'cooler', c, 0, 0, 0.3, 0, c); }, { tall: 1.05 });

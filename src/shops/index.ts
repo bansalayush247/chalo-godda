@@ -33,7 +33,7 @@ const SPACE: Record<string, [from: number, to: number, w: number, d: number]> = 
   kirana: [7, 21, 5.6, 5], sweets: [6, 22, 6, 5.6], chai: [6, 22, 5, 5], dhaba: [6, 22, 7, 7], diner: [8, 23, 9, 9], bakery: [8, 21, 5.4, 5],
   saree: [10, 20, 6.5, 6], clothes: [10, 20, 6.5, 6], tailor: [9, 20, 4.8, 4.8], shoes: [10, 20, 5, 5.4], jewel: [10, 20, 4.6, 4.4], barber: [8, 20, 5, 5.2], photo: [9, 20, 5, 5],
   mobile: [9, 21, 5.2, 4.6], medicine: [8, 23, 5.4, 4.8], hardware: [8, 20, 5.6, 5.4], books: [8, 20, 5, 4.6], cycle: [8, 20, 5, 5], electronics: [10, 20, 6, 5.4], utensils: [9, 20, 5, 4.8], furniture: [9, 20, 6.5, 6], mill: [7, 20, 5, 5], tyre: [7, 21, 5, 5], gift: [9, 21, 5, 4.6],
-  mart: [8, 22, 10, 10], bikeshow: [10, 19, 11, 10], carshow: [10, 19, 12, 12], fuel: [0, 24, 6, 5],
+  mart: [8, 22, 7.6, 7.6], bikeshow: [10, 19, 11, 10], carshow: [10, 19, 12, 12], fuel: [0, 24, 6, 5],
 };
 /** Layouts that a real shop's own name asks for. */
 const NAMED: Record<string, [RegExp, number][]> = {

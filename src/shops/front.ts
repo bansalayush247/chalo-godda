@@ -1,13 +1,16 @@
 import { bench, chair, cooler, garland, hangCloth, hangShirt, laid, mannequin, packs, photos, rack, sack, stool, strings, strip, tower, tyre, type Shop } from './parts';
 import { BRIGHT, CLOTHS, pick, STEEL, type Stock } from './stock';
+import { isModernStore } from './storefront';
 
 type Awning = 'tin' | 'stripes' | 'tarp' | 'slab' | 'thatch' | 'none';
 /** The roof over a shop door, in the ways seen on small-town streets. */
 function awning(q: Shop, kind: Awning, color: string): void {
+  const named = q.f.plan.place;
+  if (named && isModernStore(named) && kind !== 'slab') kind = 'none';
   const { s } = q;
   const { doorW, doorH } = q.f.plan;
   const W = Math.min(q.w + 0.2, doorW + 0.7);
-  const y = doorH + 0.3;
+  const y = named ? Math.min(doorH + 0.06, 2.48) : doorH + 0.3;
   q.out();
   if (kind === 'none') return;
   if (kind === 'slab') { s.box(W, 0.1, 0.8, '#b9b0a0', 0, y - 0.02, 0.42).box(W, 0.06, 0.03, color, 0, y - 0.02, 0.83); return; }
@@ -45,12 +48,16 @@ function stand(q: Shop, half: number, draw: (s: Stock, x: number, y: number, z: 
   }
 }
 const over = (q: Shop, step: number, z: number, draw: (s: Stock) => (x: number, y: number, i: number) => void, keep = 0): void => {
+  if (q.f.plan.place && isModernStore(q.f.plan.place)) return;
   const { doorW, doorH } = q.f.plan;
   const s = q.out();
   const d = draw(s);
   strings(q, s, -doorW / 2 + 0.05, doorW / 2 - 0.05, doorH + 0.02, z, step, (x, y, i) => { if (Math.abs(x) >= keep) d(x, y, i); });
 };
-const banner = (q: Shop, colors: string[]): void => { const { s } = q; const { doorW, doorH } = q.f.plan; q.out(); const W = doorW + 0.3; s.box(W, 0.26, 0.02, colors[0], 0, doorH + 0.22, 0.44); for (let i = 0; i < 3; i++) s.box(W * 0.2, 0.17, 0.024, colors[1 + (i % (colors.length - 1))], (i - 1) * W * 0.3, doorH + 0.22, 0.44); };
+const banner = (q: Shop, colors: string[]): void => {
+  if (q.f.plan.place) return;
+  const { s } = q; const { doorW, doorH } = q.f.plan; q.out(); const W = doorW + 0.3; s.box(W, 0.26, 0.02, colors[0], 0, doorH + 0.22, 0.44); for (let i = 0; i < 3; i++) s.box(W * 0.2, 0.17, 0.024, colors[1 + (i % (colors.length - 1))], (i - 1) * W * 0.3, doorH + 0.22, 0.44);
+};
 
 /** How each kind of shop spills onto the street. */
 export const FRONTS: Record<string, (q: Shop) => void> = {

@@ -13,7 +13,7 @@ export const superstore = (q: Shop): void => {
   const tone = pick(r, ['#2f7a4a', '#c8502c', '#23508f']);
   const top = Math.min(h - 0.55, 2.2);
   q.back().box(w - 0.1, 0.34, 0.05, tone, 0, h - 0.28, 0.04);
-  rack(q, q.back(), w - 0.9, 0.12, top, 0.4, 5, '#e6e6e0', packs, 0.27, '#cfd4d0');
+  rack(q, q.back(), w - 0.9, 0.12, top, 0.4, 4, '#e6e6e0', packs, 0.27, '#cfd4d0');
   f.solid(-w / 2, -d, w / 2, -d + 0.42);
   const tx = m * (w / 2 - 1.3);
   counter(q, s.at(tx, -1.35, m > 0 ? -HALF : HALF), 1.3, 0.5, 0.92, 'steel', tone);
@@ -21,7 +21,7 @@ export const superstore = (q: Shop): void => {
   s.model('computer', tx, 0.92, -0.98, m * HALF, '', 0.8);
   f.solid(tx - 0.27, -2, tx + 0.27, -0.7);
   const deep = d - 2.75;
-  rack(q, q.side(m, -2.3 - deep / 2), deep, 0.12, top, 0.34, 5, '#e6e6e0', bottles, 0.27, '#cfd4d0');
+  rack(q, q.side(m, -2.3 - deep / 2), deep, 0.12, top, 0.34, 4, '#e6e6e0', bottles, 0.27, '#cfd4d0');
   f.solid(m * (w / 2) - (m > 0 ? 0.36 : 0), -d, m * (w / 2) + (m > 0 ? 0 : 0.36), -2.3);
   const cold = Math.min(d - 1.6, 4.2);
   const g = q.side(-m as 1 | -1, -0.9 - cold / 2);
@@ -41,8 +41,8 @@ export const superstore = (q: Shop): void => {
   for (let i = 0; i < n; i++) {
     const x = -m * (w / 2 - 0.64) + m * (((i + 0.5) / n) * (span + 0.9) + 0.05);
     const cell = 0.3 + n * 0.02;
-    rack(q, s.at(x, (z0 + z1) / 2, HALF), L, 0.12, 1.5, 0.28, 4, '#e6e6e0', fills[i * 2], cell);
-    rack(q, s.at(x, (z0 + z1) / 2, -HALF), L, 0.12, 1.5, 0.28, 4, '#e6e6e0', fills[i * 2 + 1], cell);
+    rack(q, s.at(x, (z0 + z1) / 2, HALF), L, 0.12, 1.45, 0.28, 3, '#e6e6e0', fills[(i * 2) % fills.length], cell, '', true);
+    rack(q, s.at(x, (z0 + z1) / 2, -HALF), L, 0.12, 1.45, 0.28, 3, '#e6e6e0', fills[(i * 2 + 1) % fills.length], cell, '', true);
     s.at(x, z0 + 0.02).box(0.62, 1.5, 0.03, tone, 0, 0.86, 0).box(0.44, 0.34, 0.035, '#f7f4e8', 0, 1.3, 0.002);
     f.solid(x - 0.3, z1, x + 0.3, z0);
   }

@@ -10,10 +10,12 @@ import { loadSites } from './street/sites';
 import { loadStock } from './trains/parts';
 import { loadMasonry } from './street/masonry';
 import { loadVehicles } from './street/vehicles';
-import { surfaces, type Surfaces } from './street/surfaces';
+import { surfaces, waterMaterial, type Surfaces } from './street/surfaces';
+import { buildStreetDetails } from './street/roads';
+import { buildStorefront, isModernStore } from './shops/storefront';
 
 export const FONT = '"Kohinoor Devanagari","Nirmala UI","Noto Sans Devanagari",sans-serif';
-const PLASTER = ['#e8d9b8', '#e9c9b4', '#cfe0cf', '#bfd6df', '#efe3c2', '#e6b9a6', '#d8d2c4', '#f0e9dc', '#c9b6a2', '#e4c77f', '#b9cdb0', '#d9a78c'];
+const PLASTER = ['#e8d9b8', '#e9c9b4', '#cfe0cf', '#bfd6df', '#efe3c2', '#e6b9a6', '#d8d2c4', '#f0e9dc', '#c9b6a2', '#dfba62', '#cf7e5c', '#9fc4d4', '#b2cfa8', '#dfb3ad', '#d8c2d6'];
 
 export function canvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
   const c = document.createElement('canvas');
@@ -138,7 +140,7 @@ async function terrain(w: World, scene: THREE.Scene, mat: THREE.Material): Promi
   scene.add(beyond(w, px, mat));
 }
 
-/** Land past the edge of the mapped square, so the horizon does not end in a cliff. It carries on at the border's own height. */
+/** Land past the edge of the mapped square, rising smoothly to the eastern Rajmahal foothills on the horizon. */
 function beyond(w: World, px: Uint8ClampedArray, mat: THREE.Material): THREE.Mesh {
   const { x0, z0, step, nx, nz } = w.raw.grid;
   const [X, Z] = [x0 + (nx - 1) * step, z0 + (nz - 1) * step];
@@ -149,6 +151,14 @@ function beyond(w: World, px: Uint8ClampedArray, mat: THREE.Material): THREE.Mes
   const [mean, col] = [new THREE.Color(0, 0, 0), new THREE.Color()];
   for (let i = 0; i < nx; i++) mean.add(tint(i * 4, col)).add(tint(((nz - 1) * nx + i) * 4, col));
   mean.multiplyScalar(0.5 / nx);
+  const hillAt = (ax: number, az: number, d: number, y: number): number => {
+    if (d <= 200) return y;
+    const t = Math.min(1, (d - 200) / 2200);
+    const east = Math.max(0, Math.min(1, (ax - 900) / 4800)) * 0.75 + Math.max(0, Math.min(1, (ax + az - 2400) / 5600)) * 0.55;
+    const ridge = Math.max(0, 0.55 + 0.45 * Math.sin(az * 0.0016 + ax * 0.0009) + 0.25 * Math.sin(az * 0.0041 - ax * 0.0023));
+    const roll = (Math.sin(ax * 0.0022) * Math.cos(az * 0.0019) + 0.5) * 9;
+    return y + t * t * (east * 125 * ridge + roll);
+  };
   const cut = [x0, ...Array.from({ length: Math.ceil((X - x0) / 40) }, (_, i) => Math.min(X, x0 + (i + 1) * 40))];
   const cutZ = [z0, ...Array.from({ length: Math.ceil((Z - z0) / 40) }, (_, i) => Math.min(Z, z0 + (i + 1) * 40))];
   const strip = (line: [number, number][], ox: number, oz: number): void => {
@@ -161,7 +171,7 @@ function beyond(w: World, px: Uint8ClampedArray, mat: THREE.Material): THREE.Mes
         const shade = 0.92 + r() * 0.16;
         tint(k, col).lerp(mean, fade).multiplyScalar(shade);
         const [ax, az] = [x + ox * d + (ox ? 0 : corner * d), z + oz * d + (oz ? 0 : corner * d)];
-        out.vert(ax, d > 400 ? y * 0.5 + 44 : y, az, 0, 1, 0, ax / 7, az / 7, col);
+        out.vert(ax, hillAt(ax, az, d, y), az, 0, 1, 0, ax / 7, az / 7, col);
         if (i && n) { const v = out.p.length / 3 - 1; const [a, b, c, e] = [v - far.length - 1, v - far.length, v - 1, v]; out.i.push(...(oz < 0 || ox > 0 ? [a, c, b, b, c, e] : [a, b, c, b, e, c])); }
       });
     });
@@ -170,7 +180,9 @@ function beyond(w: World, px: Uint8ClampedArray, mat: THREE.Material): THREE.Mes
   strip(cut.map((x) => [x, z0]), 0, -1);
   strip(cutZ.map((z) => [x0, z]), -1, 0);
   strip(cutZ.map((z) => [X, z]), 1, 0);
-  return out.mesh(mat, false);
+  const m = out.mesh(mat, false);
+  m.geometry.computeVertexNormals();
+  return m;
 }
 
 function ribbon(w: World, b: Buffer, pts: number[], half: number, lift: number, c: THREE.Color, off = 0, y?: (i: number) => number): void {
@@ -291,7 +303,7 @@ function streets(w: World, scene: THREE.Scene, rails: THREE.Group, { road, lane 
   const plain = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
   rail.forEach((b) => rails.add(b.mesh(plain, false)));
   scene.add(rails);
-  const pond = new THREE.MeshPhongMaterial({ color: '#4f6a5c', specular: '#c9d6d2', shininess: 90, transparent: true, opacity: 0.9, side: THREE.DoubleSide });
+  const pond = waterMaterial();
   const wet = new Buffer();
   for (const q of w.raw.water) {
     const ring: THREE.Vector2[] = [];
@@ -308,25 +320,116 @@ function streets(w: World, scene: THREE.Scene, rails: THREE.Group, { road, lane 
 export interface Hole { a: number; b: number; top: number }
 const TINT = PLASTER.map((c) => new THREE.Color(c));
 const [MUD, TILE, TIN, BRICK, SLAB] = ['#c39a6f', '#a65a3c', '#98a0a3', '#f2ddd0', '#c3bcb0'].map((c) => new THREE.Color(c));
+const HUT_ROOF = ['#a8583b', '#b86646', '#944a32', '#bf955b'].map((c) => new THREE.Color(c));
+const SHED_ROOF = ['#889398', '#3b6992', '#5b7684', '#6b7b72'].map((c) => new THREE.Color(c));
+const AWNING_TONE = ['#2f689c', '#a94836', '#337a57', '#c27a34', '#4e5f70'].map((c) => new THREE.Color(c));
+const PLINTH = new THREE.Color('#aca59b');
+const IRON = new THREE.Color('#353a40');
+const COPING = new THREE.Color('#8e8579');
+const SHUTTER_BOX = new THREE.Color('#5c666e');
+const STEP_STONE = new THREE.Color('#979088');
+const CHHAJJA = new THREE.Color('#c8c1b6');
+
+type P3 = [number, number, number];
+
+/** Adds one sloped roof triangle with upward CCW winding and normal y in [0.32, 0.94] so khaprail/tin shaders apply. */
+function roofTri(out: Buffer, a: P3, b: P3, c: P3, col: THREE.Color): void {
+  let nx = (b[1] - a[1]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[1] - a[1]);
+  let ny = (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]);
+  let nz = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+  let [p1, p2] = [b, c];
+  if (ny < 0) { [p1, p2] = [c, b]; [nx, ny, nz] = [-nx, -ny, -nz]; }
+  const m = Math.hypot(nx, ny, nz) || 1;
+  [nx, ny, nz] = [nx / m, ny / m, nz / m];
+  if (ny > 0.94) {
+    const h = Math.hypot(nx, nz);
+    const s = Math.sqrt(1 - 0.94 * 0.94) / (h || 1);
+    [nx, ny, nz] = h > 1e-4 ? [nx * s, 0.94, nz * s] : [0.34, 0.94, 0];
+  }
+  if (ny < 0.32) ny = 0.32;
+  const idx = out.vert(a[0], a[1], a[2], nx, ny, nz, 0.05, 0.06, col);
+  out.vert(p1[0], p1[1], p1[2], nx, ny, nz, 0.06, 0.06, col);
+  out.vert(p2[0], p2[1], p2[2], nx, ny, nz, 0.05, 0.07, col);
+  out.rise.push(9, 9, 9, 9, 9, 9);
+  out.i.push(idx, idx + 1, idx + 2);
+}
+
+/** Expands each footprint corner outward along the average edge normal for overhanging eaves. */
+function eaves(p: number[], ov: number): [number, number][] {
+  const n = p.length / 2;
+  const res: [number, number][] = [];
+  for (let k = 0; k < n; k++) {
+    const [a, b, c] = [((k - 1 + n) % n) * 2, k * 2, ((k + 1) % n) * 2];
+    const l1 = Math.hypot(p[b] - p[a], p[b + 1] - p[a + 1]) || 1;
+    const l2 = Math.hypot(p[c] - p[b], p[c + 1] - p[b + 1]) || 1;
+    const [nx, nz] = [-(p[b + 1] - p[a + 1]) / l1 - (p[c + 1] - p[b + 1]) / l2, (p[b] - p[a]) / l1 + (p[c] - p[b]) / l2];
+    const m = Math.hypot(nx, nz) || 1;
+    const s = ov / Math.max(0.55, m * 0.5);
+    res.push([p[b] + (nx / m) * Math.min(ov * 1.45, s * 0.5), p[b + 1] + (nz / m) * Math.min(ov * 1.45, s * 0.5)]);
+  }
+  return res;
+}
 
 /** Draws one building; the same seed always gives the same walls, with or without the opening. */
-function raise(b: Building, out: Buffer, hole?: Hole): void {
+function raise(b: Building, out: Buffer, hole?: Hole, place?: Place): void {
   const r = rng(b.seed);
   const shop = ['shop', 'market', 'bank', 'hotel', 'fuel'].includes(b.kind);
   const wall = b.kind === 'hut' ? MUD : b.kind === 'shed' ? TIN : b.kind === 'school' ? TINT[4] : b.kind === 'temple' ? TINT[7] : TINT[Math.floor(r() * TINT.length)];
   const bare = r() < 0.4;
   const p = b.pts;
   const top = b.y + b.h;
+  const near = Math.hypot(b.cx, b.cz) < 1200;
+  const nearDetail = Math.hypot(b.cx, b.cz) < 820;
+  const modern = Boolean(place && isModernStore(place));
+  const shopCol = Math.floor(r() * 16) / 16;
+  const shopRow = 4 + Math.floor(r() * 3);
   for (let i = 0; i < p.length; i += 2) {
     const j = (i + 2) % p.length;
     const L = Math.hypot(p[j] - p[i], p[j + 1] - p[i + 1]);
     if (L < 0.05) continue;
     const [nx, nz] = [-(p[j + 1] - p[i + 1]) / L, (p[j] - p[i]) / L];
+    const [ux, uz] = [(p[j] - p[i]) / L, (p[j + 1] - p[i + 1]) / L];
     const front = i / 2 === b.front;
+    const addBox = (d0: number, d1: number, off0: number, off1: number, yA0: number, yA1: number, yB0: number, yB1: number, col: THREE.Color, ny: number): void => {
+      if (d1 - d0 < 0.04) return;
+      const pt = (d: number, off: number, y: number): P3 => [p[i] + ux * d + nx * off, y, p[i + 1] + uz * d + nz * off];
+      const topSide = off1 > off0 ? 1 : -1;
+      const a = out.vert(...pt(d0, off1, yB1), nx * 0.3, ny, nz * 0.3, 1.2 / 16, 0.06, col);
+      out.vert(...pt(d1, off1, yB1), nx * 0.3, ny, nz * 0.3, 1.2 / 16, 0.06, col);
+      out.vert(...pt(d1, off0, yA1), nx * 0.3, ny, nz * 0.3, 1.2 / 16, 0.06, col);
+      out.vert(...pt(d0, off0, yA1), nx * 0.3, ny, nz * 0.3, 1.2 / 16, 0.06, col);
+      out.rise.push(yB1 - b.y, top - yB1, yB1 - b.y, top - yB1, yA1 - b.y, top - yA1, yA1 - b.y, top - yA1);
+      if (topSide > 0) out.i.push(a, a + 1, a + 2, a, a + 2, a + 3); else out.i.push(a, a + 2, a + 1, a, a + 3, a + 2);
+      const f = out.vert(...pt(d0, off1, yB0), nx * topSide, 0, nz * topSide, 1.2 / 16, 0.06, col);
+      out.vert(...pt(d1, off1, yB0), nx * topSide, 0, nz * topSide, 1.2 / 16, 0.06, col);
+      out.vert(...pt(d1, off1, yB1), nx * topSide, 0, nz * topSide, 1.2 / 16, 0.06, col);
+      out.vert(...pt(d0, off1, yB1), nx * topSide, 0, nz * topSide, 1.2 / 16, 0.06, col);
+      out.rise.push(yB0 - b.y, top - yB0, yB0 - b.y, top - yB0, yB1 - b.y, top - yB1, yB1 - b.y, top - yB1);
+      out.i.push(f, f + 1, f + 2, f, f + 2, f + 3);
+      for (const [edgeD, dir] of [[d0, -1], [d1, 1]] as const) {
+        const s0 = out.vert(...pt(edgeD, off0, yA0), dir * ux, 0, dir * uz, 1.2 / 16, 0.06, col);
+        out.vert(...pt(edgeD, off1, yB0), dir * ux, 0, dir * uz, 1.2 / 16, 0.06, col);
+        out.vert(...pt(edgeD, off1, yB1), dir * ux, 0, dir * uz, 1.2 / 16, 0.06, col);
+        out.vert(...pt(edgeD, off0, yA1), dir * ux, 0, dir * uz, 1.2 / 16, 0.06, col);
+        out.rise.push(yA0 - b.y, top - yA0, yB0 - b.y, top - yB0, yB1 - b.y, top - yB1, yA1 - b.y, top - yA1);
+        if (dir < 0) out.i.push(s0, s0 + 1, s0 + 2, s0, s0 + 2, s0 + 3); else out.i.push(s0, s0 + 2, s0 + 1, s0, s0 + 3, s0 + 2);
+      }
+      if (yA0 < yB0 || yB0 > b.y + 0.5) {
+        const u = out.vert(...pt(d0, off0, yA0), 0, -1, 0, 1.2 / 16, 0.06, IRON);
+        out.vert(...pt(d1, off0, yA0), 0, -1, 0, 1.2 / 16, 0.06, IRON);
+        out.vert(...pt(d1, off1, yB0), 0, -1, 0, 1.2 / 16, 0.06, IRON);
+        out.vert(...pt(d0, off1, yB0), 0, -1, 0, 1.2 / 16, 0.06, IRON);
+        out.rise.push(yA0 - b.y, top - yA0, yA0 - b.y, top - yA0, yB0 - b.y, top - yB0, yB0 - b.y, top - yB0);
+        out.i.push(u, u + 1, u + 2, u, u + 2, u + 3);
+      }
+    };
+    const bayCols = Math.max(1, Math.min(4, Math.round(L / 3.1)));
     for (let s = 0; s < b.levels; s++) {
       const plain = b.kind === 'shed' || L < 1.6 || (!front && r() < 0.45);
-      const row = plain ? 7 : s === 0 && shop && (front || r() < 0.2) ? 4 + Math.floor(r() * 3) : Math.floor(r() * 4);
-      const u0 = plain ? (bare && b.kind !== 'hut' && b.kind !== 'shed' ? 9.2 : 1.2) / 16 : Math.floor(r() * 16) / 16;
+      const useShopTex = s === 0 && shop && !place && (front || (r() < 0.16 && L >= 3.0));
+      const row = plain ? 7 : useShopTex ? shopRow : Math.floor(r() * 4);
+      const storeyBare = bare || (s === b.levels - 1 && b.levels >= 2 && r() < 0.35);
+      const u0 = plain ? (storeyBare && b.kind !== 'hut' && b.kind !== 'shed' ? 9.2 : 1.2) / 16 : Math.floor(r() * 16) / 16;
       const [y0, y1] = [s ? b.y + s * 3.1 : b.y - 0.8, s === b.levels - 1 ? top : b.y + (s + 1) * 3.1];
       const quad = (from: number, to: number, lo: number, hi: number, rw: number, ua: number, ub: number, c: THREE.Color): void => {
         out.rise.push(lo - b.y, top - lo, lo - b.y, top - lo, hi - b.y, top - hi, hi - b.y, top - hi);
@@ -340,28 +443,152 @@ function raise(b: Building, out: Buffer, hole?: Hole): void {
         out.i.push(a, a + 1, a + 2, a, a + 2, a + 3);
       };
       if (hole && front && s === 0) {
-        for (const [from, to, lo, hi] of [[0, hole.a, y0, y1], [hole.b, L, y0, y1], [hole.a, hole.b, hole.top, y1]]) if (to - from > 0.02 && hi > lo) quad(from, to, lo, hi, 7, 1.2 / 16, (1.2 + Math.min(6, (to - from) / 3)) / 16, wall);
+        const wallC = storeyBare && b.kind !== 'hut' && b.kind !== 'shed' ? BRICK : wall;
+        const wallU = storeyBare && b.kind !== 'hut' && b.kind !== 'shed' ? 9.2 / 16 : 1.2 / 16;
+        for (const [from, to, lo, hi] of [[0, hole.a, y0, y1], [hole.b, L, y0, y1], [hole.a, hole.b, hole.top, y1]]) {
+          if (to - from > 0.02 && hi > lo) quad(from, to, lo, hi, 7, wallU, wallU + Math.min(6, (to - from) / 3) / 16, wallC);
+        }
+        // Inward masonry thickness jambs, soffit reveal, rolled-up steel shutter hood, and stone threshold step.
+        const jamb = (d: number, dir: 1 | -1): void => {
+          const a = out.vert(p[i] + ux * d - nx * 0.2, b.y - 0.1, p[i + 1] + uz * d - nz * 0.2, dir * ux, 0, dir * uz, wallU, 0.06, wallC);
+          out.vert(p[i] + ux * d, b.y - 0.1, p[i + 1] + uz * d, dir * ux, 0, dir * uz, wallU, 0.06, wallC);
+          out.vert(p[i] + ux * d, hole.top, p[i + 1] + uz * d, dir * ux, 0, dir * uz, wallU, 0.06, wallC);
+          out.vert(p[i] + ux * d - nx * 0.2, hole.top, p[i + 1] + uz * d - nz * 0.2, dir * ux, 0, dir * uz, wallU, 0.06, wallC);
+          out.rise.push(-0.1, top - b.y, -0.1, top - b.y, hole.top - b.y, top - hole.top, hole.top - b.y, top - hole.top);
+          if (dir < 0) out.i.push(a, a + 1, a + 2, a, a + 2, a + 3); else out.i.push(a, a + 2, a + 1, a, a + 3, a + 2);
+        };
+        jamb(hole.a, 1);
+        jamb(hole.b, -1);
+        const sof = out.vert(p[i] + ux * hole.a - nx * 0.2, hole.top, p[i + 1] + uz * hole.a - nz * 0.2, 0, -1, 0, wallU, 0.06, wallC);
+        out.vert(p[i] + ux * hole.b - nx * 0.2, hole.top, p[i + 1] + uz * hole.b - nz * 0.2, 0, -1, 0, wallU, 0.06, wallC);
+        out.vert(p[i] + ux * hole.b, hole.top, p[i + 1] + uz * hole.b, 0, -1, 0, wallU, 0.06, wallC);
+        out.vert(p[i] + ux * hole.a, hole.top, p[i + 1] + uz * hole.a, 0, -1, 0, wallU, 0.06, wallC);
+        out.rise.push(hole.top - b.y, top - hole.top, hole.top - b.y, top - hole.top, hole.top - b.y, top - hole.top, hole.top - b.y, top - hole.top);
+        out.i.push(sof, sof + 1, sof + 2, sof, sof + 2, sof + 3);
+        if (shop && !modern && b.h >= hole.top + 0.26) {
+          addBox(hole.a, hole.b, 0, 0.22, hole.top, hole.top, hole.top, hole.top + 0.24, SHUTTER_BOX, 1);
+        }
+        addBox(Math.max(0, hole.a - 0.14), Math.min(L, hole.b + 0.14), 0, 0.36, b.y - 0.12, b.y - 0.12, b.y - 0.12, b.y + 0.05, STEP_STONE, 1);
         continue;
       }
-      quad(0, L, y0, y1, row, u0, u0 + (plain ? Math.min(6, L / 3) : Math.max(1, Math.round(L / 3))) / 16, plain && u0 > 0.5 ? BRICK : wall);
+      if (useShopTex && front && !hole && L >= 2.8) {
+        for (let k = 0; k < bayCols; k++) {
+          const [ba, bb] = [(k * L) / bayCols, ((k + 1) * L) / bayCols];
+          quad(ba, bb, y0, y1, row, shopCol, shopCol + 1 / 16, wall);
+        }
+      } else {
+        const useShopPlain = s === 0 && shop && place && !hole;
+        const rUse = useShopPlain ? 7 : row;
+        const uUse = useShopPlain ? (bare ? 9.2 : 1.2) / 16 : u0;
+        const cUse = (plain || useShopPlain) && uUse > 0.5 ? BRICK : wall;
+        quad(0, L, y0, y1, rUse, uUse, uUse + (plain || useShopPlain ? Math.min(6, L / 3) : Math.max(1, Math.round(L / 3))) / 16, cUse);
+      }
+      // Concrete RCC chhajjas (window rain shades) over upper residential/office windows near town streets.
+      if (nearDetail && front && row < 4 && b.kind !== 'hut' && b.kind !== 'shed' && L >= 2.8 && (!hole || s > 0)) {
+        const winY = (s ? b.y + s * 3.1 : b.y) + 2.24;
+        if (winY + 0.12 < y1) {
+          for (let k = 0; k < bayCols; k++) {
+            const wc = ((k + 0.5) * L) / bayCols;
+            addBox(Math.max(0.18, wc - 0.72), Math.min(L - 0.18, wc + 0.72), 0, 0.34, winY, winY, winY - 0.05, winY + 0.05, CHHAJJA, 1);
+          }
+        }
+      }
+    }
+    // Ground-floor urban plinth, commercial structural pilasters, and shop lintel hood / awning.
+    if (near && front && L >= 2.2 && b.kind !== 'hut' && b.kind !== 'shed') {
+      if (hole) {
+        if (hole.a > 0.15) addBox(0, hole.a, 0, 0.08, b.y - 0.14, b.y - 0.14, b.y - 0.14, b.y + 0.24, PLINTH, 1);
+        if (L - hole.b > 0.15) addBox(hole.b, L, 0, 0.08, b.y - 0.14, b.y - 0.14, b.y - 0.14, b.y + 0.24, PLINTH, 1);
+      } else if (!shop) {
+        addBox(0, L, 0, 0.08, b.y - 0.14, b.y - 0.14, b.y - 0.14, b.y + 0.24, PLINTH, 1);
+      }
+    }
+    if (shop && front && near && L >= 2.3 && L <= 24) {
+      if (!hole && !place) {
+        for (let k = 0; k <= bayCols; k++) {
+          const px = (k * L) / bayCols;
+          addBox(Math.max(0, px - 0.11), Math.min(L, px + 0.11), 0, 0.14, b.y - 0.1, b.y - 0.1, b.y - 0.1, Math.min(top, b.y + 2.66), CHHAJJA, 1);
+        }
+      }
+      if (!hole) {
+        const [d0, d1] = [Math.max(0.18, L * 0.08), Math.min(L - 0.18, L * 0.92)];
+        if (b.h >= 2.75 && !modern) {
+          const awnCol = AWNING_TONE[b.seed % AWNING_TONE.length];
+          if (!place) {
+            for (let k = 0; k < bayCols; k++) {
+              const [a0, a1] = [(k * L) / bayCols + 0.13, ((k + 1) * L) / bayCols - 0.13];
+              if (a1 - a0 > 0.6) addBox(a0, a1, 0, 0.88, b.y + 2.38, b.y + 2.38, b.y + 2.10, b.y + 2.16, awnCol, 0.93);
+            }
+          } else {
+            addBox(d0, d1, 0, 0.88, b.y + 2.38, b.y + 2.38, b.y + 2.10, b.y + 2.16, awnCol, 0.93);
+          }
+        } else if (b.h >= 2.75 && modern) {
+          addBox(d0, d1, 0, 0.28, b.y + 2.66, b.y + 2.66, b.y + 2.66, b.y + 2.76, CHHAJJA, 1);
+        }
+        addBox(d0, d1, 0, 0.52, b.y + 0.18, b.y + 0.18, b.y - 0.18, b.y + 0.18, PLINTH, 0.99);
+      }
     }
   }
   const ring: THREE.Vector2[] = [];
   for (let i = 0; i < p.length; i += 2) ring.push(new THREE.Vector2(p[i], p[i + 1]));
-  const roof = b.kind === 'hut' ? TILE : b.kind === 'shed' ? TIN : SLAB;
-  const at = ring.map((v) => { out.rise.push(9, 9); return out.vert(v.x, top, v.y, 0, 1, 0, 0.05, 0.06, roof); });
-  for (const [f, g, h] of THREE.ShapeUtils.triangulateShape(ring, [])) {
-    const up = (ring[g].y - ring[f].y) * (ring[h].x - ring[f].x) - (ring[g].x - ring[f].x) * (ring[h].y - ring[f].y) > 0;
-    out.i.push(at[f], at[up ? g : h], at[up ? h : g]);
+  if (b.kind === 'hut') {
+    const ov = eaves(p, 0.28);
+    let span = 0;
+    for (const v of ov) span = Math.max(span, Math.hypot(v[0] - b.cx, v[1] - b.cz));
+    const ridgeY = top + Math.min(2.1, Math.max(0.8, span * 0.32));
+    const apex: P3 = [b.cx, ridgeY, b.cz];
+    const col = HUT_ROOF[b.seed % HUT_ROOF.length];
+    for (let k = 0; k < ov.length; k++) {
+      const n = (k + 1) % ov.length;
+      roofTri(out, [ov[k][0], top - 0.08, ov[k][1]], [ov[n][0], top - 0.08, ov[n][1]], apex, col);
+    }
+  } else if (b.kind === 'shed') {
+    const f = (b.front % (p.length / 2)) * 2;
+    const fj = (f + 2) % p.length;
+    const fL = Math.hypot(p[fj] - p[f], p[fj + 1] - p[f + 1]) || 1;
+    const [bx, bz] = [(p[fj + 1] - p[f + 1]) / fL, -(p[fj] - p[f]) / fL];
+    let [dMin, dMax] = [Infinity, -Infinity];
+    for (let i = 0; i < p.length; i += 2) {
+      const d = (p[i] - b.cx) * bx + (p[i + 1] - b.cz) * bz;
+      if (d < dMin) dMin = d;
+      if (d > dMax) dMax = d;
+    }
+    const rise = Math.min(0.95, Math.max(0.42, (dMax - dMin) * 0.14));
+    const roofY = (x: number, z: number): number => top + ((x - b.cx) * bx + (z - b.cz) * bz - dMin) / Math.max(1, dMax - dMin) * rise;
+    for (let i = 0; i < p.length; i += 2) {
+      const j = (i + 2) % p.length;
+      const [h0, h1] = [roofY(p[i], p[i + 1]), roofY(p[j], p[j + 1])];
+      if (Math.max(h0, h1) <= top + 0.02) continue;
+      const L = Math.hypot(p[j] - p[i], p[j + 1] - p[i + 1]) || 1;
+      const [nx, nz] = [-(p[j + 1] - p[i + 1]) / L, (p[j] - p[i]) / L];
+      const a = out.vert(p[i], top, p[i + 1], nx, 0, nz, 1.2 / 16, 0.06, TIN);
+      out.vert(p[j], top, p[j + 1], nx, 0, nz, 1.2 / 16, 0.06, TIN);
+      out.vert(p[j], h1, p[j + 1], nx, 0, nz, 1.2 / 16, 0.06, TIN);
+      out.vert(p[i], h0, p[i + 1], nx, 0, nz, 1.2 / 16, 0.06, TIN);
+      out.rise.push(b.h, 0.2, b.h, 0.2, b.h + h1 - top, 0, b.h + h0 - top, 0);
+      out.i.push(a, a + 1, a + 2, a, a + 2, a + 3);
+    }
+    const ov = eaves(p, 0.24);
+    const col = SHED_ROOF[b.seed % SHED_ROOF.length];
+    for (const [f0, g0, h0] of THREE.ShapeUtils.triangulateShape(ring, [])) {
+      roofTri(out, [ov[f0][0], roofY(ov[f0][0], ov[f0][1]), ov[f0][1]], [ov[g0][0], roofY(ov[g0][0], ov[g0][1]), ov[g0][1]], [ov[h0][0], roofY(ov[h0][0], ov[h0][1]), ov[h0][1]], col);
+    }
+  } else {
+    const at = ring.map((v) => { out.rise.push(9, 9); return out.vert(v.x, top, v.y, 0, 1, 0, 0.05, 0.06, SLAB); });
+    for (const [f, g, h] of THREE.ShapeUtils.triangulateShape(ring, [])) {
+      const up = (ring[g].y - ring[f].y) * (ring[h].x - ring[f].x) - (ring[g].x - ring[f].x) * (ring[h].y - ring[f].y) > 0;
+      out.i.push(at[f], at[up ? g : h], at[up ? h : g]);
+    }
   }
-  if (!['hut', 'shed', 'temple'].includes(b.kind) && Math.hypot(b.cx, b.cz) < TRIMMED) trim(b, out);
+  if (!['hut', 'shed', 'temple'].includes(b.kind) && Math.hypot(b.cx, b.cz) < TRIMMED) trim(b, out, hole, Boolean(place));
 }
 
-/** Gives a flat-roofed house what stands out from its walls: a low wall round the roof and sunshades at every floor. */
-function trim(b: Building, out: Buffer): void {
+/** Gives a flat-roofed house what stands out from its walls: a low wall round the roof, balconies and sunshades. */
+function trim(b: Building, out: Buffer, hole?: Hole, hasSign = false): void {
   const r = rng(b.seed ^ 0x3d1);
   const c = SLAB.clone().lerp(TINT[Math.floor(rng(b.seed)() * TINT.length)], r() * 0.8);
   const [p, top, tall, deep, crown] = [b.pts, b.y + b.h, 0.45 + r() * 0.5, 0.26 + r() * 0.3, r() < 0.6];
+  const nearBalcony = Math.hypot(b.cx, b.cz) < 850;
   type P = [number, number, number];
   for (let i = 0; i < p.length; i += 2) {
     const j = (i + 2) % p.length;
@@ -369,28 +596,54 @@ function trim(b: Building, out: Buffer): void {
     if (L < 0.05) continue;
     const [ux, uz] = [(p[j] - p[i]) / L, (p[j + 1] - p[i + 1]) / L];
     const at = (d: number, off: number, y: number): P => [p[i] + ux * d - uz * off, y, p[i + 1] + uz * d + ux * off];
-    const quad = (n: P, corners: P[]): void => {
-      const [a] = corners.map(([x, y, z]) => { out.rise.push(y - b.y, y > top ? top + tall - y : 3); return out.vert(x, y, z, ...n, 1.2 / 16 + ((x + z) % 1) / 90, 0.06, c); });
+    const quad = (n: P, corners: P[], col = c): void => {
+      const [a] = corners.map(([x, y, z]) => { out.rise.push(y - b.y, y > top ? top + tall - y : 3); return out.vert(x, y, z, ...n, 1.2 / 16 + ((x + z) % 1) / 90, 0.06, col); });
       out.i.push(a, a + 1, a + 2, a, a + 2, a + 3);
     };
     const [face, behind, hi]: [P, P, number] = [[-uz, 0, ux], [uz, 0, -ux], top + tall];
     quad(face, [at(0, 0, top), at(L, 0, top), at(L, 0, hi), at(0, 0, hi)]);
     quad(behind, [at(L, -0.13, top), at(0, -0.13, top), at(0, -0.13, hi), at(L, -0.13, hi)]);
     quad([0, 1, 0], [at(0, 0, hi), at(L, 0, hi), at(L, -0.13, hi), at(0, -0.13, hi)]);
-    if (L < 1.6 || (i / 2 !== b.front && r() < 0.5)) continue;
+    const front = i / 2 === b.front;
+    if (front && nearBalcony && L >= 2.2) {
+      quad(face, [at(0, 0.06, hi - 0.04), at(L, 0.06, hi - 0.04), at(L, 0.06, hi + 0.04), at(0, 0.06, hi + 0.04)], COPING);
+      quad([0, 1, 0], [at(0, 0.06, hi + 0.04), at(L, 0.06, hi + 0.04), at(L, -0.14, hi + 0.04), at(0, -0.14, hi + 0.04)], COPING);
+    }
+    if (L < 1.6 || (!front && b.levels < 2 && r() < 0.5)) continue;
     for (let s = 1; s <= b.levels; s++) {
       if (s === b.levels && !crown) continue;
       const y = s === b.levels ? top : b.y + s * 3.1;
+      const hasBalcony = !hole && nearBalcony && front && s < b.levels && !(hasSign && s === 1) && L >= 3.2 && b.seed % 3 !== 0;
+      const [d0, d1, outD] = hasBalcony ? [0.25, L - 0.25, 0.85] : [0, L, hasSign && front && s === 1 ? 0.12 : deep];
       const [lo, up] = [y - 0.06, y + 0.05];
-      quad(face, [at(0, deep, lo), at(L, deep, lo), at(L, deep, up), at(0, deep, up)]);
-      quad([0, 1, 0], [at(0, deep, up), at(L, deep, up), at(L, 0, up), at(0, 0, up)]);
-      quad([0, -1, 0], [at(0, 0, lo), at(L, 0, lo), at(L, deep, lo), at(0, deep, lo)]);
-      quad([-ux, 0, -uz], [at(0, 0, lo), at(0, deep, lo), at(0, deep, up), at(0, 0, up)]);
-      quad([ux, 0, uz], [at(L, deep, lo), at(L, 0, lo), at(L, 0, up), at(L, deep, up)]);
+      quad(face, [at(d0, outD, lo), at(d1, outD, lo), at(d1, outD, up), at(d0, outD, up)]);
+      quad([0, 1, 0], [at(d0, outD, up), at(d1, outD, up), at(d1, 0, up), at(d0, 0, up)]);
+      quad([0, -1, 0], [at(d0, 0, lo), at(d1, 0, lo), at(d1, outD, lo), at(d0, outD, lo)]);
+      quad([-ux, 0, -uz], [at(d0, 0, lo), at(d0, outD, lo), at(d0, outD, up), at(d0, 0, up)]);
+      quad([ux, 0, uz], [at(d1, outD, lo), at(d1, 0, lo), at(d1, 0, up), at(d1, outD, up)]);
+      if (hasBalcony) {
+        if ((b.seed >> 2) % 2 === 0) {
+          for (const px of [d0 + 0.07, (d0 + d1) / 2, d1 - 0.07]) {
+            quad(face, [at(px - 0.07, outD, up), at(px + 0.07, outD, up), at(px + 0.07, outD, up + 0.86), at(px - 0.07, outD, up + 0.86)], c);
+          }
+          for (const ry of [up + 0.42, up + 0.84]) {
+            quad(face, [at(d0, outD, ry - 0.03), at(d1, outD, ry - 0.03), at(d1, outD, ry + 0.03), at(d0, outD, ry + 0.03)], IRON);
+            quad(behind, [at(d1, outD - 0.04, ry - 0.03), at(d0, outD - 0.04, ry - 0.03), at(d0, outD - 0.04, ry + 0.03), at(d1, outD - 0.04, ry + 0.03)], IRON);
+            quad([-ux, 0, -uz], [at(d0, 0, ry - 0.03), at(d0, outD, ry - 0.03), at(d0, outD, ry + 0.03), at(d0, 0, ry + 0.03)], IRON);
+            quad([ux, 0, uz], [at(d1, outD, ry - 0.03), at(d1, 0, ry - 0.03), at(d1, 0, ry + 0.03), at(d1, outD, ry + 0.03)], IRON);
+          }
+        } else {
+          const railCol = s % 2 ? c : IRON;
+          quad(face, [at(d0, outD, up), at(d1, outD, up), at(d1, outD, up + 0.86), at(d0, outD, up + 0.86)], railCol);
+          quad(behind, [at(d1, outD - 0.06, up), at(d0, outD - 0.06, up), at(d0, outD - 0.06, up + 0.86), at(d1, outD - 0.06, up + 0.86)], railCol);
+          quad([-ux, 0, -uz], [at(d0, 0, up), at(d0, outD, up), at(d0, outD, up + 0.86), at(d0, 0, up + 0.86)], railCol);
+          quad([ux, 0, uz], [at(d1, outD, up), at(d1, 0, up), at(d1, 0, up + 0.86), at(d1, outD, up + 0.86)], railCol);
+        }
+      }
     }
   }
 }
-const TRIMMED = 800;
+const TRIMMED = 1500;
 
 /** All generic buildings, merged by district but able to give up one building at a time. */
 export class Homes {
@@ -406,7 +659,7 @@ export class Homes {
     const owner = w.buildings.map((b) => {
       const out = chunk(parts, b.cx, b.cz, 250);
       this.first[b.index] = out.i.length;
-      raise(b, out);
+      raise(b, out, undefined, b.place >= 0 ? w.raw.places[b.place] : undefined);
       this.count[b.index] = out.i.length - this.first[b.index];
       if (b.kind === 'temple') {
         const s = shikhara(b.cx, b.y + b.h, b.cz);
@@ -432,7 +685,8 @@ export class Homes {
   /** A copy of one building on its own, with a way in. */
   shell(index: number, hole?: Hole): THREE.Mesh {
     const out = new Buffer();
-    raise(this.w.buildings[index], out, hole);
+    const b = this.w.buildings[index];
+    raise(b, out, hole, b.place >= 0 ? this.w.raw.places[b.place] : undefined);
     return out.mesh(this.walls);
   }
 }
@@ -485,11 +739,24 @@ function shikhara(x: number, y: number, z: number): THREE.Mesh {
 export interface Streamed { x: number; z: number; far: number; o: THREE.Object3D }
 
 function tanks(w: World, scene: THREE.Scene, out: Streamed[]): void {
-  const shapes = [new Kit().cyl(0.55, 0.6, 1.1, '#23262a', 0, 1, 0, 12).cyl(0.25, 0.5, 0.2, '#23262a', 0, 1.65, 0, 12).box(1.3, 0.4, 1.3, '#a9a197', 0, 0.2, 0).geometry(), new Kit().box(2.2, 2.3, 2.6, '#d8cdb9', 0, 1.15, 0).box(2.6, 0.12, 3, '#a9a197', 0, 2.36, 0).box(0.8, 1.8, 0.05, '#4c6b62', 0, 0.9, -1.32).geometry()];
+  const dish = (k: Kit, x: number, z: number): Kit => k.cyl(0.03, 0.035, 0.75, '#727980', x, 0.37, z, 6).cyl(0.32, 0.06, 0.14, '#e6eaee', x, 0.78, z, 10).box(0.04, 0.25, 0.04, '#50565c', x + 0.12, 0.88, z);
+  const darkTank = new Kit().cyl(0.55, 0.6, 1.1, '#23262a', 0, 1, 0, 12).cyl(0.25, 0.5, 0.2, '#23262a', 0, 1.65, 0, 12).box(1.3, 0.4, 1.3, '#a9a197', 0, 0.2, 0);
+  const blueTank = new Kit().cyl(0.58, 0.62, 1.15, '#1f64b0', 0, 0.98, 0, 12).cyl(0.26, 0.54, 0.18, '#1b5699', 0, 1.63, 0, 12).box(1.35, 0.38, 1.35, '#a89f95', 0, 0.19, 0);
+  const cols = new Kit();
+  for (const [cx, cz] of [[-1.1, -1.1], [1.1, -1.1], [-1.1, 1.1], [1.1, 1.1]]) {
+    cols.box(0.26, 1.35, 0.26, '#b7b0a5', cx, 0.67, cz).box(0.03, 0.42, 0.03, '#724d3b', cx - 0.06, 1.55, cz - 0.06).box(0.03, 0.42, 0.03, '#724d3b', cx + 0.06, 1.55, cz + 0.06);
+  }
+  const shapes = [
+    dish(darkTank, 1.35, -0.7).geometry(),
+    new Kit().box(2.2, 2.3, 2.6, '#d8cdb9', 0, 1.15, 0).box(2.6, 0.12, 3, '#a9a197', 0, 2.36, 0).box(0.8, 1.8, 0.05, '#4c6b62', 0, 0.9, -1.32).geometry(),
+    dish(blueTank, -1.25, 0.85).geometry(),
+    cols.geometry(),
+  ];
   const cells = new Map<string, number[]>();
   w.buildings.forEach((b, i) => {
-    if (b.kind === 'hut' || b.kind === 'shed' || b.seed % 5 > 2 || w.buildingAt(b.cx, b.cz) !== b) return;
-    const k = `${Math.floor(b.cx / 250)},${Math.floor(b.cz / 250)},${b.levels > 1 && b.seed % 2 ? 1 : 0}`;
+    if (b.kind === 'hut' || b.kind === 'shed' || b.kind === 'temple' || b.seed % 4 === 3 || w.buildingAt(b.cx, b.cz) !== b) return;
+    const v = b.levels > 1 && b.seed % 3 === 1 ? 1 : b.seed % 5 === 0 ? 3 : b.seed % 2 ? 2 : 0;
+    const k = `${Math.floor(b.cx / 250)},${Math.floor(b.cz / 250)},${v}`;
     const list = cells.get(k);
     if (list) list.push(i);
     else cells.set(k, [i]);
@@ -503,7 +770,7 @@ function tanks(w: World, scene: THREE.Scene, out: Streamed[]): void {
     mesh.visible = false;
     mesh.computeBoundingSphere();
     scene.add(mesh);
-    out.push({ x: (cx + 0.5) * 250, z: (cz + 0.5) * 250, far: 620, o: mesh });
+    out.push({ x: (cx + 0.5) * 250, z: (cz + 0.5) * 250, far: 650, o: mesh });
   });
 }
 
@@ -529,13 +796,14 @@ export function board(hi: string, en: string, seed: number, w = 4.4, h = 1.15): 
 }
 const paintDark = new THREE.MeshLambertMaterial({ color: '#3a332b', clippingPlanes: CLIP });
 
-/** Keeps signboards only for the named buildings near the player. */
+/** Keeps real storefronts & signboards only for the named buildings near the player. */
 class Signs {
-  private live = new Map<number, THREE.Mesh>();
+  private live = new Map<number, THREE.Group>();
   /** Places whose model carries its own name. */
   readonly skip = new Set<number>();
   private root = new THREE.Group();
-  constructor(private w: World, scene: THREE.Scene) {
+  private glassGlow: { value: THREE.MeshLambertMaterial[] } = { value: [] };
+  constructor(private w: World, scene: THREE.Scene, private wallsMat: THREE.MeshStandardMaterial) {
     scene.add(this.root);
   }
   update(x: number, z: number): void {
@@ -543,22 +811,17 @@ class Signs {
     const keep = new Set(near.map((p) => p.id));
     this.live.forEach((m, id) => {
       if (keep.has(id)) return;
-      const f = (m.material as THREE.MeshLambertMaterial[])[5];
-      f.map?.dispose();
-      f.dispose();
-      m.geometry.dispose();
-      this.root.remove(m);
+      scrap(m);
       this.live.delete(id);
     });
     for (const p of near) if (!this.live.has(p.id)) this.live.set(p.id, this.put(p));
+    const dusk = Math.min(1, this.wallsMat.emissiveIntensity / 1.1);
+    for (const m of this.glassGlow.value) m.emissiveIntensity = 0.06 + dusk * 0.48;
   }
-  private put(p: Place): THREE.Mesh {
-    const b = this.w.buildings[p.building];
-    const m = board(p.nameHi, p.name, b.seed);
-    m.position.set(p.dx - Math.sin(p.face) * 1.5, b.y + Math.min(3.3, b.h - 0.4), p.dz + Math.cos(p.face) * 1.5);
-    m.rotation.y = -p.face;
-    this.root.add(m);
-    return m;
+  private put(p: Place): THREE.Group {
+    const g = buildStorefront(p, this.w.buildings[p.building], this.glassGlow);
+    this.root.add(g);
+    return g;
   }
 }
 
@@ -625,11 +888,12 @@ export interface City {
 export async function buildCity(w: World, scene: THREE.Scene, step: (f: number) => Promise<void>): Promise<City> {
   const streamed: Streamed[] = [];
   bridges(w, scene);
-  const [look] = await Promise.all([surfaces(), loadVehicles(), loadPeople(), loadProps(), loadPoles(), loadIndoors(), loadSites(), loadStock(), loadMasonry()]);
+  const [look] = await Promise.all([surfaces(w), loadVehicles(), loadPeople(), loadProps(), loadPoles(), loadIndoors(), loadSites(), loadStock(), loadMasonry()]);
   await terrain(w, scene, look.earth);
   await step(0.3);
   const rails = new THREE.Group();
   const paving = streets(w, scene, rails, look);
+  buildStreetDetails(w, scene, paving, streamed);
   await step(0.45);
   const { walls } = look;
   const homes = new Homes(w, scene, walls);
@@ -649,7 +913,7 @@ export async function buildCity(w: World, scene: THREE.Scene, step: (f: number) 
   const roofs = new Roofs(w);
   scene.add(models);
   const city: City = {
-    homes, walls, trees, signs: new Signs(w, scene), streamed, paving, roofs, rails, tower: { x: spot[0], y: w.ground(spot[0], spot[1]), z: spot[1] }, custom,
+    homes, walls, trees, signs: new Signs(w, scene, walls), streamed, paving, roofs, rails, tower: { x: spot[0], y: w.ground(spot[0], spot[1]), z: spot[1] }, custom,
     replace(index, model, far = 1400) {
       const b = w.buildings[index];
       homes.hide(index, true);

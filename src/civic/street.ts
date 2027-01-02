@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { FONT } from '../city';
-import { Kit } from '../models';
+import { canvas, FONT, texture } from '../city';
+import { Kit, paint } from '../models';
 import { site } from '../street/sites';
 import { Frame, letters, pierced, plain, pools, Rods, type P2, type Town } from './parts';
 
@@ -30,7 +30,7 @@ export function chowkTower(t: Town): void {
     }
     for (const e of [-0.95, 0.95]) { const [bx, bz] = at(e, 1.56); lit.box(0.24, 0.14, 0.03, '#fff3d6', 0, 0, 0, [0, (i * Math.PI) / 2, 0], [bx, 5.66, bz]); }
   }
-  root.add(site('chowk-tower'), t.dark(lit));
+  root.add(site('chowk-tower'), t.dark(lit), chowkIsland(world, x, y, z));
   play.scene.add(root);
   city.roofs.add(root);
   const [s, c] = [Math.sin(TURN), Math.cos(TURN)];
@@ -39,6 +39,66 @@ export function chowkTower(t: Town): void {
   world.block(ends.map(([x0, z0], i) => { const [x1, z1] = ends[(i + 1) % 4]; return { x0, z0, x1, z1, r: 0.1 }; }));
   world.block([{ x0: x, z0: z, x1: x, z1: z, r: 1.6 }]);
   play.scene.add(pools(world, t, [[x + 2.9, z + 2.9, 6.5, '#ffd9a0'], [x - 3.1, z - 2.7, 6.5, '#ffcf9a']]));
+}
+
+/** Adds an interlocking-brick apron, yellow-black kerbs, corner marigold planters and Godda Police barricades around Kargil Chowk. */
+function chowkIsland(world: Town['play']['world'], cx: number, cy: number, cz: number): THREE.Group {
+  const g = new THREE.Group();
+  const base = new Kit().cyl(2.85, 2.98, 0.12, '#afa79b', 0, 0.06, 0, 8).cyl(2.45, 2.52, 0.13, '#978e82', 0, 0.065, 0, 8);
+  for (let side = 0; side < 4; side++) {
+    const a = (side * Math.PI) / 2;
+    const [sn, cs] = [Math.sin(a), Math.cos(a)];
+    for (let k = -2; k <= 2; k++) {
+      const col = (k + 2) % 2 === 0 ? '#e5b21a' : '#24282e';
+      base.box(0.68, 0.15, 0.16, col, 0, 0, 0, [0, a, 0], [k * 0.72 * cs + 2.04 * sn, 0.12, 2.04 * cs - k * 0.72 * sn]);
+    }
+  }
+  for (const [px, pz] of [[-1.62, -1.62], [1.62, -1.62], [1.62, 1.62], [-1.62, 1.62]]) {
+    base.cyl(0.24, 0.17, 0.34, '#9a5438', px, 0.27, pz, 8).cyl(0.22, 0.22, 0.06, '#433528', px, 0.43, pz, 8)
+      .cyl(0.32, 0.18, 0.26, '#3f6d37', px, 0.58, pz, 7).box(0.12, 0.1, 0.12, '#f59e0b', px + 0.08, 0.7, pz - 0.05)
+      .box(0.1, 0.1, 0.1, '#f97316', px - 0.09, 0.68, pz + 0.07);
+  }
+  const [bc, ctx] = canvas(256, 84);
+  ctx.fillStyle = '#eab308';
+  ctx.fillRect(0, 0, 256, 84);
+  ctx.fillStyle = '#18181b';
+  for (let i = -1; i < 9; i++) ctx.fillRect(i * 32, 0, 14, 12);
+  ctx.fillRect(8, 16, 240, 60);
+  ctx.fillStyle = '#facc15';
+  ctx.textAlign = 'center';
+  ctx.font = `700 26px ${FONT}`;
+  ctx.fillText('गोड्डा यातायात', 128, 45);
+  ctx.fillStyle = '#ffffff';
+  ctx.font = `700 15px ${FONT}`;
+  ctx.fillText('GODDA POLICE', 128, 67);
+  const boardTex = texture(bc, false);
+  const plateMat = new THREE.MeshStandardMaterial({ map: boardTex, roughness: 0.55 });
+  for (const [bx, bz, ry] of [[2.22, -1.65, -0.78], [-2.22, 1.65, 2.36]] as [number, number, number][]) {
+    const [sn, cs] = [Math.sin(TURN), Math.cos(TURN)];
+    const drop = Math.max(0.06, world.ground(cx + bx * cs + bz * sn, cz + bz * cs - bx * sn) - cy);
+    const b = new Kit();
+    b.box(0.06, 0.95, 0.06, '#eab308', -0.62, drop + 0.52, 0).box(0.06, 0.95, 0.06, '#eab308', 0.62, drop + 0.52, 0)
+      .box(0.08, 0.06, 0.58, '#24282e', -0.62, drop + 0.05, 0).box(0.08, 0.06, 0.58, '#24282e', 0.62, drop + 0.05, 0)
+      .box(1.26, 0.07, 0.05, '#24282e', 0, drop + 0.25, 0).box(1.3, 0.44, 0.04, '#eab308', 0, drop + 0.72, 0);
+    const bar = new THREE.Group();
+    bar.position.set(bx, 0, bz);
+    bar.rotation.y = ry;
+    const frame = new THREE.Mesh(b.geometry(), paint);
+    frame.castShadow = true;
+    frame.receiveShadow = true;
+    const front = new THREE.Mesh(new THREE.PlaneGeometry(1.22, 0.38), plateMat);
+    front.position.set(0, drop + 0.72, 0.025);
+    const back = new THREE.Mesh(new THREE.PlaneGeometry(1.22, 0.38), plateMat);
+    back.position.set(0, drop + 0.72, -0.025);
+    back.rotation.y = Math.PI;
+    bar.add(frame, front, back);
+    g.add(bar);
+  }
+  const apron = new THREE.Mesh(base.geometry(), paint);
+  apron.receiveShadow = true;
+  apron.castShadow = true;
+  g.add(apron);
+  return g;
 }
 
 /** The green direction sign over NH-333A for drivers coming into town. */

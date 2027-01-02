@@ -179,15 +179,23 @@ export class Trees {
       for (let j = Math.floor((z - R) / STEP); j <= (z + R) / STEP; j++) {
         const a = luck(i, j);
         const [px, pz] = [(i + luck(i + 9, j)) * STEP, (j + luck(i, j + 9)) * STEP];
-        const patch = Math.sin(px * 0.11 + Math.sin(pz * 0.07) * 2) * Math.sin(pz * 0.13 + 1.3);
+        if (Math.hypot(px - x, pz - z) > R) continue;
         const bed = this.beds.find((o) => o.covers(px, pz));
-        if (a > (bed ? bed.grow * (0.5 + patch * 0.35) : 0.1 + Math.max(0, patch) * 0.5) || Math.hypot(px - x, pz - z) > R) continue;
+        const g = w.ground(px, pz);
+        if (w.depth(px, pz, g) > -0.1 || w.level(px, pz, g + 1) > g + 0.04) continue;
         const n = w.nearest(px, pz, 12);
-        if ((n && n.dist < n.road.w / 2 + 0.7) || w.buildingAt(px, pz)) continue;
+        if ((n && n.dist < n.road.w / 2 + 1.25) || w.buildingAt(px, pz)) continue;
+        const cov = w.landCover(px, pz);
+        const nearWall = w.around(px, pz, 2.4).length > 0;
+        const patch = Math.sin(px * 0.11 + Math.sin(pz * 0.07) * 2) * Math.sin(pz * 0.13 + 1.3);
+        const chance = bed ? bed.grow * (0.5 + patch * 0.35)
+          : cov === 50 ? (nearWall && !w.raw.places.some((pl) => Math.hypot(pl.dx - px, pl.dz - pz) < 3.6) ? 0.12 : 0.015)
+          : 0.12 + Math.max(0, patch) * 0.55;
+        if (a > chance) continue;
         const kind = a * 97 % 1 < 0.42 ? 1 : a * 97 % 1 < 0.85 ? 0 : 2;
         if (count[kind] >= 900) continue;
         const s = (0.22 + luck(i + 3, j + 5) * 0.34) * (bed ? 0.6 : 1);
-        m.compose(p.set(px, w.ground(px, pz) - 0.01, pz), q.setFromAxisAngle(up, a * 60), size.set(s * 1.25, s, s * 1.25));
+        m.compose(p.set(px, g - 0.01, pz), q.setFromAxisAngle(up, a * 60), size.set(s * 1.25, s, s * 1.25));
         this.low[kind].setMatrixAt(count[kind]++, m);
       }
     this.low.forEach((o, k) => { o.count = count[k]; o.instanceMatrix.needsUpdate = true; });

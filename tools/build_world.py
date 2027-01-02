@@ -480,7 +480,7 @@ AWAY = [('Crescent National Public School Basantrai', 'Basantrai'), ('Shree Ganp
         ('N.G.High school,Pathergama', 'Pathargama'), ('HDFC Bank', 'Gaya', -66, 30), ('Shriram Finance Limited', 'Jamtara', -114, 2423), ('Axis Bank', 'Pirpainti', -139, -1287),
         ('Axis Bank', 'copy', -1712, -4234), ('Tushtaya Residency', 'copy'), ('Hotel Tushtaya Residency', 'copy', -2585, -2842), ('hotel_rigel_residency', 'copy', -39, -2863), ('hotel_rigel_residency', 'copy', -193, 637), ('वृंदावन होटल गोड्डा', 'copy'), ('Hotel vrindavan', 'copy'),
         ('Shakuntala Manpatrika Seva Sadan Hospital', 'copy', 794, -1994), ('Rainbow Children Nurshing Home', 'copy'), ('SunRise Hospital', 'copy'), ('Sanjeevni Hospital', 'copy'), ('Godda Hair Care and Skin Clinic', 'copy'), ('Ss Dental Care', 'copy'), ('Dosa Plaza', 'copy'),
-        ('Siddhi Automobiles & Electronics', 'copy', -228, 2770), ('Kaushalya Motors. Royalenfield', 'copy'), ('Vansh Honda', 'copy', -174, 1908), ('TVS Showroom Godda', 'copy'), ('Bhagalpur Automobiles (2 wheeler & EV) - God', 'copy'), ('TVS iQube - Bhagalpur Automobiles Pvt Ltd', 'copy'),
+        ('Siddhi Automobiles & Electronics', 'copy', -228, 2770), ('Kaushalya Motors. Royalenfield', 'copy'), ('Vansh Honda', 'copy', -174, 1908), ('Vansh Honda', 'copy', -115, 2340), ('TVS Showroom Godda', 'copy'), ('Bhagalpur Automobiles (2 wheeler & EV) - God', 'copy'), ('TVS iQube - Bhagalpur Automobiles Pvt Ltd', 'copy'),
         ('Bhagalpur TVS, Godda', 'copy'), ('JK Tyre Xpress Wheels, Navneet Sales Company', 'copy'), ('Mahindra Finance - Godda Branch', 'copy'), ('Reliance Petrol Bunk', 'copy'), ('Kendriya Vidyalaya Godda Jharkhand', 'copy', -503, 1646), ('Godda College Godda', 'copy'),
         ('Shivpur Mandir', 'copy'), ('Shani Mandir', 'copy'), ('Godhi Durga Mandir', 'copy'), ('R.B.Market Complex', 'copy'), ('नगर परिषद्, गोड्डा', 'copy'), ('Godda Police Station', 'copy'), ('Police Station-Godda', 'copy'), ('Godds MDG Post Office', 'copy'),
         ('EPSON AUTHORISED SERVICE CENTRE - Unisysserv', 'unknown'), ('District cm soe Godda', 'unknown'), ('Cm Soe Girls Godda', 'unknown'), ('Bichawan', 'unknown'), ('OLT POINT ( FSA104)', 'unknown'), ('Jharkand dumka', 'unknown'), ('Godda, Bhagalpur', 'unknown'),
@@ -507,16 +507,18 @@ def settle(p, x, z):
 # The address names a spot known from the map (a chowk, a neighbour, a plus code); the recorded point is only the source's default.
 MOVED = {'Kendriya Vidyalaya Godda Jharkhand': (-428, 1005), 'Dell Exclusive Store': (-62, -985), 'Institute Of Computer and Finance': (-60, -1040), 'Ideal Dance Academy Godda': (330, -130), 'Jesus & Mary Convent English School': (-200, 2480),
          'JK Tyre Steel Wheels, Navneet Sales Company': (1000, -2310), 'Kishan Dairy Milk Shop  किशन डेयरी मिल्क शॉप': (-385, -2290), 'Hotel Tushtaya Residency': (-226, 2783)}
+FIX_STORE_MOVED = {'Axis Bank Branch': (-62, -942), 'D K Store - ACC': (-155, -1290), 'Bajaj Allianz Life Insurance Company': (-150, -1190), 'Basuki Dental Clinic"': (-155, -1250), "Adhishree Flower's And Decoration": (-135, 2340)}
 RENAMED = {'Krist Raja High School': ('Krist Raja High School Church', 'क्रिस्त राजा गिरजाघर'), 'Durga Mandir': ('Godhi Durga Mandir', 'गोढ़ी दुर्गा मंदिर'), 'Sani Mandir': ('Shani Mandir', 'शनि मंदिर'), 'hotel_rigel_residency': ('Hotel Rigel Residency', ''), 'Kendriya Vidyalaya Godda Jharkhand': ('Kendriya Vidyalaya Godda', 'केन्द्रीय विद्यालय, गोड्डा'),
-           'Kishan Dairy Milk Shop  किशन डेयरी मिल्क शॉप': ('Kishan Dairy Milk Shop', 'किशन डेयरी मिल्क शॉप'), 'Subhash Nagar, Godda': ('Subhash Nagar', 'सुभाष नगर'), 'Guljarbag, Godda': ('Guljarbag', 'गुलज़ारबाग'), 'Rangmatia Chowk Malini Mor Bus Stop': ('Rangmatia Chowk', 'रंगमटिया चौक')}
+           'Kishan Dairy Milk Shop  किशन डेयरी मिल्क शॉप': ('Kishan Dairy Milk Shop', 'किशन डेयरी मिल्क शॉप'), 'Subhash Nagar, Godda': ('Subhash Nagar', 'सुभाष नगर'), 'Guljarbag, Godda': ('Guljarbag', 'गुलज़ारबाग'), 'Rangmatia Chowk Malini Mor Bus Stop': ('Rangmatia Chowk', 'रंगमटिया चौक'),
+           'Basuki Dental Clinic"': ('Basuki Dental Clinic', 'बासुकी डेंटल क्लिनिक')}
 SORT = {'Subhash Nagar, Godda': 'locality', 'Guljarbag, Godda': 'locality', 'Rangmatia Chowk Malini Mor Bus Stop': 'chowk'}
 # Named as a neighbour in the addresses of other listings around the same spot.
-CONFIRMED = ('Mahila College Godda', 'Agrasen Bhawan')
+CONFIRMED = ('Mahila College Godda', 'Agrasen Bhawan', 'D K Store - ACC', 'Basuki Dental Clinic"', 'Bajaj Allianz Life Insurance Company')
 for p in places:
     p['cat'] = SORT.get(p['name'], p['cat'])
     if p['name'] in MOVED:
         settle(p, *MOVED[p['name']])
-    if p['name'] in (*MOVED, *RENAMED, *SORT, *CONFIRMED):
+    if p['name'] in (*MOVED, *FIX_STORE_MOVED, *RENAMED, *SORT, *CONFIRMED):
         p['said'] = None
     if p['cat'] in ('locality', 'chowk') and p['building'] >= 0:
         forced.pop(p['building'], None)
@@ -546,24 +548,12 @@ shown = [(p, proof(p)) for p in places]
 for p, why in shown:
     if p['building'] >= 0 and (why != 'yes' or p['said'] is not None and polys[p['building']].distance(Point(p['x'], p['z'])) > 8):
         forced.pop(p['building'], None)
+        used.discard(p['building'])
         p['building'] = -1
-hidden = [(why, p['name'], round(p['cf'], 2)) for p, why in shown if why != 'yes']
-places = [p for p, why in shown if why == 'yes']
-# Names as a signboard would carry them: listings add slogans, dealers' notes and cut-off ends.
-TIDY = {'mela store': 'Mela Store', 'Tata Motors Cars Showroom - Tiwari Automobil': 'Tata Motors Cars Showroom, Tiwari Automobiles', 'Tata Motors Cars Service Centre - Tiwari Aut': 'Tata Motors Cars Service Centre', 'TVS - Bhagalpur Automobiles Private Limited': 'TVS, Bhagalpur Automobiles',
-        'Mahindra Tractors - Tekriwal Tractors Privat': 'Mahindra Tractors, Tekriwal Tractors', 'EPSON CERTIFIED CHANNEL PARTNER - Computer S': 'Epson Computer Service', 'Asian Paints Beautiful Homes Painting Servic': 'Asian Paints, Hindustan Paints', 'Castrol Bike Point -Godda Auto Parts': 'Godda Auto Parts, Castrol',
-        'Mahindra First Choice Wheels - Saachi Automo': 'Mahindra First Choice Wheels', 'Swaraj Tractors - M/S Pinki Engineering Corp': 'Swaraj Tractors, Pinki Engineering', 'Tata Motors Commercial Vehicle Dealer - Hima': 'Tata Motors Commercial Vehicle Dealer', 'Tata Motors Commercial Vehicle Dealer - Asha': 'Tata Motors Commercial Vehicle Dealer',
-        'Apollo Diagnostics Centre for Blood Test & F': 'Apollo Diagnostics Centre', 'Greenply Plywood (Aftab Ply) - Best Plywood': 'Greenply Plywood, Aftab Ply', 'Van Heusen & Tunnu Tekriwal Furniture (SLEEP': 'Van Heusen & Tunnu Tekriwal Furniture', "St. Xavier's Education Center, GoddaJharkhan": "St. Xavier's Education Center",
-        'divine happy public school - godda': 'Divine Happy Public School', 'Moti Mahal Delux Tandoori Trail Godda': 'Moti Mahal Delux Tandoori Trail', 'Sakuntala manpatrika swast seva sadan': 'Sakuntala Manpatrika Swast Seva Sadan', 'Primary school kadwa tola': 'Primary School, Kadwa Tola', 'anjanahotel77': 'Hotel Anjana', 'ABJ Bajaj. Hatiya Chowk, Godda.': 'ABJ Bajaj',
-        'Aqsa Masjid ( اقصیٰ مسجد ) Godda': 'Aqsa Masjid', 'ST. Teresa public school.': 'St. Teresa Public School', 'Digi Wave GST Consultancy and Digital Servic': 'Digi Wave GST Consultancy', 'Shivaji hotel and fast food': 'Shivaji Hotel and Fast Food', 'श्री श्री १०८ माँ दुर्गा पूजा समिति, गाँधीनग': 'श्री श्री १०८ माँ दुर्गा पूजा समिति, गाँधीनगर',
-        'Livguard - Rocky Auto Center': 'Rocky Auto Center, Livguard', 'Eastman Batteries - Master Electronics': 'Master Electronics, Eastman Batteries', 'Godda (community development block)': 'Godda Block Office', 'Balagee entetprises': 'Balagee Enterprises', 'Guriya jewellery': 'Guriya Jewellery'}
-for p in places:
-    if p['name'] in TIDY:
-        p['name'], p['nameHi'] = TIDY[p['name']], TIDY[p['name']] if p['nameHi'] == p['name'] else p['nameHi']
-    del p['cf'], p['said']
-sign = {p['building']: i for i, p in enumerate(places) if p['building'] >= 0}
-
-
+    if p['name'] == 'SMART Superstore':
+        p['cat'] = 'shop'
+    elif p['name'] == 'Basuki Dental Clinic':
+        p['cat'] = 'clinic'
 def outward(p, a, b):
     L = math.hypot(b[0] - a[0], b[1] - a[1]) or 1e-6
     m, nx, nz = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2), -(b[1] - a[1]) / L, (b[0] - a[0]) / L
@@ -591,6 +581,67 @@ pockets = [q for part in shapely.get_parts(packed) for q in map(Polygon, part.in
 pockets = [q for q, street in zip(pockets, shapely.intersects(np.array(pockets), shapely.union_all(np.array(RL)))) if not street]
 doors = shapely.points([(m[0] + nx * 0.8, m[1] + nz * 0.8) for _, _, m, _, nx, nz in sides])
 sealed = {sides[a][:2] for a in STRtree(pockets).query(doors, predicate='within')[0]} | {sides[a][:2] for a in np.nonzero(shapely.contains(packed, doors))[0]}
+PROTECTED_BLDG = {7952, 9478, 10756, 10764, 10776, 11905, 12358, 12575, 12911, 12931, 12963, 13366, 13398, 14167, 14283, 14338, 14663, 25480, 28581, 33858, 33975, FIRST - 1}
+
+
+def door_road_dist(i):
+    ring_i = clockwise(polys[i])
+    best = 999.0
+    for j in range(len(ring_i)):
+        if (i, j) in shut or (i, j) in sealed:
+            continue
+        m, L, nx, nz = outward(polys[i], ring_i[j], ring_i[(j + 1) % len(ring_i)])
+        if L < 2.6:
+            continue
+        pt = Point(m[0] + nx * 1.6, m[1] + nz * 1.6)
+        best = min(best, RL[int(RT0.nearest(pt))].distance(pt))
+    return best
+
+
+def rescue_bldg(p, x, z, radius=58):
+    q = Point(x, z)
+    cands = [(int(i), door_road_dist(int(i))) for i in PT.query(q.buffer(radius)) if i not in used and i not in PROTECTED_BLDG and polys[i].area > 22 and polys[i].distance(q) < radius and polys[i].centroid.distance(q) < 54]
+    cands = [(i, dd) for i, dd in cands if dd <= 25.0]
+    if not cands:
+        return False
+    def score_r(item):
+        i, dd = item
+        return polys[i].distance(q) + (-10.0 if dd <= 8.4 else 0.0 if dd <= 16.5 else 8.0) + (8.0 if polys[i].area < 35 else 0.0) - min(polys[i].area, 150) / 150
+    bi, _ = min(cands, key=score_r)
+    if p['building'] >= 0:
+        forced.pop(p['building'], None)
+        used.discard(p['building'])
+    p['x'], p['z'], p['building'] = x, z, bi
+    used.add(bi)
+    forced[bi] = KIND.get(p['cat'], 'shop' if any(k in p['name'].lower() for k in ('dental', 'clinic', 'superstore', 'mart', 'store', 'traders', 'acc', 'flower', 'jewell')) else 'house')
+    return True
+
+
+for p in [q for q, w_ in shown if w_ == 'yes']:
+    if p['name'] in FIX_STORE_MOVED or (p['name'] == 'Basuki Dental Clinic' and p['x'] < -300):
+        tx, tz = FIX_STORE_MOVED.get(p['name'], (-155, -1250))
+        rescue_bldg(p, tx, tz, 45)
+    elif p['name'] == 'Punjab National Bank' and p['x'] < -300:
+        rescue_bldg(p, -388, -195, 45)
+    elif p['name'] == 'Punjab National Bank - ATM' and p['x'] < -300:
+        rescue_bldg(p, -390, -232, 45)
+    elif p['building'] < 0 and (p['cat'] in ('shop', 'food', 'bank', 'hotel', 'fuel') or 'superstore' in p['name'].lower()):
+        rescue_bldg(p, p['x'], p['z'], 58)
+hidden = [(why, p['name'], round(p['cf'], 2)) for p, why in shown if why != 'yes']
+places = [p for p, why in shown if why == 'yes']
+# Names as a signboard would carry them: listings add slogans, dealers' notes and cut-off ends.
+TIDY = {'mela store': 'Mela Store', 'Tata Motors Cars Showroom - Tiwari Automobil': 'Tata Motors Cars Showroom, Tiwari Automobiles', 'Tata Motors Cars Service Centre - Tiwari Aut': 'Tata Motors Cars Service Centre', 'TVS - Bhagalpur Automobiles Private Limited': 'TVS, Bhagalpur Automobiles',
+        'Mahindra Tractors - Tekriwal Tractors Privat': 'Mahindra Tractors, Tekriwal Tractors', 'EPSON CERTIFIED CHANNEL PARTNER - Computer S': 'Epson Computer Service', 'Asian Paints Beautiful Homes Painting Servic': 'Asian Paints, Hindustan Paints', 'Castrol Bike Point -Godda Auto Parts': 'Godda Auto Parts, Castrol',
+        'Mahindra First Choice Wheels - Saachi Automo': 'Mahindra First Choice Wheels', 'Swaraj Tractors - M/S Pinki Engineering Corp': 'Swaraj Tractors, Pinki Engineering', 'Tata Motors Commercial Vehicle Dealer - Hima': 'Tata Motors Commercial Vehicle Dealer', 'Tata Motors Commercial Vehicle Dealer - Asha': 'Tata Motors Commercial Vehicle Dealer',
+        'Apollo Diagnostics Centre for Blood Test & F': 'Apollo Diagnostics Centre', 'Greenply Plywood (Aftab Ply) - Best Plywood': 'Greenply Plywood, Aftab Ply', 'Van Heusen & Tunnu Tekriwal Furniture (SLEEP': 'Van Heusen & Tunnu Tekriwal Furniture', "St. Xavier's Education Center, GoddaJharkhan": "St. Xavier's Education Center",
+        'divine happy public school - godda': 'Divine Happy Public School', 'Moti Mahal Delux Tandoori Trail Godda': 'Moti Mahal Delux Tandoori Trail', 'Sakuntala manpatrika swast seva sadan': 'Sakuntala Manpatrika Swast Seva Sadan', 'Primary school kadwa tola': 'Primary School, Kadwa Tola', 'anjanahotel77': 'Hotel Anjana', 'ABJ Bajaj. Hatiya Chowk, Godda.': 'ABJ Bajaj',
+        'Aqsa Masjid ( اقصیٰ مسجد ) Godda': 'Aqsa Masjid', 'ST. Teresa public school.': 'St. Teresa Public School', 'Digi Wave GST Consultancy and Digital Servic': 'Digi Wave GST Consultancy', 'Shivaji hotel and fast food': 'Shivaji Hotel and Fast Food', 'श्री श्री १०८ माँ दुर्गा पूजा समिति, गाँधीनग': 'श्री श्री १०८ माँ दुर्गा पूजा समिति, गाँधीनगर',
+        'Livguard - Rocky Auto Center': 'Rocky Auto Center, Livguard', 'Eastman Batteries - Master Electronics': 'Master Electronics, Eastman Batteries', 'Godda (community development block)': 'Godda Block Office', 'Balagee entetprises': 'Balagee Enterprises', 'Guriya jewellery': 'Guriya Jewellery'}
+for p in places:
+    if p['name'] in TIDY:
+        p['name'], p['nameHi'] = TIDY[p['name']], TIDY[p['name']] if p['nameHi'] == p['name'] else p['nameHi']
+    del p['cf'], p['said']
+sign = {p['building']: i for i, p in enumerate(places) if p['building'] >= 0}
 rows = []
 # Landmarks are built from photographs, floor by floor.
 KNOWN = {7952, 9478, 10756, 11905, 12575, 12911, 12931, 13366, 13398, 14167, 14283, 14338, 14663, 25480, 28581, 33858, 33975, FIRST - 1}
@@ -606,7 +657,17 @@ for i, p in enumerate(polys):
     for j in range(len(ring)):
         m, L, nx, nz = outward(p, ring[j], ring[(j + 1) % len(ring)])
         q = math.hypot(tx.x - m[0], tx.y - m[1]) or 1e-6
-        score.append(((tx.x - m[0]) / q * nx + (tx.y - m[1]) / q * nz) * min(L, 9) - q * 0.08 - (9 if (i, j) in shut else 0) - (30 if (i, j) in sealed else 0))
+        s_val = ((tx.x - m[0]) / q * nx + (tx.y - m[1]) / q * nz) * min(L, 9) - q * 0.08 - (9 if (i, j) in shut else 0) - (30 if (i, j) in sealed else 0)
+        if i in sign and i not in PROTECTED_BLDG and not (i, j) in shut and not (i, j) in sealed:
+            pr = places[sign[i]]
+            door_pt = Point(m[0] + nx * 1.6, m[1] + nz * 1.6)
+            dd = RL[int(RT0.nearest(door_pt))].distance(door_pt)
+            dp = math.hypot(pr['x'] - m[0], pr['z'] - m[1]) or 1e-6
+            if L < 2.6:
+                s_val -= 12.0
+            elif dd <= 25.0:
+                s_val += (16.0 if dd <= 8.4 else 9.0) + ((pr['x'] - m[0]) / dp * nx + (pr['z'] - m[1]) / dp * nz) * min(L, 9) * 0.65 - min(dp * 0.08, 3.0)
+        score.append(s_val)
     town = math.hypot(c.x, c.y) < 2600
     busy = r['cls'] in ('trunk', 'secondary', 'tertiary') or dens[i] > 26
     luck = R if i < FIRST else more

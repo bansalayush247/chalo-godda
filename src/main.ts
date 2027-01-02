@@ -10,6 +10,7 @@ import { list, num, obj, type Carrier, type Choice, type Feature, type Install, 
 import { Studio } from './pictures';
 import { daylight, Rooms, type Room } from './rooms';
 import { Sky } from './street/sky';
+import { waterTime } from './street/surfaces';
 import { lamps } from './street/vehicles';
 import { rng, World, type Place, type Raw, type Road } from './world';
 
@@ -52,8 +53,8 @@ class Game implements Play {
   private renderer = new THREE.WebGLRenderer({ canvas: $('view') as HTMLCanvasElement, antialias: true, powerPreference: 'high-performance' });
   readonly scene = new THREE.Scene();
   readonly camera = new THREE.PerspectiveCamera(62, 1, 0.2, 3200);
-  private sun = new THREE.DirectionalLight('#fff', 3);
-  private sky = new THREE.HemisphereLight('#cfe0ee', '#a08a6a', 1.6);
+  private sun = new THREE.DirectionalLight('#fff8eb', 3.3);
+  private sky = new THREE.HemisphereLight('#c4dcf0', '#967c5c', 1.3);
   private heaven = new Sky(this.renderer);
   private lamp = new THREE.SpotLight('#ffe9bd', 0, 60, 0.55, 0.6, 1.2);
   private keys = new Set<string>();
@@ -99,6 +100,7 @@ class Game implements Play {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.06;
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(2048, 2048);
     Object.assign(this.sun.shadow.camera, { left: -70, right: 70, top: 70, bottom: -70, far: 420 });
@@ -114,8 +116,8 @@ class Game implements Play {
     this.bind();
     this.resize();
     this.refresh();
-    for (let i = 0; i < 26; i++) this.addTraffic((['toto', 'toto', 'bike', 'bike', 'toto', 'car', 'auto', 'bike', 'truck', 'car', 'bus', 'toto', 'bike'] as VehicleKind[])[i % 13]);
-    for (let i = 0; i < 46; i++) this.addWalker(i);
+    for (let i = 0; i < 36; i++) this.addTraffic((['toto', 'toto', 'bike', 'bike', 'toto', 'car', 'auto', 'bike', 'truck', 'car', 'bus', 'toto', 'bike'] as VehicleKind[])[i % 13]);
+    for (let i = 0; i < 64; i++) this.addWalker(i);
   }
 
   /** Puts the player down at the saved spot, looking the saved way, or another way if a wall there squeezes the camera. */
@@ -205,6 +207,10 @@ class Game implements Play {
     put('toto', this.me.x + 5, this.me.z);
     put('bike', this.me.x - 6, this.me.z + 4);
     put('car', this.me.x + 14, this.me.z + 12);
+    put('bike', 18, -14);
+    put('toto', 89, -562);
+    put('bike', -211, 729);
+    put('toto', -174, 1320);
     this.w.raw.places.filter((p) => p.rank >= 2).forEach((p, i) => put((['toto', 'bike', 'car'] as VehicleKind[])[i % 3], p.dx, p.dz));
   }
 
@@ -752,6 +758,7 @@ class Game implements Play {
     const { me, cam, w } = this;
     this.frames++;
     if (this.playing) this.time += dt;
+    waterTime.value = this.time;
     for (const step of [...this.steps]) step(this.hurry ? dt * 6 : dt);
     const held = (...k: string[]): number => (this.playing && !this.map.open && !this.busy && k.some((c) => this.keys.has(c)) ? 1 : 0);
     const [mx, my] = [held('KeyD', 'ArrowRight') - held('KeyA', 'ArrowLeft'), held('KeyW', 'ArrowUp') - held('KeyS', 'ArrowDown')];
@@ -922,16 +929,16 @@ class Game implements Play {
     this.sun.target.position.set(x, y, z);
     this.sun.color.setRGB(1, 0.93 - gold * 0.25, 0.82 - gold * 0.42);
     if (day < 0.12) this.sun.color.set('#9db4e0');
-    this.sun.intensity = 0.55 + day * 2.5 * clamp(high * 7 + 0.6, 0, 1);
-    this.sky.intensity = 0.8 + day * 1.1;
-    const haze = new THREE.Color().setRGB(0.045 + day * 0.72 + gold * 0.1, 0.055 + day * 0.73, 0.1 + day * 0.68 - gold * 0.14, THREE.SRGBColorSpace);
+    this.sun.intensity = 0.45 + day * 2.95 * clamp(high * 7 + 0.6, 0, 1);
+    this.sky.intensity = 0.6 + day * 0.9;
+    const haze = new THREE.Color().setRGB(0.04 + day * 0.68 + gold * 0.14, 0.055 + day * 0.74 + gold * 0.02, 0.105 + day * 0.79 - gold * 0.16, THREE.SRGBColorSpace);
     this.scene.background = haze;
     this.heaven.update(haze, new THREE.Vector3(Math.cos(a) * 180, high * 200, 95), day, gold, this.time, hour);
     daylight.color.copy(haze).multiplyScalar(1.12);
     const fog = this.scene.fog as THREE.Fog;
     fog.color.copy(haze);
-    fog.near = hour > 5 && hour < 9 ? 25 : 90;
-    fog.far = hour > 5 && hour < 9 ? 700 + (hour - 5) * 330 : 2300;
+    fog.near = hour > 5 && hour < 9 ? 40 : 140;
+    fog.far = hour > 5 && hour < 9 ? 900 + (hour - 5) * 350 : 2600;
     this.city.walls.emissiveIntensity = (1 - day) * 1.1;
     lamps.value = clamp((0.55 - day) * 3, 0, 1);
     if (this.me.ride) {

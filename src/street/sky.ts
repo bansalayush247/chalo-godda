@@ -23,7 +23,7 @@ export class Sky {
         void main() {
           vec3 d = normalize(way);
           float up = max(d.y, 0.0);
-          vec3 high = mix(vec3(0.004, 0.007, 0.018), vec3(0.115, 0.235, 0.47), day);
+          vec3 high = mix(vec3(0.004, 0.007, 0.018), vec3(0.085, 0.22, 0.52), day);
           vec3 c = mix(rim, high, 1.0 - exp(-up * 3.4));
           float near = max(dot(d, sun), 0.0);
           vec3 warm = mix(vec3(1.0, 0.93, 0.8), vec3(1.0, 0.5, 0.2), gold);

@@ -1,9 +1,11 @@
 import * as THREE from 'three';
 import { CLIP, grain as shared } from '../kit';
+import type { World } from '../world';
 
 type Shader = THREE.WebGLProgramParametersWithUniforms;
 /** The sky the shiny things mirror; filled in by the sky. */
 export const mirrored = { value: null as THREE.Texture | null };
+export const waterTime = { value: 0 };
 const shiny = new Set<THREE.MeshStandardMaterial>();
 export function reflect(sky: THREE.Texture): void {
   mirrored.value = sky;
@@ -47,12 +49,29 @@ function walls(map: THREE.Texture, slopes: THREE.Texture, facts: THREE.Texture):
     let f = `${COMMON}uniform sampler2D factsMap;\nvarying vec2 vRise;\nvarying vec3 vFace;\n${s.fragmentShader}`;
     f = swap(f, '#include <color_fragment>', `
   vec3 facts = texture2D(factsMap, vMapUv).rgb;
-  bool roof = vFace.y > 0.5;
-  vec2 along = roof ? vSpot.xz : vec2(dot(vSpot.xz, vec2(-vFace.z, vFace.x)), vSpot.y);
+  bool roof = vFace.y > 0.28;
+  bool under = vFace.y < -0.35;
+  vec2 along = (roof || under) ? vSpot.xz : vec2(dot(vSpot.xz, vec2(-vFace.z, vFace.x)), vSpot.y);
   vec3 near = texture2D(grainMap, along * 0.47).rgb;
   float wide = cloud(along * 0.021 + 0.37);
   float bare = smoothstep(0.35, 0.65, facts.r);
-  if (roof) {
+  if (under) {
+    diffuseColor.rgb = vColor * vec3(0.55, 0.53, 0.5) * (0.65 + near.g * 0.6);
+    facts = vec3(0.0, 0.06, 0.0);
+  } else if (roof && vFace.y <= 0.96) {
+    vec2 across = normalize(vec2(-vFace.z, vFace.x) + 1e-5);
+    float span = dot(vSpot.xz, across);
+    bool metal = vColor.b >= vColor.r * 0.85 || vColor.g > vColor.r * 0.95;
+    if (metal) {
+      float rib = 0.84 + 0.22 * sin(span * 36.0);
+      diffuseColor.rgb = vColor * rib * (0.72 + near.r * 0.5) * (0.78 + 0.4 * wide);
+      facts = vec3(0.0, 0.34, 0.0);
+    } else {
+      float course = 0.80 + 0.28 * sin(vSpot.y * 28.0) * (0.82 + 0.26 * cos(span * 30.0));
+      diffuseColor.rgb = vColor * vec3(0.92, 0.78, 0.66) * course * (0.68 + near.g * 0.58) * (0.74 + 0.48 * wide);
+      facts = vec3(0.0, 0.08, 0.0);
+    }
+  } else if (roof) {
     diffuseColor.rgb = vColor * vec3(0.62, 0.6, 0.56) * (0.5 + near.g * 0.8) * (0.55 + 0.75 * wide);
     facts = vec3(0.0, 0.05, 0.0);
   } else {
@@ -67,7 +86,7 @@ function walls(map: THREE.Texture, slopes: THREE.Texture, facts: THREE.Texture):
     diffuseColor.rgb *= 0.62 + 0.38 * smoothstep(-0.1, 1.1, vRise.x);
   }`);
     f = swap(f, '#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(1.0 - facts.g * 0.92, 0.08, 1.0);');
-    f = swap(f, '#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n  if (roof) normal = normalize(vNormal);');
+    f = swap(f, '#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n  if (roof || under) normal = normalize(vNormal);');
     f = swap(f, '#include <emissivemap_fragment>', 'totalEmissiveRadiance *= facts.b * vec3(1.0, 0.74, 0.42) * (0.25 + texture2D(map, vMapUv).rgb * 1.7);');
     s.fragmentShader = f;
   };
@@ -87,20 +106,73 @@ vec3 earth(vec2 p) {
 /** Turns slopes read from a flat picture into a facing in view space. */
 const SLOPE = 'normal = normalize(normal + mat3(viewMatrix) * vec3(slope.x, 0.0, -slope.y));';
 
-function earth(dirt: THREE.Texture, slopes: THREE.Texture): THREE.MeshStandardMaterial {
+function coverTexture(w: World): { map: THREE.DataTexture; org: THREE.Vector4 } {
+  const { x0, z0, step, nx, nz } = w.raw.grid;
+  const data = new Uint8Array(nx * nz * 4);
+  for (let i = 0; i < w.cover.length; i++) {
+    const v = w.cover[i];
+    data[i * 4] = v === 40 ? 255 : 0;
+    data[i * 4 + 1] = v === 10 || v === 30 || v === 90 ? 255 : v === 20 ? 180 : 0;
+    data[i * 4 + 2] = v === 50 ? 255 : 0;
+    data[i * 4 + 3] = 255;
+  }
+  const map = new THREE.DataTexture(data, nx, nz, THREE.RGBAFormat);
+  map.minFilter = map.magFilter = THREE.LinearFilter;
+  map.wrapS = map.wrapT = THREE.ClampToEdgeWrapping;
+  map.needsUpdate = true;
+  return { map, org: new THREE.Vector4(x0 - step * 0.5, z0 - step * 0.5, nx * step, nz * step) };
+}
+
+function earth(dirt: THREE.Texture, slopes: THREE.Texture, w: World): THREE.MeshStandardMaterial {
+  const cov = coverTexture(w);
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 });
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, { grainMap: shared, dirtMap: { value: dirt }, dirtSlopes: { value: slopes } });
+    Object.assign(s.uniforms, { grainMap: shared, dirtMap: { value: dirt }, dirtSlopes: { value: slopes }, coverMap: { value: cov.map }, gridOrg: { value: cov.org } });
     placed(s);
-    let f = `${GROUND}${s.fragmentShader}`;
+    let f = `${GROUND}uniform sampler2D coverMap;\nuniform vec4 gridOrg;\n${s.fragmentShader}`;
     f = swap(f, '#include <color_fragment>', `
-  float wide = cloud(vSpot.xz * 0.013);
-  vec3 soil = earth(vSpot.xz);
-  float light = dot(soil, vec3(0.33));
-  vec3 seen = mix(vec3(dot(vColor, vec3(0.33))), vColor, 0.62);
-  diffuseColor.rgb = seen * mix(vec3(light), soil, 0.6) * 1.95 * (0.78 + 0.44 * wide);
-  float weed = smoothstep(0.56, 0.72, cloud(vSpot.xz * 0.05 + 0.2) * 0.6 + texture2D(grainMap, vSpot.xz * 0.33).g * 0.42);
-  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.17, 0.16, 0.08) * (0.5 + light * 3.0), weed * 0.28);`);
+  vec2 p = vSpot.xz;
+  float wide = cloud(p * 0.013);
+  float fine = cloud(p * 0.21 + 0.4);
+  vec3 soil = earth(p);
+  float light = dot(soil, vec3(0.333));
+  vec3 seen = mix(vec3(dot(vColor, vec3(0.333))), vColor, 0.68);
+  vec3 townSoil = seen * mix(vec3(light), soil, 0.62) * 1.88 * (0.8 + 0.4 * wide);
+
+  // Agricultural paddy and mustard parcels with earthen bunds (medh) from ESA cropland cover.
+  vec2 warp = vec2(cloud(p * 0.0042), cloud(p * 0.0042 + 0.41)) * 12.0;
+  vec2 fp = (p + warp) / 42.0;
+  vec2 cell = floor(fp);
+  vec2 fr = fract(fp);
+  float h1 = fract(sin(dot(cell, vec2(127.1, 311.7))) * 43758.5453);
+  float h2 = fract(sin(dot(cell + 17.3, vec2(269.5, 183.3))) * 43758.5453);
+  float rim = min(min(fr.x, 1.0 - fr.x), min(fr.y, 1.0 - fr.y)) * 42.0;
+  float bund = 1.0 - smoothstep(0.30, 0.95, rim);
+  vec3 cropCol = h1 < 0.44 ? mix(vec3(0.18, 0.30, 0.10), vec3(0.26, 0.38, 0.12), h2)
+    : h1 < 0.74 ? mix(vec3(0.24, 0.34, 0.12), vec3(0.35, 0.38, 0.14), h2)
+    : h1 < 0.88 ? mix(vec3(0.42, 0.38, 0.14), vec3(0.48, 0.42, 0.15), h2)
+    : mix(vec3(0.27, 0.23, 0.15), vec3(0.33, 0.28, 0.18), h2);
+  float furrow = 0.96 + 0.065 * sin((h1 > 0.5 ? p.x : p.y) * 4.5 + fine * 3.5) * wide;
+  float satGuide = clamp(dot(seen, vec3(0.38, 0.42, 0.2)) * 2.15, 0.58, 1.24);
+  vec3 field = cropCol * satGuide * furrow * (0.74 + 0.64 * light) * (0.86 + 0.28 * wide);
+  vec3 bundCol = vec3(0.34, 0.30, 0.18) * (0.7 + 0.7 * light);
+  field = mix(field, bundCol, bund * 0.78);
+
+  // Grasslands and tree groves.
+  vec3 meadow = mix(vec3(0.17, 0.28, 0.10), vec3(0.31, 0.37, 0.15), wide) * satGuide * (0.68 + 0.82 * light);
+  float weed = smoothstep(0.58, 0.76, cloud(p * 0.05 + 0.2) * 0.6 + texture2D(grainMap, p * 0.33).g * 0.42);
+  townSoil = mix(townSoil, vec3(0.17, 0.18, 0.08) * (0.55 + light * 2.8), weed * 0.18);
+
+  vec2 covUv = clamp((p - gridOrg.xy) / gridOrg.zw, vec2(0.0), vec2(1.0));
+  vec3 cov = texture2D(coverMap, covUv).rgb;
+  float sumCov = cov.r + cov.g + cov.b;
+  vec3 wCov = sumCov > 0.02 ? cov / sumCov : vec3(0.0, 0.0, 1.0);
+  diffuseColor.rgb = field * wCov.r + meadow * wCov.g + townSoil * wCov.b;
+
+  // Distant Rajmahal / Santhal Pargana hills on the horizon get forested olive-green scrub.
+  float hill = smoothstep(128.0, 175.0, vSpot.y);
+  vec3 forest = mix(vec3(0.16, 0.25, 0.11), vec3(0.28, 0.33, 0.15), wide) * (0.75 + 0.55 * light);
+  diffuseColor.rgb = mix(diffuseColor.rgb, forest, hill * 0.85);`);
     f = swap(f, '#include <normal_fragment_maps>', `vec2 slope = (texture2D(dirtSlopes, vSpot.xz * vec2(0.43, -0.43)).rg - 0.5) * 1.5;\n  ${SLOPE}`);
     s.fragmentShader = f;
   };
@@ -127,7 +199,7 @@ function street(kind: Way, dirt: THREE.Texture, slopes: THREE.Texture, asphalt: 
   float edge = rim + (fine - 0.62) * 1.5 + (cloud(p * 0.9) - 0.5) * 0.5;
   ${kind === 'road' ? `
   vec3 tar = mix(texture2D(map, p * 0.29).rgb, texture2D(map, p.yx * 0.083 + 0.4).rgb, 0.4);
-  tar *= vec3(0.74, 0.72, 0.69) * (0.78 + 0.44 * cloud(p * 0.031 + 0.6));
+  tar *= vec3(0.70, 0.68, 0.66) * (0.78 + 0.44 * cloud(p * 0.031 + 0.6));
   // Squares cut open and filled again.
   vec2 cell = floor(p * 0.14);
   float luck = fract(sin(dot(cell, vec2(12.99, 78.23))) * 43758.5);
@@ -157,7 +229,7 @@ function street(kind: Way, dirt: THREE.Texture, slopes: THREE.Texture, asphalt: 
     tar = mix(tar, vec3(0.62, 0.6, 0.54), line * worn * 0.8);
   }
   dusty = smoothstep(0.75, 0.05, edge);
-  dusty = max(dusty, smoothstep(0.5, 0.78, fine * 0.55 + wide * 0.55) * (four ? 0.18 : 0.55));
+  dusty = max(dusty, smoothstep(0.55, 0.82, fine * 0.55 + wide * 0.55) * (four ? 0.14 : 0.34));
   dusty = max(dusty, step(strip, -0.28));
   vec3 ground = mix(tar, dirt, dusty);` : `
   float slab = texture2D(grainMap, p * 0.23).g;
@@ -180,12 +252,36 @@ function street(kind: Way, dirt: THREE.Texture, slopes: THREE.Texture, asphalt: 
   return m;
 }
 
+let pondWater: THREE.MeshStandardMaterial | null = null;
+/** Reflective, gently rippled pond and river water sharing the live sky environment map. */
+export function waterMaterial(): THREE.MeshStandardMaterial {
+  if (pondWater) return pondWater;
+  const m = shines(new THREE.MeshStandardMaterial({ color: '#132a22', roughness: 0.16, metalness: 0.06, transparent: true, opacity: 0.89, side: THREE.DoubleSide }), 0.45);
+  m.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, { grainMap: shared, waterTime });
+    placed(s);
+    let f = `${COMMON}uniform float waterTime;\n${s.fragmentShader}`;
+    f = swap(f, '#include <color_fragment>', `
+  float murk = cloud(vSpot.xz * 0.035 + 0.17);
+  float sheen = cloud(vSpot.xz * 0.14 - vec2(waterTime * 0.015, -waterTime * 0.011));
+  diffuseColor.rgb = mix(vec3(0.04, 0.10, 0.08), vec3(0.08, 0.15, 0.10), murk) * (0.86 + 0.26 * sheen);`);
+    f = swap(f, '#include <normal_fragment_maps>', `
+  vec2 wp1 = vSpot.xz * 0.24 + vec2(waterTime * 0.038, waterTime * 0.023);
+  vec2 wp2 = vSpot.xz * 0.53 - vec2(waterTime * 0.026, waterTime * 0.041);
+  vec2 slope = (texture2D(grainMap, wp1).rg + texture2D(grainMap, wp2).gr - 1.0) * 0.28;
+  ${SLOPE}`);
+    s.fragmentShader = f;
+  };
+  pondWater = m;
+  return m;
+}
+
 export interface Surfaces { walls: THREE.MeshStandardMaterial; earth: THREE.MeshStandardMaterial; road: THREE.MeshStandardMaterial; lane: THREE.MeshStandardMaterial }
 
-export async function surfaces(): Promise<Surfaces> {
+export async function surfaces(w: World): Promise<Surfaces> {
   const [map, slopes, facts, dirt, dirtSlopes, asphalt, cracks, spots] = await Promise.all([
     picture('walls.jpg', true), picture('walls-slopes.jpg'), picture('walls-facts.jpg'), picture('dirt.jpg', true), picture('dirt-slopes.jpg'), picture('asphalt.jpg', true), picture('asphalt-slopes.jpg'), picture('grain.jpg'),
   ]);
   shared.value = spots;
-  return { walls: walls(map, slopes, facts), earth: earth(dirt, dirtSlopes), road: street('road', dirt, dirtSlopes, asphalt, cracks), lane: street('lane', dirt, dirtSlopes, asphalt, cracks) };
+  return { walls: walls(map, slopes, facts), earth: earth(dirt, dirtSlopes, w), road: street('road', dirt, dirtSlopes, asphalt, cracks), lane: street('lane', dirt, dirtSlopes, asphalt, cracks) };
 }
